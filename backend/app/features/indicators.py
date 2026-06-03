@@ -117,8 +117,8 @@ def roc(close: pd.Series, window: int = 10) -> pd.Series:
 
 def lagged_returns(close: pd.Series, lags: tuple[int, ...] = (1, 2, 3)) -> pd.DataFrame:
     r = returns(close)
-    # lag 1 = most recent completed return at this bar; lag k = k-1 bars earlier
-    return pd.DataFrame({f"ret_lag_{lag}": r.shift(lag - 1) for lag in lags})
+    # ret_lag_k is the return k bars ago (conventional): ret_lag_1 at bar t == return[t-1].
+    return pd.DataFrame({f"ret_lag_{lag}": r.shift(lag) for lag in lags})
 
 
 def gap_from_prev_close(open_: pd.Series, close: pd.Series) -> pd.Series:

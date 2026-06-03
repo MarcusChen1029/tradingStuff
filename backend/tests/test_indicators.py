@@ -57,3 +57,12 @@ def test_time_features_market_open():
     assert out["minute_of_day"].iloc[0] == 9 * 60 + 30
     assert out["time_since_open"].iloc[0] == 0
     assert out["day_of_week"].iloc[0] == 1  # Tuesday
+
+
+def test_lagged_returns_shift_semantics():
+    close = pd.Series([10.0, 11, 12, 13, 14])
+    lr = ind.lagged_returns(close, lags=(1, 2))
+    # ret_lag_k at bar t is the return k bars ago
+    assert abs(lr["ret_lag_1"].iloc[4] - (13 / 12 - 1)) < 1e-9  # return[t-1]
+    assert abs(lr["ret_lag_2"].iloc[4] - (12 / 11 - 1)) < 1e-9  # return[t-2]
+    assert np.isnan(lr["ret_lag_2"].iloc[1])  # warm-up is NaN

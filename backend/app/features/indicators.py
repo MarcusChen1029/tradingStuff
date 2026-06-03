@@ -51,7 +51,9 @@ def bollinger(
     upper = mid + num_std * std
     lower = mid - num_std * std
     width = (upper - lower)
-    pctb = (close - lower) / width
+    # Guard flat/halted windows (width == 0) so %B yields NaN, not inf
+    # (inf would crash XGBoost on real data; NaN is treated as missing).
+    pctb = (close - lower) / width.replace(0, np.nan)
     bandwidth = width / mid
     return pd.DataFrame({"bb_pctb": pctb, "bb_bandwidth": bandwidth})
 

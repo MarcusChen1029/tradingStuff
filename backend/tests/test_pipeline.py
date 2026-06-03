@@ -32,3 +32,16 @@ def test_unknown_feature_raises(sample_bars):
 def test_feature_metadata_shape():
     md = feature_metadata()
     assert md and all({"key", "label", "group", "default_on"} <= set(d) for d in md)
+
+
+def test_empty_features_returns_empty_frame(sample_bars):
+    result = build_features(sample_bars, [])
+    assert list(result.columns) == []
+    assert len(result) == len(sample_bars)
+
+
+def test_no_lookahead_all_features(sample_bars):
+    enabled = list(FEATURES.keys())  # exercise every builder, not just defaults
+    full = build_features(sample_bars, enabled)
+    trunc = build_features(sample_bars.iloc[:80], enabled)
+    pd.testing.assert_frame_equal(full.iloc[:80], trunc)

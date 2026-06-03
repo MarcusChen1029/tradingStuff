@@ -2,7 +2,8 @@
 .superpowers/
 
 # Runtime data (sqlite db, trained model files, bar cache)
-data/
+/data/
+backend/data/
 
 # Secrets
 .env

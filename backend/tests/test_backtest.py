@@ -45,3 +45,17 @@ def test_backtest_deterministic(sample_bars):
     a = walk_forward_backtest(sample_bars, default_features(), **kw)
     b = walk_forward_backtest(sample_bars, default_features(), **kw)
     pd.testing.assert_series_equal(a.equity, b.equity)
+
+
+def test_backtest_no_lookahead_first_oos_bar_is_flat(sample_bars):
+    # Positions are shifted by one bar (pos.shift(1)), so no position is held
+    # INTO the first out-of-sample bar -> it must earn exactly nothing.
+    # This is a regression guard: removing the shift would break it.
+    res = walk_forward_backtest(
+        sample_bars,
+        default_features(),
+        hyperparams={"n_estimators": 30, "n_jobs": 1},
+        n_splits=4,
+        resolution="15Min",
+    )
+    assert res.equity.iloc[0] == 1.0

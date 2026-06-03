@@ -108,7 +108,9 @@ def stochastic(
 ) -> pd.DataFrame:
     lowest = low.rolling(window).min()
     highest = high.rolling(window).max()
-    k = 100.0 * (close - lowest) / (highest - lowest)
+    # Guard flat windows (highest == lowest) so %K yields NaN, not inf
+    # (inf would survive the notna() mask and crash XGBoost on real data).
+    k = 100.0 * (close - lowest) / (highest - lowest).replace(0, np.nan)
     d = k.rolling(smooth).mean()
     return pd.DataFrame({"stoch_k": k, "stoch_d": d})
 

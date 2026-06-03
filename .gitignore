@@ -1,0 +1,25 @@
+# Brainstorm/visual-companion artifacts
+.superpowers/
+
+# Runtime data (sqlite db, trained model files, bar cache)
+data/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# OS / editor
+.DS_Store
+Thumbs.db

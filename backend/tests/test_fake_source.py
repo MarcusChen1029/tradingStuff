@@ -29,3 +29,14 @@ def test_fake_source_get_latest_bars():
     bars = src.get_latest_bars("TSLA", "15Min", lookback=30)
     assert len(bars) == 30
     assert list(bars.columns) == ["open", "high", "low", "close", "volume"]
+
+
+def test_fake_source_get_bars_within_range():
+    src = FakeDataSource(seed=1)
+    start = pd.Timestamp("2024-01-02 14:30", tz="UTC")
+    end = pd.Timestamp("2024-01-03 21:00", tz="UTC")
+    df = src.get_bars("TSLA", "15Min", start, end)
+    assert len(df) > 0
+    assert df.index.min() >= start
+    assert df.index.max() <= end
+    assert list(df.columns) == ["open", "high", "low", "close", "volume"]

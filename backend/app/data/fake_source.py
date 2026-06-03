@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from app.data.source import MarketDataSource
+from app.data.source import DateLike, MarketDataSource
 
 _OHLCV = ["open", "high", "low", "close", "volume"]
 
@@ -56,7 +56,13 @@ class FakeDataSource(MarketDataSource):
         self.seed = seed
         self.start_price = start_price
 
-    def get_bars(self, symbol: str, timeframe: str, start, end) -> pd.DataFrame:
+    def get_bars(
+        self, symbol: str, timeframe: str, start: DateLike, end: DateLike
+    ) -> pd.DataFrame:
+        """Return bars in [start, end]. NOTE: `symbol` is ignored — every symbol
+        returns the same deterministic series. Coverage is ~2000 bars from the
+        series start; wider ranges truncate. The live pipeline uses
+        get_latest_bars, not this method."""
         freq = timeframe.replace("Min", "min")
         bars = make_bars(n=2000, freq=freq, seed=self.seed, start_price=self.start_price)
         return bars.loc[(bars.index >= start) & (bars.index <= end)]

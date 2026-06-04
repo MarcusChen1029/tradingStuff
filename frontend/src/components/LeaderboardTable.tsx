@@ -13,7 +13,6 @@ export function LeaderboardTable({
       <thead>
         <tr>
           <th>Model</th>
-          <th>Market</th>
           <th>Status</th>
           <th>Backtest</th>
           <th>Live (paper)</th>

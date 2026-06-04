@@ -1,8 +1,31 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="Trading ML Studio")
+from app.api import events_routes, live_routes, market_routes, models_routes
+from app.db.session import init_db
+from app.deps import set_loop
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    set_loop(asyncio.get_event_loop())
+    yield
+
+
+app = FastAPI(title="Trading ML Studio", lifespan=lifespan)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+app.include_router(models_routes.router)
+app.include_router(live_routes.router)
+app.include_router(market_routes.router)
+app.include_router(events_routes.router)

@@ -1,0 +1,105 @@
+from functools import partial
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app import deps
+from app.broker.fake_broker import FakeBroker
+from app.data.fake_source import FakeDataSource
+from app.db.models import Base
+from app.live.manager import LiveManager
+from app.main import app
+from app.services.model_service import record_tick
+
+
+class FakeScheduler:
+    def __init__(self):
+        self.jobs = {}
+
+    def add_job(self, j, f, s):
+        self.jobs[j] = f
+
+    def pause_job(self, j):
+        pass
+
+    def resume_job(self, j):
+        pass
+
+    def remove_job(self, j):
+        self.jobs.pop(j, None)
+
+    def has_job(self, j):
+        return j in self.jobs
+
+
+@pytest.fixture
+def client(tmp_path):
+    eng = create_engine(f"sqlite:///{tmp_path}/api.db", future=True)
+    Base.metadata.create_all(eng)
+    TestingSession = sessionmaker(bind=eng, expire_on_commit=False, future=True)
+
+    def _get_session():
+        s = TestingSession()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    ds = FakeDataSource(seed=1)
+    broker = FakeBroker(cash=10000.0, slippage_bps=0.0)
+    mgr = LiveManager(
+        FakeScheduler(), on_tick=partial(record_tick, lambda: TestingSession(), None, None)
+    )
+
+    app.dependency_overrides[deps.get_session] = _get_session
+    app.dependency_overrides[deps.get_data_source] = lambda: ds
+    app.dependency_overrides[deps.get_broker] = lambda: broker
+    app.dependency_overrides[deps.get_manager] = lambda: mgr
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def test_features_endpoint(client):
+    r = client.get("/api/features")
+    assert r.status_code == 200
+    assert any(f["key"] == "rsi_14" for f in r.json())
+
+
+def test_market_clock(client):
+    assert client.get("/api/market/clock").json()["is_open"] in (True, False)
+
+
+def test_full_model_flow(client):
+    r = client.post(
+        "/api/models",
+        json={
+            "name": "e2e",
+            "ticker": "TSLA",
+            "bar_resolution": "15Min",
+            "hyperparams": {"n_estimators": 20, "n_jobs": 1},
+            "risk_config": {"max_position_pct": 0.5},
+        },
+    )
+    assert r.status_code == 200
+    mid = r.json()["id"]
+
+    assert client.get("/api/models").json()[0]["id"] == mid
+
+    r = client.post(f"/api/models/{mid}/train")
+    assert r.status_code == 200
+    assert r.json()["status"] == "finished"
+
+    assert client.get(f"/api/models/{mid}").json()["status"] == "trained"
+    assert len(client.get(f"/api/models/{mid}/equity?source=backtest").json()) > 0
+
+    assert client.post(f"/api/models/{mid}/live/start").status_code == 200
+    assert client.get(f"/api/models/{mid}").json()["status"] == "live"
+    assert client.post(f"/api/models/{mid}/live/pause").status_code == 200
+    assert client.get(f"/api/models/{mid}").json()["status"] == "paused"
+    assert client.post(f"/api/models/{mid}/live/stop").status_code == 200
+    assert client.get(f"/api/models/{mid}").json()["status"] == "stopped"
+
+    assert any(e["type"] == "bot_started" for e in client.get("/api/events").json())

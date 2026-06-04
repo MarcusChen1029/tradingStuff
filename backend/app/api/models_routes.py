@@ -21,6 +21,7 @@ def _model_dict(m: Model) -> dict:
         "status": m.status,
         "current_version": m.current_version,
         "threshold": m.threshold,
+        "risk_config": m.risk_config,
     }
 
 

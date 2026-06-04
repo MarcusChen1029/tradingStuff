@@ -549,6 +549,28 @@ select:focus {
   border-color: var(--accent-line);
   color: var(--accent);
 }
+.row-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.row-action {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.row-action.go {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+  font-weight: 600;
+}
+.row-action.go:hover {
+  background: rgba(217, 245, 0, 0.22);
+  border-color: var(--accent);
+}
+.row-action:disabled {
+  opacity: 0.5;
+}
 
 /* empty state */
 .empty {

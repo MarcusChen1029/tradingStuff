@@ -905,6 +905,23 @@ select:focus {
   background: var(--surface-2);
   border: 1px solid var(--hairline-2);
 }
+.live-controls button.go-live {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0a0b0f;
+  font-weight: 600;
+  padding: 9px 18px;
+}
+.live-controls button.go-live:hover {
+  filter: brightness(1.08);
+  background: var(--accent);
+}
+.live-controls button.go-live:disabled {
+  background: var(--surface-2);
+  border-color: var(--hairline-2);
+  color: var(--text-mute);
+  filter: none;
+}
 .live-controls button.kill {
   color: var(--neg);
   border-color: rgba(251, 113, 133, 0.35);

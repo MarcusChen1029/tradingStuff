@@ -55,6 +55,10 @@ export function ModelDetail() {
         </h1>
         <LiveControls
           status={detail.status}
+          onStart={async () => {
+            await api.startLive(modelId);
+            refetchAll();
+          }}
           onPause={async () => {
             await api.pauseLive(modelId);
             refetchAll();

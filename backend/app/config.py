@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     alpaca_secret_key: str = ""
     alpaca_paper_endpoint: str = "https://paper-api.alpaca.markets"
     db_path: str = "data/trading.db"
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 settings = Settings()

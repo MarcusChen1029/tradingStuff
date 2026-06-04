@@ -162,6 +162,7 @@ def start_live(
     broker: Broker,
     interval_seconds: int | None = None,
     base_dir: str = "data/models",
+    trading_mode: str = "paper",
 ) -> LiveSession:
     model = session.get(Model, model_id)
     if model is None:
@@ -185,7 +186,7 @@ def start_live(
         model_id=model.id,
         status="live",
         starting_cash=account.equity,
-        trading_mode="paper",
+        trading_mode=trading_mode,
     )
     session.add(sess)
     model.status = "live"
@@ -197,7 +198,7 @@ def start_live(
     log_event(
         session,
         type="bot_started",
-        message=f"Live paper bot started for {model.name}",
+        message=f"Live bot started for {model.name}",
         model_id=model.id,
     )
     return sess

@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.models import Model
 from app.deps import get_broker, get_data_source, get_manager, get_session
 from app.services import model_service
@@ -20,7 +21,12 @@ def start_route(
 ):
     try:
         model_service.start_live(
-            s, model_id, manager=manager, data_source=ds, broker=broker
+            s,
+            model_id,
+            manager=manager,
+            data_source=ds,
+            broker=broker,
+            trading_mode=settings.trading_mode,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))

@@ -16,6 +16,25 @@ from app.deps import set_loop
 async def lifespan(app: FastAPI):
     init_db()
     set_loop(asyncio.get_running_loop())
+    if settings.rehydrate_on_startup:
+        # Re-register scheduler jobs for any models in 'live' status so a
+        # backend restart doesn't strand them. Best-effort: never block startup.
+        try:
+            from app.db.session import SessionLocal
+            from app.deps import get_broker, get_data_source, get_manager
+            from app.services.model_service import rehydrate_live_bots
+
+            with SessionLocal() as s:
+                ids = rehydrate_live_bots(
+                    s,
+                    manager=get_manager(),
+                    data_source=get_data_source(),
+                    broker=get_broker(),
+                )
+                if ids:
+                    print(f"[startup] rehydrated live bots: {ids}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] rehydration error (continuing): {exc}")
     yield
 
 

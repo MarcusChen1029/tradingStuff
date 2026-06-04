@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     alpaca_paper_endpoint: str = "https://paper-api.alpaca.markets"
     db_path: str = "data/trading.db"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    # Re-register scheduler jobs for any models in 'live' status at startup,
+    # so a backend restart doesn't leave live models stranded.
+    rehydrate_on_startup: bool = True
 
 
 settings = Settings()

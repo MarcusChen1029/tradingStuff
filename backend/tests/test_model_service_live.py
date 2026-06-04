@@ -11,6 +11,7 @@ from app.live.manager import LiveManager
 from app.services.model_service import (
     create_model,
     record_tick,
+    rehydrate_live_bots,
     start_live,
     stop_live,
     train_model,
@@ -145,3 +146,38 @@ def test_live_tick_links_rows_to_session(tmp_path):
         eps = s2.query(EquityPoint).filter_by(source="live").all()
         assert eps
         assert all(ep.live_session_id == sid for ep in eps)
+
+
+def test_rehydrate_live_bots_re_registers_job(tmp_path):
+    eng = _engine(tmp_path)
+    s = Session(eng)
+    m = create_model(
+        s,
+        name="t",
+        ticker="TSLA",
+        bar_resolution="15Min",
+        hyperparams={"n_estimators": 20, "n_jobs": 1},
+        risk_config={"max_position_pct": 0.5},
+    )
+    train_model(s, m.id, FakeDataSource(seed=1), history=600, n_splits=4, base_dir=str(tmp_path))
+
+    sched1 = FakeScheduler()
+    mgr1 = LiveManager(sched1, on_tick=partial(record_tick, lambda: Session(eng), None, None))
+    broker = FakeBroker(cash=10000.0, slippage_bps=0.0)
+    start_live(
+        s, m.id, manager=mgr1, data_source=FakeDataSource(seed=1),
+        broker=broker, base_dir=str(tmp_path),
+    )
+
+    # Simulate a process restart — fresh scheduler, fresh manager, NO jobs.
+    sched2 = FakeScheduler()
+    mgr2 = LiveManager(sched2, on_tick=partial(record_tick, lambda: Session(eng), None, None))
+    assert not sched2.has_job("model-1")
+
+    ids = rehydrate_live_bots(
+        s, manager=mgr2, data_source=FakeDataSource(seed=1),
+        broker=broker, base_dir=str(tmp_path),
+    )
+    assert ids == [m.id]
+    assert sched2.has_job(f"model-{m.id}")
+    assert mgr2.status(m.id) == "live"

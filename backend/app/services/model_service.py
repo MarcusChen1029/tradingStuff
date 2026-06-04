@@ -153,6 +153,83 @@ def resolution_seconds(resolution: str) -> int:
     return int(resolution.replace("Min", "")) * 60
 
 
+def rehydrate_live_bots(
+    session: Session,
+    *,
+    manager,
+    data_source,
+    broker: Broker,
+    base_dir: str = "data/models",
+) -> list[int]:
+    """Re-register scheduler jobs for any models marked 'live' in the DB.
+    Called at backend startup so a process restart doesn't leave live models
+    stranded with a stale status but no running job. Failures per-model are
+    captured as events and the model is marked 'error' (the loop never aborts
+    the whole startup). Returns the IDs successfully rehydrated."""
+    rehydrated: list[int] = []
+    live_models = session.query(Model).filter(Model.status == "live").all()
+    for model in live_models:
+        try:
+            trained = load_model(model.id, model.current_version, base_dir=base_dir)
+        except Exception as exc:  # noqa: BLE001
+            model.status = "error"
+            log_event(
+                session,
+                type="rehydrate_failed",
+                message=f"load_model failed: {exc}"[:500],
+                level="error",
+                model_id=model.id,
+            )
+            session.commit()
+            continue
+        try:
+            account = broker.get_account()
+            risk = RiskManager(
+                model.risk_config or {}, starting_equity=account.equity
+            )
+            runner = LiveRunner(
+                model=trained,
+                symbol=model.ticker,
+                resolution=model.bar_resolution,
+                data_source=data_source,
+                broker=broker,
+                risk=risk,
+                enabled_features=enabled_features(model),
+            )
+            sess = (
+                session.query(LiveSession)
+                .filter_by(model_id=model.id, status="live")
+                .order_by(LiveSession.id.desc())
+                .first()
+            )
+            manager.start(
+                model.id,
+                runner,
+                resolution_seconds(model.bar_resolution),
+                live_session_id=sess.id if sess else None,
+            )
+            log_event(
+                session,
+                type="bot_rehydrated",
+                message=f"Live bot re-registered after startup for {model.name}",
+                level="info",
+                model_id=model.id,
+            )
+            rehydrated.append(model.id)
+        except Exception as exc:  # noqa: BLE001
+            model.status = "error"
+            log_event(
+                session,
+                type="rehydrate_failed",
+                message=str(exc)[:500],
+                level="error",
+                model_id=model.id,
+            )
+            session.commit()
+    session.commit()
+    return rehydrated
+
+
 def start_live(
     session: Session,
     model_id: int,

@@ -1,0 +1,96 @@
+from functools import partial
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.broker.fake_broker import FakeBroker
+from app.data.fake_source import FakeDataSource
+from app.db.models import Base, EquityPoint, Model, Trade
+from app.live.bot import TickResult
+from app.live.manager import LiveManager
+from app.services.model_service import (
+    create_model,
+    record_tick,
+    start_live,
+    stop_live,
+    train_model,
+)
+
+
+class FakeScheduler:
+    def __init__(self):
+        self.jobs = {}
+        self.paused = set()
+
+    def add_job(self, j, f, s):
+        self.jobs[j] = f
+
+    def pause_job(self, j):
+        self.paused.add(j)
+
+    def resume_job(self, j):
+        self.paused.discard(j)
+
+    def remove_job(self, j):
+        self.jobs.pop(j, None)
+
+    def has_job(self, j):
+        return j in self.jobs
+
+
+def _engine(tmp_path):
+    eng = create_engine(f"sqlite:///{tmp_path}/t.db", future=True)
+    Base.metadata.create_all(eng)
+    return eng
+
+
+def test_record_tick_persists_trade_and_equity(tmp_path):
+    eng = _engine(tmp_path)
+    record_tick(lambda: Session(eng), None, None, 1, TickResult("buy", 5, 100.0, 10000.0, 1))
+    with Session(eng) as s:
+        assert s.query(Trade).count() == 1
+        assert s.query(EquityPoint).filter_by(source="live").count() == 1
+
+
+def test_record_tick_halt_pauses_model(tmp_path):
+    eng = _engine(tmp_path)
+    with Session(eng) as s:
+        mid = create_model(s, name="t", ticker="TSLA", bar_resolution="15Min").id
+    record_tick(
+        lambda: Session(eng),
+        None,
+        None,
+        mid,
+        TickResult("halt", 0.0, 100.0, 100.0, 0, "max_daily_loss"),
+    )
+    with Session(eng) as s:
+        assert s.get(Model, mid).status == "paused"
+
+
+def test_start_and_stop_live(tmp_path):
+    eng = _engine(tmp_path)
+    s = Session(eng)
+    m = create_model(
+        s,
+        name="t",
+        ticker="TSLA",
+        bar_resolution="15Min",
+        hyperparams={"n_estimators": 20, "n_jobs": 1},
+        risk_config={"max_position_pct": 0.5},
+    )
+    train_model(s, m.id, FakeDataSource(seed=1), history=600, n_splits=4, base_dir=str(tmp_path))
+
+    mgr = LiveManager(
+        FakeScheduler(), on_tick=partial(record_tick, lambda: Session(eng), None, None)
+    )
+    broker = FakeBroker(cash=10000.0, slippage_bps=0.0)
+    start_live(s, m.id, manager=mgr, data_source=FakeDataSource(seed=1), broker=broker, base_dir=str(tmp_path))
+    assert s.get(Model, m.id).status == "live"
+    assert mgr.status(m.id) == "live"
+
+    mgr.tick_now(m.id)
+    with Session(eng) as s2:
+        assert s2.query(EquityPoint).filter_by(source="live").count() >= 1
+
+    stop_live(s, m.id, manager=mgr)
+    assert s.get(Model, m.id).status == "stopped"

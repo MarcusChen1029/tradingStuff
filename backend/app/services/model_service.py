@@ -5,12 +5,16 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.backtest.engine import walk_forward_backtest
-from app.db.models import BacktestResult, EquityPoint, Model, TrainingRun
+from app.db.models import BacktestResult, EquityPoint, LiveSession, Model, Trade, TrainingRun
 from app.features.pipeline import build_features
 from app.features.registry import default_features
-from app.ml.model_store import save_model
+from app.broker.base import Broker
+from app.live.bot import LiveRunner, TickResult
+from app.live.risk import RiskManager
+from app.ml.model_store import load_model, save_model
 from app.ml.target import build_labels
 from app.ml.train import train_xgb
+from app.services.events import log_event
 
 
 def create_model(
@@ -143,3 +147,128 @@ def train_model(
         session.commit()
         raise
     return run
+
+
+def resolution_seconds(resolution: str) -> int:
+    return int(resolution.replace("Min", "")) * 60
+
+
+def start_live(
+    session: Session,
+    model_id: int,
+    *,
+    manager,
+    data_source,
+    broker: Broker,
+    interval_seconds: int | None = None,
+    base_dir: str = "data/models",
+) -> LiveSession:
+    model = session.get(Model, model_id)
+    if model is None:
+        raise ValueError(f"Model {model_id} not found")
+    if model.status not in ("trained", "paused", "stopped"):
+        raise ValueError("Model must be trained before going live")
+
+    trained = load_model(model.id, model.current_version, base_dir=base_dir)
+    account = broker.get_account()
+    risk = RiskManager(model.risk_config or {}, starting_equity=account.equity)
+    runner = LiveRunner(
+        model=trained,
+        symbol=model.ticker,
+        resolution=model.bar_resolution,
+        data_source=data_source,
+        broker=broker,
+        risk=risk,
+        enabled_features=enabled_features(model),
+    )
+    sess = LiveSession(
+        model_id=model.id,
+        status="live",
+        starting_cash=account.equity,
+        trading_mode="paper",
+    )
+    session.add(sess)
+    model.status = "live"
+    session.commit()
+
+    manager.start(
+        model.id, runner, interval_seconds or resolution_seconds(model.bar_resolution)
+    )
+    log_event(
+        session,
+        type="bot_started",
+        message=f"Live paper bot started for {model.name}",
+        model_id=model.id,
+    )
+    return sess
+
+
+def stop_live(session: Session, model_id: int, *, manager) -> None:
+    manager.stop(model_id)
+    model = session.get(Model, model_id)
+    if model:
+        model.status = "stopped"
+    sess = (
+        session.query(LiveSession)
+        .filter_by(model_id=model_id, status="live")
+        .order_by(LiveSession.id.desc())
+        .first()
+    )
+    if sess:
+        sess.status = "stopped"
+        sess.stopped_at = datetime.now(timezone.utc)
+    session.commit()
+    log_event(
+        session,
+        type="bot_stopped",
+        message="Live bot stopped (kill switch)",
+        model_id=model_id,
+    )
+
+
+def record_tick(session_factory, broadcaster, loop, model_id: int, result: TickResult) -> None:
+    """App-level on_tick handler. Runs in the scheduler thread, so it opens its
+    own session."""
+    s = session_factory()
+    try:
+        now = datetime.now(timezone.utc)
+        s.add(EquityPoint(model_id=model_id, source="live", timestamp=now, equity=result.equity))
+        if result.action in ("buy", "sell"):
+            s.add(
+                Trade(
+                    model_id=model_id,
+                    source="live",
+                    timestamp=now,
+                    side=result.action,
+                    qty=result.qty,
+                    price=result.price,
+                )
+            )
+        if result.action == "halt":
+            model = s.get(Model, model_id)
+            if model:
+                model.status = "paused"
+            log_event(
+                s,
+                type="risk_halt",
+                message=result.reason or "risk halt",
+                level="warning",
+                model_id=model_id,
+            )
+        s.commit()
+        if broadcaster is not None and loop is not None:
+            broadcaster.publish_threadsafe(
+                {
+                    "type": "tick",
+                    "model_id": model_id,
+                    "action": result.action,
+                    "qty": result.qty,
+                    "price": result.price,
+                    "equity": result.equity,
+                    "target_position": result.target_position,
+                    "reason": result.reason,
+                },
+                loop,
+            )
+    finally:
+        s.close()

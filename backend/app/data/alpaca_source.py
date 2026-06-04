@@ -8,12 +8,14 @@ from app.data.source import MarketDataSource
 
 
 class AlpacaDataSource(MarketDataSource):
-    def __init__(self, api_key: str, secret_key: str, client=None):
+    def __init__(self, api_key: str, secret_key: str, client=None, feed: str = "iex"):
+        # feed="iex" is the free real-time feed; "sip" requires a paid subscription.
         if client is None:
             from alpaca.data.historical import StockHistoricalDataClient
 
             client = StockHistoricalDataClient(api_key, secret_key)
         self._client = client
+        self._feed = feed
 
     def _timeframe(self, resolution: str):
         from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
@@ -30,6 +32,7 @@ class AlpacaDataSource(MarketDataSource):
         return df
 
     def get_bars(self, symbol: str, timeframe: str, start, end) -> pd.DataFrame:
+        from alpaca.data.enums import DataFeed
         from alpaca.data.requests import StockBarsRequest
 
         req = StockBarsRequest(
@@ -37,6 +40,7 @@ class AlpacaDataSource(MarketDataSource):
             timeframe=self._timeframe(timeframe),
             start=start,
             end=end,
+            feed=DataFeed(self._feed),
         )
         return self._to_df(self._client.get_stock_bars(req), symbol)
 

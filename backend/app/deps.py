@@ -60,7 +60,9 @@ def get_manager():
     from app.live.scheduler import ApschedulerJobScheduler
     from app.services.model_service import record_tick
 
-    def _on_tick(model_id, result):
-        record_tick(SessionLocal, broadcaster, _loop_holder["loop"], model_id, result)
+    def _on_tick(model_id, result, live_session_id):
+        record_tick(
+            SessionLocal, broadcaster, _loop_holder["loop"], model_id, result, live_session_id
+        )
 
     return LiveManager(ApschedulerJobScheduler(), on_tick=_on_tick)

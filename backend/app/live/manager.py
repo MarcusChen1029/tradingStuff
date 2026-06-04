@@ -21,13 +21,14 @@ class ManagedBot:
     status: str
     interval_seconds: int
     _last_date: date | None = None
+    live_session_id: int | None = None
 
 
 class LiveManager:
     def __init__(
         self,
         scheduler: JobScheduler,
-        on_tick: Callable[[int, TickResult], None] | None = None,
+        on_tick: Callable[[int, TickResult, int | None], None] | None = None,
     ):
         self.scheduler = scheduler
         self._bots: dict[int, ManagedBot] = {}
@@ -37,8 +38,16 @@ class LiveManager:
     def _job_id(model_id: int) -> str:
         return f"model-{model_id}"
 
-    def start(self, model_id: int, runner: LiveRunner, interval_seconds: int) -> None:
-        self._bots[model_id] = ManagedBot(runner, "live", interval_seconds)
+    def start(
+        self,
+        model_id: int,
+        runner: LiveRunner,
+        interval_seconds: int,
+        live_session_id: int | None = None,
+    ) -> None:
+        self._bots[model_id] = ManagedBot(
+            runner, "live", interval_seconds, live_session_id=live_session_id
+        )
         self.scheduler.add_job(
             self._job_id(model_id), lambda: self._tick(model_id), interval_seconds
         )
@@ -64,7 +73,7 @@ class LiveManager:
             bot.status = "paused"
             self.scheduler.pause_job(self._job_id(model_id))
         if self._on_tick:
-            self._on_tick(model_id, result)
+            self._on_tick(model_id, result, bot.live_session_id)
 
     def tick_now(self, model_id: int) -> None:
         self._tick(model_id)

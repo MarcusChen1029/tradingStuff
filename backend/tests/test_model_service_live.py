@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.broker.fake_broker import FakeBroker
 from app.data.fake_source import FakeDataSource
-from app.db.models import Base, EquityPoint, Model, Trade
+from app.db.models import Base, EquityPoint, LiveSession, Model, Trade
 from app.live.bot import TickResult
 from app.live.manager import LiveManager
 from app.services.model_service import (
@@ -94,3 +94,54 @@ def test_start_and_stop_live(tmp_path):
 
     stop_live(s, m.id, manager=mgr)
     assert s.get(Model, m.id).status == "stopped"
+
+
+def test_record_tick_links_rows_to_live_session(tmp_path):
+    eng = _engine(tmp_path)
+    with Session(eng) as s:
+        mid = create_model(s, name="t", ticker="TSLA", bar_resolution="15Min").id
+        sess = LiveSession(model_id=mid, status="live", starting_cash=10000.0)
+        s.add(sess)
+        s.commit()
+        sid = sess.id
+    record_tick(
+        lambda: Session(eng),
+        None,
+        None,
+        mid,
+        TickResult("buy", 5, 100.0, 10000.0, 1),
+        sid,
+    )
+    with Session(eng) as s:
+        assert s.query(Trade).one().live_session_id == sid
+        assert s.query(EquityPoint).filter_by(source="live").one().live_session_id == sid
+
+
+def test_live_tick_links_rows_to_session(tmp_path):
+    eng = _engine(tmp_path)
+    s = Session(eng)
+    m = create_model(
+        s,
+        name="t",
+        ticker="TSLA",
+        bar_resolution="15Min",
+        hyperparams={"n_estimators": 20, "n_jobs": 1},
+        risk_config={"max_position_pct": 0.5},
+    )
+    train_model(s, m.id, FakeDataSource(seed=1), history=600, n_splits=4, base_dir=str(tmp_path))
+
+    mgr = LiveManager(
+        FakeScheduler(), on_tick=partial(record_tick, lambda: Session(eng), None, None)
+    )
+    broker = FakeBroker(cash=10000.0, slippage_bps=0.0)
+    sess = start_live(
+        s, m.id, manager=mgr, data_source=FakeDataSource(seed=1), broker=broker, base_dir=str(tmp_path)
+    )
+    sid = sess.id
+
+    mgr.tick_now(m.id)
+
+    with Session(eng) as s2:
+        eps = s2.query(EquityPoint).filter_by(source="live").all()
+        assert eps
+        assert all(ep.live_session_id == sid for ep in eps)

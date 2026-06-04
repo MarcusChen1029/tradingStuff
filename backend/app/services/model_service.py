@@ -193,7 +193,10 @@ def start_live(
     session.commit()
 
     manager.start(
-        model.id, runner, interval_seconds or resolution_seconds(model.bar_resolution)
+        model.id,
+        runner,
+        interval_seconds or resolution_seconds(model.bar_resolution),
+        live_session_id=sess.id,
     )
     log_event(
         session,
@@ -227,17 +230,33 @@ def stop_live(session: Session, model_id: int, *, manager) -> None:
     )
 
 
-def record_tick(session_factory, broadcaster, loop, model_id: int, result: TickResult) -> None:
+def record_tick(
+    session_factory,
+    broadcaster,
+    loop,
+    model_id: int,
+    result: TickResult,
+    live_session_id: int | None = None,
+) -> None:
     """App-level on_tick handler. Runs in the scheduler thread, so it opens its
     own session."""
     s = session_factory()
     try:
         now = datetime.now(timezone.utc)
-        s.add(EquityPoint(model_id=model_id, source="live", timestamp=now, equity=result.equity))
+        s.add(
+            EquityPoint(
+                model_id=model_id,
+                live_session_id=live_session_id,
+                source="live",
+                timestamp=now,
+                equity=result.equity,
+            )
+        )
         if result.action in ("buy", "sell"):
             s.add(
                 Trade(
                     model_id=model_id,
+                    live_session_id=live_session_id,
                     source="live",
                     timestamp=now,
                     side=result.action,

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import events_routes, live_routes, market_routes, models_routes
+from app.api import events_routes, live_routes, market_routes, models_routes, ws
 from app.db.session import init_db
 from app.deps import set_loop
 
@@ -29,3 +29,4 @@ app.include_router(models_routes.router)
 app.include_router(live_routes.router)
 app.include_router(market_routes.router)
 app.include_router(events_routes.router)
+app.include_router(ws.router)

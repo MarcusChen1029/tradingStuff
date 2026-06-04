@@ -17,7 +17,7 @@ export function Dashboard() {
       </div>
       <div className="cards">
         <div className="stat">
-          <div className="label">Models</div>
+          <div className="label">Total</div>
           <div className="big" data-testid="stat-models">{models.length}</div>
         </div>
         <div className="stat">

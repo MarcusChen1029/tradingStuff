@@ -1,0 +1,139 @@
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --social-bg: rgba(244, 243, 236, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 18px/145% var(--sans);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  @media (max-width: 1024px) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --border: #2e303a;
+    --code-bg: #1f2028;
+    --accent: #c084fc;
+    --accent-bg: rgba(192, 132, 252, 0.15);
+    --accent-border: rgba(192, 132, 252, 0.5);
+    --social-bg: rgba(47, 48, 58, 0.5);
+    --shadow:
+      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  }
+
+  #social .button-icon {
+    filter: invert(1) brightness(2);
+  }
+}
+
+#root {
+  width: 1126px;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  border-inline: 1px solid var(--border);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+h1 {
+  font-size: 56px;
+  letter-spacing: -1.68px;
+  margin: 32px 0;
+  @media (max-width: 1024px) {
+    font-size: 36px;
+    margin: 20px 0;
+  }
+}
+h2 {
+  font-size: 24px;
+  line-height: 118%;
+  letter-spacing: -0.24px;
+  margin: 0 0 8px;
+  @media (max-width: 1024px) {
+    font-size: 20px;
+  }
+}
+p {
+  margin: 0;
+}
+
+code,
+.counter {
+  font-family: var(--mono);
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--text-h);
+}
+
+code {
+  font-size: 15px;
+  line-height: 135%;
+  padding: 4px 8px;
+  background: var(--code-bg);
+}
+
+:root { color-scheme: light dark; }
+body { margin: 0; font-family: system-ui, sans-serif; }
+.topbar { display: flex; align-items: center; gap: 24px; padding: 12px 20px; border-bottom: 1px solid #8884; }
+.brand { font-weight: 700; }
+.nav a { margin-right: 16px; text-decoration: none; }
+.content { padding: 20px; max-width: 1000px; margin: 0 auto; }
+.cards { display: flex; gap: 12px; margin: 12px 0; }
+.stat { flex: 1; border: 1px solid #8884; border-radius: 10px; padding: 12px; }
+.stat .label { font-size: 12px; opacity: .6; text-transform: uppercase; }
+.stat .big { font-size: 24px; font-weight: 700; }
+.leaderboard { width: 100%; border-collapse: collapse; }
+.leaderboard th, .leaderboard td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #8883; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #8883; }
+.badge.live { background: #2e7d3233; color: #2e7d32; }
+.flag { color: #d08700; }
+.chip { border: 1px solid #8886; border-radius: 999px; padding: 6px 12px; margin: 4px; background: transparent; cursor: pointer; }
+.chip.on { background: #3b82f633; border-color: #3b82f6; font-weight: 600; }
+.step-rail { display: flex; gap: 10px; list-style: none; padding: 0; }
+.step.active { font-weight: 700; }
+.summary-banner { background: #3b82f622; border: 1px solid #3b82f655; border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+.wizard label { display: block; margin: 10px 0; }
+.risk-gauge .bar { height: 8px; background: #8883; border-radius: 6px; overflow: hidden; }
+.risk-gauge .fill { height: 100%; background: #d08700; }
+.live-controls button.kill { color: #c62828; border-color: #c6282855; }
+.metrics { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0; }
+.pos { color: #2e7d32; } .neg { color: #c62828; }
+.btn-primary { text-decoration: none; border: 1px solid #3b82f6; padding: 6px 12px; border-radius: 8px; }

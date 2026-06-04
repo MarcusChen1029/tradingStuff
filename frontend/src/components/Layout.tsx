@@ -10,8 +10,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="topbar">
         <span className="brand">
           <span className="brand-mark" aria-hidden />
-          Trading <em>ML</em> Studio
-          <span className="brand-sub">v0.1 · paper</span>
+          Trading ML Studio
+          <span className="brand-sub">paper</span>
         </span>
         <nav className="nav">
           <Link to="/" aria-current={isActive('/') ? 'page' : undefined}>

@@ -37,22 +37,19 @@ export function Dashboard() {
             {models.length}
           </div>
         </div>
-        <div className="stat">
+        <div className="stat live-stat">
           <span className="label">Live (paper)</span>
           <div className="big" data-testid="stat-live">
             {liveCount}
           </div>
-          <div className="sub">running on schedule</div>
         </div>
         <div className="stat">
           <span className="label">Trained</span>
           <div className="big">{trainedCount}</div>
-          <div className="sub">ready to deploy</div>
         </div>
         <div className="stat">
           <span className="label">Drafts</span>
           <div className="big">{draftCount}</div>
-          <div className="sub">untrained</div>
         </div>
       </div>
 

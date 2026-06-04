@@ -63,3 +63,15 @@ def stop_route(
 ):
     model_service.stop_live(s, model_id, manager=manager)
     return {"status": "stopped"}
+
+
+@router.post("/models/{model_id}/live/tick-now")
+def tick_now_route(model_id: int, manager=Depends(get_manager)):
+    """Debug / verification: force an immediate tick instead of waiting for
+    the scheduler's next interval. No-op (and no error) if the model isn't
+    registered or the market is closed."""
+    status = manager.status(model_id)
+    if status is None:
+        raise HTTPException(404, "Model is not registered with the live manager")
+    manager.tick_now(model_id)
+    return {"status": status, "ticked": True}

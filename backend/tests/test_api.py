@@ -97,6 +97,12 @@ def test_full_model_flow(client):
 
     assert client.post(f"/api/models/{mid}/live/start").status_code == 200
     assert client.get(f"/api/models/{mid}").json()["status"] == "live"
+
+    # tick-now forces an immediate scheduler tick (used to verify the bot fires)
+    r = client.post(f"/api/models/{mid}/live/tick-now")
+    assert r.status_code == 200 and r.json()["ticked"] is True
+    assert client.post("/api/models/999/live/tick-now").status_code == 404
+
     assert client.post(f"/api/models/{mid}/live/pause").status_code == 200
     assert client.get(f"/api/models/{mid}").json()["status"] == "paused"
     assert client.post(f"/api/models/{mid}/live/stop").status_code == 200

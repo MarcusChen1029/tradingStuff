@@ -1,12 +1,28 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import numpy as np
 
+from app.broker.base import Clock
 from app.broker.fake_broker import FakeBroker
 from app.data.fake_source import FakeDataSource
 from app.live.bot import LiveRunner
 from app.live.manager import LiveManager
 from app.live.risk import RiskManager
+
+
+class _ClockBroker(FakeBroker):
+    """FakeBroker with a settable clock timestamp for testing day rollover."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._now = datetime.now(timezone.utc)
+
+    def set_now(self, now: datetime) -> None:
+        self._now = now
+
+    def get_clock(self) -> Clock:
+        return Clock(is_open=self._is_open, timestamp=self._now)
 
 
 class FakeScheduler:
@@ -98,6 +114,45 @@ def test_risk_halt_pauses_job():
     mgr.tick_now(1)
     assert mgr.status(1) == "paused"
     assert "model-1" in sched.paused
+
+
+def test_tick_resets_risk_on_new_utc_day():
+    sched = FakeScheduler()
+    broker = _ClockBroker(cash=10000.0, slippage_bps=0.0)
+    broker.set_now(datetime(2026, 6, 3, 18, 0, tzinfo=timezone.utc))
+    mgr = LiveManager(sched)
+    runner = _runner(0.0, broker)  # stays flat; isolates the day-rollover reset
+    mgr.start(1, runner, 900)
+
+    mgr.tick_now(1)  # first tick: records the date, does not re-baseline
+
+    # Simulate a day's worth of accumulated risk state.
+    runner.risk.trades_today = 5
+    runner.risk.halted = True
+    runner.risk.day_start_equity = 12345.0
+
+    # Roll the clock to the next UTC day and tick again.
+    broker.set_now(datetime(2026, 6, 4, 14, 30, tzinfo=timezone.utc))
+    mgr.tick_now(1)
+
+    assert runner.risk.trades_today == 0
+    assert runner.risk.halted is False
+    assert runner.risk.day_start_equity == broker.get_account().equity
+
+
+def test_first_tick_does_not_rebaseline_day_start_equity():
+    # The constructor already sets day_start_equity at startup; the first tick
+    # must not overwrite it (the daily-loss guard depends on this).
+    sched = FakeScheduler()
+    broker = _ClockBroker(cash=100.0, slippage_bps=0.0)
+    mgr = LiveManager(sched)
+    runner = _runner(0.0, broker)
+    runner.risk = RiskManager({"max_daily_loss": 1.0}, 10000.0)
+    mgr.start(1, runner, 900)
+
+    mgr.tick_now(1)
+
+    assert runner.risk.day_start_equity == 10000.0
 
 
 def test_apscheduler_wrapper_add_has_remove():

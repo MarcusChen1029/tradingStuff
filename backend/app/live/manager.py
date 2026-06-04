@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, timezone
 from typing import Callable, Protocol
 
 from app.live.bot import LiveRunner, TickResult
@@ -19,6 +20,7 @@ class ManagedBot:
     runner: LiveRunner
     status: str
     interval_seconds: int
+    _last_date: date | None = None
 
 
 class LiveManager:
@@ -45,8 +47,13 @@ class LiveManager:
         bot = self._bots.get(model_id)
         if not bot or bot.status != "live":
             return
-        if not bot.runner.broker.get_clock().is_open:
+        clock = bot.runner.broker.get_clock()
+        if not clock.is_open:
             return
+        today = clock.timestamp.astimezone(timezone.utc).date()
+        if bot._last_date is not None and bot._last_date != today:
+            bot.runner.risk.new_day(bot.runner.broker.get_account().equity)
+        bot._last_date = today
         try:
             result = bot.runner.tick()
         except Exception:

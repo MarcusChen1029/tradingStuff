@@ -566,18 +566,20 @@ select:focus {
 /* ── wizard ───────────────────────────────────────────────────── */
 .wizard {
   display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 32px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 40px;
+  row-gap: 20px;
   background: var(--surface);
   border: 1px solid var(--hairline);
   border-radius: var(--r-xl);
-  padding: 28px;
+  padding: 28px 32px;
   animation: fade-up 380ms ease both;
 }
 .wizard h1 {
   grid-column: 1 / -1;
   font-size: 28px;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 .wizard h1 em {
   font-family: var(--font-display);
@@ -585,12 +587,21 @@ select:focus {
   font-weight: 400;
   color: var(--accent);
 }
+/* every right-side block stays in column 2 so the form never falls under
+   the step rail when grid auto-places children. */
+.wizard .summary-banner,
+.wizard .step-body,
+.wizard .review,
+.wizard .feature-selector,
+.wizard-nav {
+  grid-column: 2;
+}
 
 /* turn StepRail into a vertical sidebar */
 .step-rail {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 24px 0 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -598,7 +609,9 @@ select:focus {
   top: 100px;
   align-self: start;
   border-right: 1px solid var(--hairline);
-  padding-right: 24px;
+  /* keep rail anchored to col 1 across all rows of the right column */
+  grid-column: 1;
+  grid-row: 2 / span 20;
 }
 .step-rail .step {
   display: flex;
@@ -658,7 +671,7 @@ select:focus {
   font-size: 14px;
   line-height: 1.55;
   color: var(--text-2);
-  margin-bottom: 22px;
+  margin: 0;
 }
 .wizard .summary-banner b {
   font-family: var(--font-mono);
@@ -711,15 +724,17 @@ select:focus {
   margin-top: 8px;
 }
 .wizard-nav {
-  grid-column: 2 / -1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: 8px;
   border-top: 1px solid var(--hairline);
   padding-top: 18px;
 }
 .wizard-nav button {
   background: transparent;
+  height: auto;
+  align-self: center;
 }
 .wizard-nav button:last-of-type {
   background: var(--accent);

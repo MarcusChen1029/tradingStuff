@@ -13,7 +13,7 @@ from app.deps import set_loop
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    set_loop(asyncio.get_event_loop())
+    set_loop(asyncio.get_running_loop())
     yield
 
 

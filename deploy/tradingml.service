@@ -1,0 +1,27 @@
+[Unit]
+Description=Trading ML Studio backend (FastAPI + APScheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@PROJECT@/backend
+EnvironmentFile=@PROJECT@/backend/.env
+ExecStart=@PROJECT@/backend/.venv/bin/python -m uvicorn app.main:app \
+    --host 0.0.0.0 --port 8000 --proxy-headers
+Restart=on-failure
+RestartSec=5
+# Limit log file size; journald will rotate.
+StandardOutput=journal
+StandardError=journal
+# Crash recovery: rehydration on startup already re-registers live bots.
+# Mild resource cap so a runaway training job can't OOM the whole VM.
+MemoryHigh=800M
+MemoryMax=1500M
+# Restart at most 5 times in 60s, then back off (avoids tight crash loops).
+StartLimitInterval=60
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target

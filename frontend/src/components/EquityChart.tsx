@@ -2,17 +2,47 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import type { EquityPoint } from '../api/client';
+import type { EquityPoint, TradeRow } from '../api/client';
 
 const ACCENT = '#d9f500';
 const BENCH = '#5b5e66';
+const POS = '#4ade80';
+const NEG = '#fb7185';
 
-export function EquityChart({ points }: { points: EquityPoint[] }) {
+// Map a trade timestamp to the equity value at its nearest equity point so
+// we can drop a coloured dot on the line at that moment. Returns null if
+// no equity point exists at-or-before the trade (shouldn't happen in
+// practice since record_tick writes both rows on the same tick).
+function findEquityAtTrade(
+  trade: TradeRow,
+  points: EquityPoint[],
+): { x: string; y: number } | null {
+  const t = Date.parse(trade.timestamp);
+  let best: EquityPoint | null = null;
+  let bestGap = Infinity;
+  for (const p of points) {
+    const gap = Math.abs(Date.parse(p.timestamp) - t);
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = p;
+    }
+  }
+  return best ? { x: best.timestamp, y: best.equity } : null;
+}
+
+export function EquityChart({
+  points,
+  trades = [],
+}: {
+  points: EquityPoint[];
+  trades?: TradeRow[];
+}) {
   if (!points.length) {
     return (
       <div className="equity-chart" data-testid="equity-chart">
@@ -20,6 +50,24 @@ export function EquityChart({ points }: { points: EquityPoint[] }) {
       </div>
     );
   }
+
+  // Guard tiny / flat series: enforce a minimum y-axis spread so a $100k
+  // line that's been flat for a few ticks is still visible (otherwise the
+  // line ends up <1px tall against the dark background).
+  const values = points.map((p) => p.equity);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const mid = (lo + hi) / 2;
+  const minHalfSpread = Math.max(mid * 0.0025, 0.5); // ≥0.25% of equity
+  const yDomain: [number | string, number | string] =
+    hi - lo < minHalfSpread * 2
+      ? [Math.floor(mid - minHalfSpread), Math.ceil(mid + minHalfSpread)]
+      : ['auto', 'auto'];
+
+  // Sparse series → show every point as a visible dot so a single tick
+  // still produces something the eye can find.
+  const sparse = points.length <= 12;
+
   return (
     <div className="equity-chart" data-testid="equity-chart">
       <ResponsiveContainer width="100%" height={260}>
@@ -48,7 +96,7 @@ export function EquityChart({ points }: { points: EquityPoint[] }) {
             }
           />
           <YAxis
-            domain={['auto', 'auto']}
+            domain={yDomain}
             tick={{ fill: '#7a7d86', fontSize: 11, fontFamily: 'Geist Mono' }}
             tickLine={false}
             axisLine={false}
@@ -94,10 +142,28 @@ export function EquityChart({ points }: { points: EquityPoint[] }) {
             stroke={ACCENT}
             strokeWidth={2}
             fill="url(#modelFill)"
-            dot={false}
+            dot={sparse ? { r: 3, fill: ACCENT, stroke: ACCENT } : false}
+            activeDot={{ r: 4, fill: ACCENT, stroke: '#0a0b0f', strokeWidth: 2 }}
             name="Model"
             isAnimationActive={false}
           />
+          {trades.map((t, i) => {
+            const pos = findEquityAtTrade(t, points);
+            if (!pos) return null;
+            const color = t.side === 'buy' ? POS : NEG;
+            return (
+              <ReferenceDot
+                key={i}
+                x={pos.x}
+                y={pos.y}
+                r={5}
+                fill={color}
+                stroke="#0a0b0f"
+                strokeWidth={2}
+                ifOverflow="extendDomain"
+              />
+            );
+          })}
         </AreaChart>
       </ResponsiveContainer>
     </div>

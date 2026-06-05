@@ -98,7 +98,7 @@ export function ModelDetail() {
       <EquityChart points={btEqQ.data ?? []} />
 
       <h3>Live (paper)</h3>
-      <EquityChart points={liveEq} />
+      <EquityChart points={liveEq} trades={tradesQ.data ?? []} />
       {maxDailyLoss !== undefined && (
         <RiskGauge used={todayLoss} limit={maxDailyLoss} />
       )}

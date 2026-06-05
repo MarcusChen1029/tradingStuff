@@ -5,11 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      // local dev backend. To point the UI at the cloud VM instead, swap
-      // both targets to e.g. 'http://34.148.215.33:8000' (and the ws variant)
-      // and restart `npm run dev`.
-      '/api': 'http://localhost:8000',
-      '/ws': { target: 'ws://localhost:8000', ws: true },
+      // Pointing at the GCP cloud backend (24/7). Swap to 'http://localhost:8000'
+      // and ws://localhost:8000 if you want to develop against a local uvicorn.
+      '/api': 'http://34.148.215.33:8000',
+      '/ws': { target: 'ws://34.148.215.33:8000', ws: true },
     },
   },
   test: {

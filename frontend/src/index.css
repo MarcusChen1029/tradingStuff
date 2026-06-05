@@ -758,13 +758,16 @@ select:focus {
   height: auto;
   align-self: center;
 }
-.wizard-nav button:last-of-type {
+/* Only the Next button (when there's more than one button in the nav)
+   gets the chartreuse CTA treatment — never the Back button alone on
+   the Review step. */
+.wizard-nav button:not(:only-of-type):last-of-type {
   background: var(--accent);
   border-color: var(--accent);
   color: #0a0b0f;
   font-weight: 600;
 }
-.wizard-nav button:last-of-type:hover {
+.wizard-nav button:not(:only-of-type):last-of-type:hover {
   filter: brightness(1.08);
   background: var(--accent);
 }

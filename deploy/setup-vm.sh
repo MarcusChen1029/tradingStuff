@@ -35,8 +35,16 @@ if [ ! -d .venv ]; then
   python3 -m venv .venv
 fi
 echo "==> Installing backend dependencies"
+# Many small VMs (e.g. GCP e2-micro Debian 12) mount /tmp as a 1 GB tmpfs.
+# Unpacking xgboost + scikit-learn + pandas wheels can blow past that and
+# fail with "No space left on device" even though the real disk has 20+ GB
+# free. Redirect pip's temp dir to a real-disk location for the duration of
+# this install.
+mkdir -p "$HOME/.pip-tmp"
+export TMPDIR="$HOME/.pip-tmp"
 ./.venv/bin/python -m pip install --upgrade pip -q
 ./.venv/bin/python -m pip install -e ".[dev]" -q
+unset TMPDIR
 
 # ── 4. Smoke test ─────────────────────────────────────────────────────
 echo "==> Smoke test: running backend tests"

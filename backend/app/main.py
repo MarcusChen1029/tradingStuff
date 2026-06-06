@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
         # backend restart doesn't strand them. Best-effort: never block startup.
         try:
             from app.db.session import SessionLocal
-            from app.deps import get_broker, get_data_source, get_manager
+            from app.deps import broker_for_credentials, get_data_source, get_manager
             from app.services.model_service import rehydrate_live_bots
 
             with SessionLocal() as s:
@@ -29,7 +29,9 @@ async def lifespan(app: FastAPI):
                     s,
                     manager=get_manager(),
                     data_source=get_data_source(),
-                    broker=get_broker(),
+                    broker_factory=lambda m: broker_for_credentials(
+                        m.alpaca_api_key, m.alpaca_secret_key
+                    ),
                 )
                 if ids:
                     print(f"[startup] rehydrated live bots: {ids}")

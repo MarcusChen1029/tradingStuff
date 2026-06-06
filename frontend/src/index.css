@@ -971,6 +971,66 @@ select:focus {
   border-color: var(--neg);
 }
 
+/* ── broker credentials card ──────────────────────────────────── */
+.creds-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.creds-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.creds-status {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-mute);
+}
+.creds-status.on {
+  color: var(--accent);
+}
+.creds-status code {
+  font-family: var(--font-mono);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--text);
+}
+.creds-hint {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-mute);
+  max-width: 640px;
+}
+.creds-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.creds-fields input {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.creds-actions {
+  display: flex;
+  gap: 8px;
+}
+.creds-error {
+  color: var(--neg);
+  font-size: 12.5px;
+}
+.creds-ok {
+  color: var(--pos);
+  font-size: 12.5px;
+}
+
 /* ── portfolio panel ──────────────────────────────────────────── */
 .portfolio {
   display: flex;

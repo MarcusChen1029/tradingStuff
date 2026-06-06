@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { CredentialsCard } from '../components/CredentialsCard';
 import { EquityChart } from '../components/EquityChart';
 import { LiveControls } from '../components/LiveControls';
 import { PortfolioPanel } from '../components/PortfolioPanel';
@@ -84,6 +85,13 @@ export function ModelDetail() {
           }}
         />
       </div>
+
+      <CredentialsCard
+        modelId={modelId}
+        hasCustomKeys={!!detail.has_custom_keys}
+        maskedApiKey={detail.masked_api_key}
+        onSaved={() => detailQ.refetch()}
+      />
 
       {bt && (
         <div className="metrics">

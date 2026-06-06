@@ -28,6 +28,11 @@ class Model(Base):
     hyperparams: Mapped[dict] = mapped_column(JSON, default=dict)
     risk_config: Mapped[dict] = mapped_column(JSON, default=dict)
     threshold: Mapped[float] = mapped_column(Float, default=0.5)
+    # Optional per-model Alpaca credentials. When set, this model trades on its
+    # own brokerage account (lets several bots run on separate accounts). When
+    # null, falls back to the global keys in settings/.env.
+    alpaca_api_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    alpaca_secret_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="draft")
     current_version: Mapped[int] = mapped_column(Integer, default=0)
     model_path: Mapped[str | None] = mapped_column(String(255), nullable=True)

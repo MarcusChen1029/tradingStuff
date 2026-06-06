@@ -56,6 +56,7 @@ def client(tmp_path):
     app.dependency_overrides[deps.get_session] = _get_session
     app.dependency_overrides[deps.get_data_source] = lambda: ds
     app.dependency_overrides[deps.get_broker] = lambda: broker
+    app.dependency_overrides[deps.get_broker_factory] = lambda: (lambda _m: broker)
     app.dependency_overrides[deps.get_manager] = lambda: mgr
     with TestClient(app) as c:
         yield c
@@ -131,3 +132,41 @@ def test_live_account_and_activities_from_broker(client):
     assert acts.status_code == 200 and acts.json() == []
 
     assert client.get("/api/models/999/live/account").status_code == 404
+
+
+def test_set_credentials_masks_secret(client, monkeypatch):
+    # Force fake mode so credential validation is skipped (no network); this
+    # test exercises the store / mask / clear logic, not broker validation.
+    from app.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "data_source", "fake")
+
+    r = client.post(
+        "/api/models",
+        json={"name": "creds", "ticker": "TSLA", "bar_resolution": "15Min"},
+    )
+    mid = r.json()["id"]
+    assert r.json()["has_custom_keys"] is False
+
+    # fake mode skips broker validation, so keys are stored as-is
+    r = client.put(
+        f"/api/models/{mid}/credentials",
+        json={"api_key": "PKTESTKEY1234", "secret_key": "supersecretvalue"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["has_custom_keys"] is True
+    assert body["masked_api_key"] == "PKTE…1234"
+    assert "secret" not in str(body).lower() or "supersecretvalue" not in str(body)
+
+    # one-sided keys are rejected
+    assert (
+        client.put(f"/api/models/{mid}/credentials", json={"api_key": "x"}).status_code
+        == 400
+    )
+
+    # blank clears them
+    r = client.put(
+        f"/api/models/{mid}/credentials", json={"api_key": "", "secret_key": ""}
+    )
+    assert r.json()["has_custom_keys"] is False

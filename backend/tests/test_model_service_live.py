@@ -176,7 +176,7 @@ def test_rehydrate_live_bots_re_registers_job(tmp_path):
 
     ids = rehydrate_live_bots(
         s, manager=mgr2, data_source=FakeDataSource(seed=1),
-        broker=broker, base_dir=str(tmp_path),
+        broker_factory=lambda _m: broker, base_dir=str(tmp_path),
     )
     assert ids == [m.id]
     assert sched2.has_job(f"model-{m.id}")

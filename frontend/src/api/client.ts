@@ -6,6 +6,10 @@ export interface ModelSummary {
   status: string;
   current_version: number;
   threshold: number;
+  /** True when this model has its own Alpaca account keys set. */
+  has_custom_keys?: boolean;
+  /** Masked preview of the custom API key (e.g. "PKAB…WX12"), never the secret. */
+  masked_api_key?: string | null;
 }
 
 export interface BacktestMetrics {
@@ -97,6 +101,12 @@ export const api = {
   listModels: () => fetch('/api/models').then(json<ModelSummary[]>),
   getModel: (id: number) => fetch(`/api/models/${id}`).then(json<ModelDetail>),
   createModel: (p: CreateModelPayload) => post('/api/models', p).then(json<ModelSummary>),
+  setCredentials: (id: number, body: { api_key: string; secret_key: string }) =>
+    fetch(`/api/models/${id}/credentials`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(json<ModelDetail>),
   trainModel: (id: number) => post(`/api/models/${id}/train`).then(json<{ status: string }>),
   getEquity: (id: number, source = 'backtest') =>
     fetch(`/api/models/${id}/equity?source=${source}`).then(json<EquityPoint[]>),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Callable
 
 from sqlalchemy.orm import Session
 
@@ -27,6 +28,8 @@ def create_model(
     hyperparams: dict | None = None,
     risk_config: dict | None = None,
     threshold: float = 0.5,
+    alpaca_api_key: str | None = None,
+    alpaca_secret_key: str | None = None,
 ) -> Model:
     model = Model(
         name=name,
@@ -36,9 +39,29 @@ def create_model(
         hyperparams=hyperparams or {},
         risk_config=risk_config or {},
         threshold=threshold,
+        alpaca_api_key=alpaca_api_key or None,
+        alpaca_secret_key=alpaca_secret_key or None,
         status="draft",
     )
     session.add(model)
+    session.commit()
+    return model
+
+
+def set_credentials(
+    session: Session,
+    model_id: int,
+    *,
+    api_key: str | None,
+    secret_key: str | None,
+) -> Model:
+    """Set (or clear, when blank) a model's per-account Alpaca credentials.
+    Validation is the caller's responsibility (see deps.validate_credentials)."""
+    model = session.get(Model, model_id)
+    if model is None:
+        raise ValueError(f"Model {model_id} not found")
+    model.alpaca_api_key = (api_key or "").strip() or None
+    model.alpaca_secret_key = (secret_key or "").strip() or None
     session.commit()
     return model
 
@@ -158,14 +181,15 @@ def rehydrate_live_bots(
     *,
     manager,
     data_source,
-    broker: Broker,
+    broker_factory: Callable[[Model], Broker],
     base_dir: str = "data/models",
 ) -> list[int]:
     """Re-register scheduler jobs for any models marked 'live' in the DB.
     Called at backend startup so a process restart doesn't leave live models
-    stranded with a stale status but no running job. Failures per-model are
-    captured as events and the model is marked 'error' (the loop never aborts
-    the whole startup). Returns the IDs successfully rehydrated."""
+    stranded with a stale status but no running job. Each model gets its own
+    broker via ``broker_factory`` so per-account credentials are honoured.
+    Failures per-model are captured as events and the model is marked 'error'
+    (the loop never aborts the whole startup). Returns the IDs rehydrated."""
     rehydrated: list[int] = []
     live_models = session.query(Model).filter(Model.status == "live").all()
     for model in live_models:
@@ -183,6 +207,7 @@ def rehydrate_live_bots(
             session.commit()
             continue
         try:
+            broker = broker_factory(model)
             account = broker.get_account()
             risk = RiskManager(
                 model.risk_config or {}, starting_equity=account.equity

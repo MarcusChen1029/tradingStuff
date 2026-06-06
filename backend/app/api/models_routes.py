@@ -3,13 +3,19 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.schemas import CreateModelRequest
+from app.api.schemas import CredentialsRequest, CreateModelRequest
 from app.db.models import BacktestResult, EquityPoint, Model, Trade
-from app.deps import get_data_source, get_session
+from app.deps import get_data_source, get_session, validate_credentials
 from app.features.registry import feature_metadata
 from app.services import model_service
 
 router = APIRouter(prefix="/api", tags=["models"])
+
+
+def _mask_key(key: str | None) -> str | None:
+    if not key:
+        return None
+    return f"{key[:4]}…{key[-4:]}" if len(key) >= 8 else "set"
 
 
 def _model_dict(m: Model) -> dict:
@@ -22,6 +28,10 @@ def _model_dict(m: Model) -> dict:
         "current_version": m.current_version,
         "threshold": m.threshold,
         "risk_config": m.risk_config,
+        # Never expose the secret. Surface only whether custom keys exist and a
+        # masked preview of the API key.
+        "has_custom_keys": bool(m.alpaca_api_key and m.alpaca_secret_key),
+        "masked_api_key": _mask_key(m.alpaca_api_key),
     }
 
 
@@ -46,6 +56,32 @@ def create_model_route(req: CreateModelRequest, s: Session = Depends(get_session
         hyperparams=req.hyperparams,
         risk_config=req.risk_config,
         threshold=req.threshold,
+    )
+    return _model_dict(m)
+
+
+@router.put("/models/{model_id}/credentials")
+def set_credentials_route(
+    model_id: int, req: CredentialsRequest, s: Session = Depends(get_session)
+):
+    """Set or clear a model's per-account Alpaca keys. Blank values clear them
+    (the model falls back to the global keys). Non-blank keys are verified
+    against the broker before being stored."""
+    m = s.get(Model, model_id)
+    if not m:
+        raise HTTPException(404, "Model not found")
+
+    api_key = req.api_key.strip()
+    secret_key = req.secret_key.strip()
+    if api_key or secret_key:
+        if not (api_key and secret_key):
+            raise HTTPException(400, "Both api_key and secret_key are required")
+        err = validate_credentials(api_key, secret_key)
+        if err:
+            raise HTTPException(400, f"Credentials rejected by broker: {err}")
+
+    m = model_service.set_credentials(
+        s, model_id, api_key=api_key, secret_key=secret_key
     )
     return _model_dict(m)
 

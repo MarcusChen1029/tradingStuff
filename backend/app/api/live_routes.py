@@ -5,7 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.models import LiveSession, Model
-from app.deps import get_broker, get_data_source, get_manager, get_session
+from app.deps import (
+    get_broker_factory,
+    get_data_source,
+    get_manager,
+    get_session,
+)
 from app.services import model_service
 
 router = APIRouter(prefix="/api", tags=["live"])
@@ -15,15 +20,16 @@ router = APIRouter(prefix="/api", tags=["live"])
 def live_account_route(
     model_id: int,
     s: Session = Depends(get_session),
-    broker=Depends(get_broker),
+    broker_factory=Depends(get_broker_factory),
 ):
-    """Authoritative live account snapshot read straight from the broker
-    (Alpaca in production). Source of truth — unaffected by gaps in our own
-    recorded trade log."""
+    """Authoritative live account snapshot read straight from the model's own
+    broker account (Alpaca in production). Source of truth — unaffected by gaps
+    in our own recorded trade log."""
     m = s.get(Model, model_id)
     if not m:
         raise HTTPException(404, "Model not found")
 
+    broker = broker_factory(m)
     account = broker.get_account()
     position = broker.get_position(m.ticker)
     sess = (
@@ -58,13 +64,13 @@ def live_activities_route(
     model_id: int,
     limit: int = 50,
     s: Session = Depends(get_session),
-    broker=Depends(get_broker),
+    broker_factory=Depends(get_broker_factory),
 ):
-    """Authoritative fill history from the broker (Alpaca), newest first."""
+    """Authoritative fill history from the model's broker account, newest first."""
     m = s.get(Model, model_id)
     if not m:
         raise HTTPException(404, "Model not found")
-    fills = broker.list_fills(m.ticker, limit)
+    fills = broker_factory(m).list_fills(m.ticker, limit)
     return [
         {
             "timestamp": f.timestamp.isoformat(),
@@ -81,16 +87,19 @@ def start_route(
     model_id: int,
     s: Session = Depends(get_session),
     ds=Depends(get_data_source),
-    broker=Depends(get_broker),
     manager=Depends(get_manager),
+    broker_factory=Depends(get_broker_factory),
 ):
+    m = s.get(Model, model_id)
+    if not m:
+        raise HTTPException(404, "Model not found")
     try:
         model_service.start_live(
             s,
             model_id,
             manager=manager,
             data_source=ds,
-            broker=broker,
+            broker=broker_factory(m),
             trading_mode=settings.trading_mode,
         )
     except ValueError as e:

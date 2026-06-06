@@ -8,7 +8,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { EquityPoint, TradeRow } from '../api/client';
+import type { EquityPoint } from '../api/client';
+
+/** Minimal marker shape — a fill we can drop on the equity line. */
+interface TradeMarker {
+  timestamp: string;
+  side: string;
+}
 
 const CHART_HEIGHT = 260;
 
@@ -58,7 +64,7 @@ const NEG = '#fb7185';
 // no equity point exists at-or-before the trade (shouldn't happen in
 // practice since record_tick writes both rows on the same tick).
 function findEquityAtTrade(
-  trade: TradeRow,
+  trade: TradeMarker,
   points: EquityPoint[],
 ): { x: string; y: number } | null {
   const t = Date.parse(trade.timestamp);
@@ -79,7 +85,7 @@ export function EquityChart({
   trades = [],
 }: {
   points: EquityPoint[];
-  trades?: TradeRow[];
+  trades?: TradeMarker[];
 }) {
   const [ref, width] = useMeasuredWidth();
 

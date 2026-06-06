@@ -46,18 +46,50 @@ def test_alpaca_source_normalizes_to_ohlcv():
 
 class _FakeTradingClient:
     def get_account(self):
-        return SimpleNamespace(cash="1000.0", equity="1500.0")
+        return SimpleNamespace(cash="1000.0", equity="1500.0", last_equity="1400.0")
 
     def get_open_position(self, symbol):
-        return SimpleNamespace(qty="3", avg_entry_price="100.0")
+        return SimpleNamespace(
+            qty="3",
+            avg_entry_price="100.0",
+            current_price="110.0",
+            market_value="330.0",
+            unrealized_pl="30.0",
+        )
 
     def get_clock(self):
         return SimpleNamespace(is_open=True, timestamp=dt.datetime(2024, 1, 2))
 
+    def get_orders(self, req):
+        return [
+            SimpleNamespace(
+                side=SimpleNamespace(value="buy"),
+                filled_qty="2",
+                filled_avg_price="100.0",
+                filled_at=dt.datetime(2024, 1, 2, 14, 30),
+            ),
+            SimpleNamespace(  # unfilled / cancelled → skipped
+                side=SimpleNamespace(value="sell"),
+                filled_qty="0",
+                filled_avg_price=None,
+                filled_at=None,
+            ),
+        ]
+
 
 def test_alpaca_broker_reads_account_position_clock():
     b = AlpacaBroker("k", "s", client=_FakeTradingClient())
-    assert b.get_account().equity == 1500.0
+    acct = b.get_account()
+    assert acct.equity == 1500.0 and acct.last_equity == 1400.0
     pos = b.get_position("TSLA")
     assert pos.qty == 3.0 and pos.avg_price == 100.0
+    assert pos.current_price == 110.0 and pos.unrealized_pl == 30.0
     assert b.get_clock().is_open is True
+
+
+def test_alpaca_broker_list_fills_maps_filled_orders_only():
+    b = AlpacaBroker("k", "s", client=_FakeTradingClient())
+    fills = b.list_fills("TSLA", limit=10)
+    assert len(fills) == 1  # the unfilled order is skipped
+    assert fills[0].side == "buy"
+    assert fills[0].qty == 2.0 and fills[0].price == 100.0

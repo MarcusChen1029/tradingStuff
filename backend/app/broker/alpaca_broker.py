@@ -15,14 +15,69 @@ class AlpacaBroker(Broker):
 
     def get_account(self) -> Account:
         a = self._client.get_account()
-        return Account(cash=float(a.cash), equity=float(a.equity))
+        last_equity = getattr(a, "last_equity", None)
+        return Account(
+            cash=float(a.cash),
+            equity=float(a.equity),
+            last_equity=float(last_equity) if last_equity is not None else None,
+        )
 
     def get_position(self, symbol: str) -> Position | None:
         try:
             p = self._client.get_open_position(symbol)
         except Exception:
             return None
-        return Position(symbol=symbol, qty=float(p.qty), avg_price=float(p.avg_entry_price))
+
+        def _opt(attr: str) -> float | None:
+            v = getattr(p, attr, None)
+            return float(v) if v is not None else None
+
+        return Position(
+            symbol=symbol,
+            qty=float(p.qty),
+            avg_price=float(p.avg_entry_price),
+            current_price=_opt("current_price"),
+            market_value=_opt("market_value"),
+            unrealized_pl=_opt("unrealized_pl"),
+        )
+
+    def list_fills(self, symbol: str, limit: int = 50) -> list[Fill]:
+        """Authoritative fill history from Alpaca: recent closed orders for the
+        symbol, mapped to Fills (newest first). This is the source of truth even
+        when orders were placed out-of-band by another process."""
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        try:
+            orders = self._client.get_orders(
+                GetOrdersRequest(
+                    status=QueryOrderStatus.CLOSED,
+                    symbols=[symbol],
+                    limit=limit,
+                    direction="desc",
+                )
+            )
+        except Exception:
+            return []
+
+        fills: list[Fill] = []
+        for o in orders:
+            filled_qty = float(getattr(o, "filled_qty", 0) or 0)
+            filled_price = getattr(o, "filled_avg_price", None)
+            if filled_qty <= 0 or filled_price is None:
+                continue  # skip unfilled / cancelled orders
+            side = getattr(o.side, "value", str(o.side)).lower()
+            ts = getattr(o, "filled_at", None) or getattr(o, "submitted_at", None)
+            fills.append(
+                Fill(
+                    symbol=symbol,
+                    side="buy" if side == "buy" else "sell",
+                    qty=filled_qty,
+                    price=float(filled_price),
+                    timestamp=ts or datetime.now(timezone.utc),
+                )
+            )
+        return fills
 
     def submit_order(
         self, symbol: str, side: str, qty: float, price: float | None = None

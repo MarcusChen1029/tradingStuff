@@ -8,7 +8,7 @@ import { RiskGauge } from '../components/RiskGauge';
 import { TradesFeed } from '../components/TradesFeed';
 import { useLiveUpdates } from '../hooks/useLiveUpdates';
 import { formatPct } from '../lib/format';
-import { computePortfolio } from '../lib/portfolio';
+import { equityStats } from '../lib/portfolio';
 
 export function ModelDetail() {
   const { id } = useParams();
@@ -26,9 +26,13 @@ export function ModelDetail() {
     queryKey: ['equity', modelId, 'live'],
     queryFn: () => api.getEquity(modelId, 'live'),
   });
-  const tradesQ = useQuery({
-    queryKey: ['trades', modelId, 'live'],
-    queryFn: () => api.getTrades(modelId, 'live'),
+  const accountQ = useQuery({
+    queryKey: ['live-account', modelId],
+    queryFn: () => api.getLiveAccount(modelId),
+  });
+  const activitiesQ = useQuery({
+    queryKey: ['live-activities', modelId],
+    queryFn: () => api.getLiveActivities(modelId),
   });
   useLiveUpdates(modelId);
 
@@ -37,14 +41,20 @@ export function ModelDetail() {
 
   const bt = detail.backtest;
   const liveEq = liveEqQ.data ?? [];
-  const liveTrades = tradesQ.data ?? [];
-  const portfolio = computePortfolio(liveEq, liveTrades);
-  const todayLoss = portfolio ? Math.max(0, -portfolio.todayPnl) : 0;
+  const account = accountQ.data;
+  const activities = activitiesQ.data ?? [];
+  const stats = equityStats(liveEq);
+  const todayLoss =
+    account?.last_equity != null
+      ? Math.max(0, account.last_equity - account.equity)
+      : 0;
   const maxDailyLoss = detail.risk_config?.max_daily_loss as number | undefined;
 
   const refetchAll = () => {
     detailQ.refetch();
     liveEqQ.refetch();
+    accountQ.refetch();
+    activitiesQ.refetch();
   };
 
   return (
@@ -99,13 +109,13 @@ export function ModelDetail() {
       <EquityChart points={btEqQ.data ?? []} />
 
       <h3>Live (paper)</h3>
-      {portfolio && <PortfolioPanel portfolio={portfolio} />}
-      <EquityChart points={liveEq} trades={liveTrades} />
+      {account && <PortfolioPanel account={account} stats={stats} />}
+      <EquityChart points={liveEq} trades={activities} />
       {maxDailyLoss !== undefined && (
         <RiskGauge used={todayLoss} limit={maxDailyLoss} />
       )}
-      <h3>Trade log</h3>
-      <TradesFeed trades={liveTrades} />
+      <h3>Fills (broker)</h3>
+      <TradesFeed trades={activities} />
     </div>
   );
 }

@@ -109,3 +109,25 @@ def test_full_model_flow(client):
     assert client.get(f"/api/models/{mid}").json()["status"] == "stopped"
 
     assert any(e["type"] == "bot_started" for e in client.get("/api/events").json())
+
+
+def test_live_account_and_activities_from_broker(client):
+    """The account/activities endpoints report authoritative broker state,
+    independent of our recorded trade log."""
+    r = client.post(
+        "/api/models",
+        json={"name": "acct", "ticker": "TSLA", "bar_resolution": "15Min"},
+    )
+    mid = r.json()["id"]
+
+    acct = client.get(f"/api/models/{mid}/live/account")
+    assert acct.status_code == 200
+    body = acct.json()
+    assert body["ticker"] == "TSLA"
+    assert body["equity"] == 10000.0  # FakeBroker starting cash from fixture
+    assert body["position"] is None  # flat before any trade
+
+    acts = client.get(f"/api/models/{mid}/live/activities")
+    assert acts.status_code == 200 and acts.json() == []
+
+    assert client.get("/api/models/999/live/account").status_code == 404

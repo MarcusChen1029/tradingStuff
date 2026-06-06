@@ -1,5 +1,12 @@
-import type { TradeRow } from '../api/client';
 import { formatMoney } from '../lib/format';
+
+/** Minimal fill shape — works for both recorded trades and broker activities. */
+export interface FillRow {
+  timestamp: string;
+  side: string;
+  qty: number;
+  price: number;
+}
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -18,7 +25,7 @@ function fmtTime(iso: string): string {
  * intentionally omitted — they'd require replaying the log, which is currently
  * unreliable (see PortfolioPanel for why).
  */
-export function TradesFeed({ trades }: { trades: TradeRow[] }) {
+export function TradesFeed({ trades }: { trades: FillRow[] }) {
   if (!trades.length) return <p className="trades-empty">No trades yet.</p>;
 
   const rows = trades.slice().reverse();

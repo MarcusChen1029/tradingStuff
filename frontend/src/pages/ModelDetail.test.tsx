@@ -30,6 +30,24 @@ vi.mock('../api/client', () => ({
     getTrades: vi.fn().mockResolvedValue([
       { timestamp: 't', side: 'buy', qty: 4, price: 182.1, pnl: 0 },
     ]),
+    getLiveAccount: vi.fn().mockResolvedValue({
+      ticker: 'TSLA',
+      cash: 5000,
+      equity: 10200,
+      last_equity: 10000,
+      starting_cash: 10000,
+      position: {
+        symbol: 'TSLA',
+        qty: 4,
+        avg_price: 180,
+        current_price: 182.1,
+        market_value: 728.4,
+        unrealized_pl: 8.4,
+      },
+    }),
+    getLiveActivities: vi.fn().mockResolvedValue([
+      { timestamp: 't', side: 'buy', qty: 4, price: 182.1 },
+    ]),
   },
 }));
 

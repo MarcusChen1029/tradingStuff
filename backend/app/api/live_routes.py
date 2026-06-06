@@ -4,11 +4,76 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db.models import Model
+from app.db.models import LiveSession, Model
 from app.deps import get_broker, get_data_source, get_manager, get_session
 from app.services import model_service
 
 router = APIRouter(prefix="/api", tags=["live"])
+
+
+@router.get("/models/{model_id}/live/account")
+def live_account_route(
+    model_id: int,
+    s: Session = Depends(get_session),
+    broker=Depends(get_broker),
+):
+    """Authoritative live account snapshot read straight from the broker
+    (Alpaca in production). Source of truth — unaffected by gaps in our own
+    recorded trade log."""
+    m = s.get(Model, model_id)
+    if not m:
+        raise HTTPException(404, "Model not found")
+
+    account = broker.get_account()
+    position = broker.get_position(m.ticker)
+    sess = (
+        s.query(LiveSession)
+        .filter_by(model_id=model_id)
+        .order_by(LiveSession.id.desc())
+        .first()
+    )
+    starting_cash = sess.starting_cash if sess else 100000.0
+
+    return {
+        "ticker": m.ticker,
+        "cash": account.cash,
+        "equity": account.equity,
+        "last_equity": account.last_equity,
+        "starting_cash": starting_cash,
+        "position": None
+        if not position or position.qty == 0
+        else {
+            "symbol": position.symbol,
+            "qty": position.qty,
+            "avg_price": position.avg_price,
+            "current_price": position.current_price,
+            "market_value": position.market_value,
+            "unrealized_pl": position.unrealized_pl,
+        },
+    }
+
+
+@router.get("/models/{model_id}/live/activities")
+def live_activities_route(
+    model_id: int,
+    limit: int = 50,
+    s: Session = Depends(get_session),
+    broker=Depends(get_broker),
+):
+    """Authoritative fill history from the broker (Alpaca), newest first."""
+    m = s.get(Model, model_id)
+    if not m:
+        raise HTTPException(404, "Model not found")
+    fills = broker.list_fills(m.ticker, limit)
+    return [
+        {
+            "timestamp": f.timestamp.isoformat(),
+            "side": f.side,
+            "qty": f.qty,
+            "price": f.price,
+        }
+        for f in fills
+    ]
 
 
 @router.post("/models/{model_id}/live/start")

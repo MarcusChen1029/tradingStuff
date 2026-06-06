@@ -10,8 +10,10 @@ class FakeBroker(Broker):
         self, cash: float = 100000.0, slippage_bps: float = 2.0, is_open: bool = True
     ):
         self._cash = cash
+        self._start_equity = cash
         self._positions: dict[str, Position] = {}
         self._last: dict[str, float] = {}
+        self._fills: list[Fill] = []
         self._slip = slippage_bps / 1e4
         self._is_open = is_open
 
@@ -28,10 +30,28 @@ class FakeBroker(Broker):
         holdings = sum(
             p.qty * self._last.get(s, p.avg_price) for s, p in self._positions.items()
         )
-        return Account(cash=self._cash, equity=self._cash + holdings)
+        return Account(
+            cash=self._cash,
+            equity=self._cash + holdings,
+            last_equity=self._start_equity,
+        )
 
     def get_position(self, symbol: str) -> Position | None:
-        return self._positions.get(symbol)
+        pos = self._positions.get(symbol)
+        if pos is None:
+            return None
+        price = self._last.get(symbol, pos.avg_price)
+        return Position(
+            symbol=pos.symbol,
+            qty=pos.qty,
+            avg_price=pos.avg_price,
+            current_price=price,
+            market_value=pos.qty * price,
+            unrealized_pl=(price - pos.avg_price) * pos.qty,
+        )
+
+    def list_fills(self, symbol: str, limit: int = 50) -> list[Fill]:
+        return [f for f in reversed(self._fills) if f.symbol == symbol][:limit]
 
     def submit_order(
         self, symbol: str, side: str, qty: float, price: float | None = None
@@ -57,4 +77,6 @@ class FakeBroker(Broker):
                     self._positions.pop(symbol, None)
                 else:
                     self._positions[symbol] = Position(symbol, remaining, pos.avg_price)
-        return Fill(symbol, side, qty, fill_price, datetime.now(timezone.utc))
+        fill = Fill(symbol, side, qty, fill_price, datetime.now(timezone.utc))
+        self._fills.append(fill)
+        return fill

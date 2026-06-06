@@ -26,7 +26,7 @@ describe('EquityChart', () => {
 
 describe('TradesFeed', () => {
   it('renders trades', () => {
-    render(<TradesFeed trades={[{ timestamp: 't', side: 'buy', qty: 4, price: 182.1, pnl: 0 }]} />);
+    render(<TradesFeed trades={[{ timestamp: 't', side: 'buy', qty: 4, price: 182.1 }]} />);
     expect(screen.getByText('BUY')).toBeInTheDocument();
   });
 });

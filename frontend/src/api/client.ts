@@ -43,6 +43,33 @@ export interface TradeRow {
   pnl: number;
 }
 
+/** A fill straight from the broker (Alpaca) — the authoritative record. */
+export interface Activity {
+  timestamp: string;
+  side: string;
+  qty: number;
+  price: number;
+}
+
+export interface LivePosition {
+  symbol: string;
+  qty: number;
+  avg_price: number;
+  current_price: number | null;
+  market_value: number | null;
+  unrealized_pl: number | null;
+}
+
+/** Authoritative live account snapshot read straight from the broker. */
+export interface LiveAccount {
+  ticker: string;
+  cash: number;
+  equity: number;
+  last_equity: number | null;
+  starting_cash: number;
+  position: LivePosition | null;
+}
+
 export interface CreateModelPayload {
   name: string;
   ticker: string;
@@ -75,6 +102,10 @@ export const api = {
     fetch(`/api/models/${id}/equity?source=${source}`).then(json<EquityPoint[]>),
   getTrades: (id: number, source = 'live') =>
     fetch(`/api/models/${id}/trades?source=${source}`).then(json<TradeRow[]>),
+  getLiveAccount: (id: number) =>
+    fetch(`/api/models/${id}/live/account`).then(json<LiveAccount>),
+  getLiveActivities: (id: number, limit = 50) =>
+    fetch(`/api/models/${id}/live/activities?limit=${limit}`).then(json<Activity[]>),
   startLive: (id: number) => post(`/api/models/${id}/live/start`).then(json<{ status: string }>),
   pauseLive: (id: number) => post(`/api/models/${id}/live/pause`).then(json<{ status: string }>),
   resumeLive: (id: number) => post(`/api/models/${id}/live/resume`).then(json<{ status: string }>),

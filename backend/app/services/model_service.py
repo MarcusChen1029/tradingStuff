@@ -342,6 +342,8 @@ def record_tick(
 ) -> None:
     """App-level on_tick handler. Runs in the scheduler thread, so it opens its
     own session."""
+    if result.action == "skip":
+        return  # transient read failure — nothing to persist this tick
     s = session_factory()
     try:
         now = datetime.now(timezone.utc)

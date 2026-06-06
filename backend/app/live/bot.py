@@ -30,16 +30,24 @@ def run_tick(
     enabled_features: list[str],
     lookback: int = 250,
 ) -> TickResult:
-    bars = data_source.get_latest_bars(symbol, resolution, lookback)
-    price = float(bars["close"].iloc[-1])
-    broker.mark(symbol, price)
+    # Gather market + broker state. These are the network calls (data feed and
+    # brokerage), so a transient failure here must NOT be interpreted as
+    # "flat" or "no data" — that could trigger a wrong trade (e.g. re-buying on
+    # top of an existing position). On any read failure we skip this tick and
+    # try again on the next one; the model logic below still raises loudly.
+    try:
+        bars = data_source.get_latest_bars(symbol, resolution, lookback)
+        price = float(bars["close"].iloc[-1])
+        broker.mark(symbol, price)
+        account = broker.get_account()
+        position = broker.get_position(symbol)
+    except Exception as exc:  # noqa: BLE001 - skip-and-retry on transient IO
+        return TickResult("skip", 0.0, 0.0, 0.0, 0, f"tick skipped: {exc}"[:200])
 
     X = build_features(bars, enabled_features)
     prob = predict_proba_up(model, X)
     target_pos = int(decide_position(prob, model.threshold).iloc[-1])
 
-    account = broker.get_account()
-    position = broker.get_position(symbol)
     cur_qty = position.qty if position else 0.0
 
     decision = risk.check(target_pos, price, account, position)

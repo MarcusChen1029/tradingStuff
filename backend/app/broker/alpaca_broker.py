@@ -23,10 +23,18 @@ class AlpacaBroker(Broker):
         )
 
     def get_position(self, symbol: str) -> Position | None:
+        from alpaca.common.exceptions import APIError
+
         try:
             p = self._client.get_open_position(symbol)
-        except Exception:
-            return None
+        except APIError as e:
+            # HTTP 404 (or the explicit message) means genuinely no open
+            # position → flat. Anything else (auth, rate-limit, network) is an
+            # error we must NOT silently treat as flat, or the bot could re-buy
+            # on top of a real position. Re-raise so the caller skips the tick.
+            if getattr(e, "status_code", None) == 404 or "does not exist" in str(e).lower():
+                return None
+            raise
 
         def _opt(attr: str) -> float | None:
             v = getattr(p, attr, None)

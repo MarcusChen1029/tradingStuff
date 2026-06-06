@@ -53,6 +53,14 @@ def test_record_tick_persists_trade_and_equity(tmp_path):
         assert s.query(EquityPoint).filter_by(source="live").count() == 1
 
 
+def test_record_tick_skip_persists_nothing(tmp_path):
+    eng = _engine(tmp_path)
+    record_tick(lambda: Session(eng), None, None, 1, TickResult("skip", 0.0, 0.0, 0.0, 0))
+    with Session(eng) as s:
+        assert s.query(Trade).count() == 0
+        assert s.query(EquityPoint).count() == 0
+
+
 def test_record_tick_halt_pauses_model(tmp_path):
     eng = _engine(tmp_path)
     with Session(eng) as s:

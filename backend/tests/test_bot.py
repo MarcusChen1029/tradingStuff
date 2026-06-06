@@ -57,3 +57,18 @@ def test_tick_halts_on_daily_loss():
     res = run_tick(**_kwargs(_stub_model(0.9), broker, risk))
     assert res.action == "halt"
     assert risk.halted is True
+
+
+class _BrokenBroker(FakeBroker):
+    def get_position(self, symbol):
+        raise RuntimeError("transient API error")
+
+
+def test_tick_skips_on_broker_read_error_instead_of_trading():
+    """A transient broker/data failure must NOT be read as 'flat' (which could
+    trigger a wrong re-buy). The tick is skipped and no order is placed."""
+    broker = _BrokenBroker(cash=10000.0, slippage_bps=0.0)
+    risk = RiskManager({"max_position_pct": 0.5}, starting_equity=10000.0)
+    res = run_tick(**_kwargs(_stub_model(0.9), broker, risk))
+    assert res.action == "skip"
+    assert broker.get_account().equity == 10000.0  # untouched — no order placed

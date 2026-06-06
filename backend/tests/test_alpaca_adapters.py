@@ -93,3 +93,30 @@ def test_alpaca_broker_list_fills_maps_filled_orders_only():
     assert len(fills) == 1  # the unfilled order is skipped
     assert fills[0].side == "buy"
     assert fills[0].qty == 2.0 and fills[0].price == 100.0
+
+
+class _NoPositionClient:
+    def get_open_position(self, symbol):
+        from alpaca.common.exceptions import APIError
+
+        raise APIError('{"code":40410000,"message":"position does not exist"}')
+
+
+class _FlakyClient:
+    def get_open_position(self, symbol):
+        raise RuntimeError("rate limited / network blip")
+
+
+def test_get_position_none_when_truly_flat():
+    b = AlpacaBroker("k", "s", client=_NoPositionClient())
+    assert b.get_position("TSLA") is None
+
+
+def test_get_position_reraises_transient_errors():
+    """A transient error must NOT be swallowed as 'flat' — it should propagate
+    so the bot skips the tick rather than re-buying on top of a real position."""
+    import pytest
+
+    b = AlpacaBroker("k", "s", client=_FlakyClient())
+    with pytest.raises(Exception):
+        b.get_position("TSLA")

@@ -1,15 +1,54 @@
 import type { TradeRow } from '../api/client';
+import { formatMoney } from '../lib/format';
 
+function fmtTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * Raw fill log, newest first. We show only fields that come straight from the
+ * API (time, side, qty, price, notional). Running position / realised P&L are
+ * intentionally omitted — they'd require replaying the log, which is currently
+ * unreliable (see PortfolioPanel for why).
+ */
 export function TradesFeed({ trades }: { trades: TradeRow[] }) {
   if (!trades.length) return <p className="trades-empty">No trades yet.</p>;
+
+  const rows = trades.slice().reverse();
+
   return (
-    <ul className="trades-feed">
-      {trades.map((t, i) => (
-        <li key={i}>
-          <span className={t.side === 'buy' ? 'pos' : 'neg'}>{t.side.toUpperCase()}</span> {t.qty} @{' '}
-          {t.price.toFixed(2)}
-        </li>
-      ))}
-    </ul>
+    <table className="trades-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Side</th>
+          <th className="r">Qty</th>
+          <th className="r">Price</th>
+          <th className="r">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((t, i) => (
+          <tr key={i}>
+            <td className="time">{fmtTime(t.timestamp)}</td>
+            <td>
+              <span className={`side ${t.side === 'buy' ? 'pos' : 'neg'}`}>
+                {t.side.toUpperCase()}
+              </span>
+            </td>
+            <td className="r">{t.qty.toLocaleString('en-US')}</td>
+            <td className="r">{formatMoney(t.price)}</td>
+            <td className="r">{formatMoney(t.qty * t.price)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

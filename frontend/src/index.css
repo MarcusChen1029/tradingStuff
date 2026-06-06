@@ -895,19 +895,33 @@ select:focus {
   padding: 22px;
   width: 100%;
   min-height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   color: var(--text-mute);
   font-size: 13px;
   position: relative;
   overflow: hidden;
 }
-.equity-chart .recharts-wrapper {
-  width: 100% !important;
+/* The chart measures this inner box to size a fixed-width AreaChart (see
+   EquityChart) — keep it full-width and block so the measurement is the real
+   content width on the first frame. */
+.equity-chart-inner {
+  width: 100%;
+}
+/* Centre only the empty / loading text state (no chart present). */
+.equity-chart:not(:has(.recharts-wrapper)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Recharts 3.x emits an area-reveal animation clip-path that this build fails
+   to size (the clip rect stays at width 0), which would hide the equity
+   series. We don't need the reveal, so neutralise chart clip-paths — CSS
+   clip-path overrides the SVG presentation attribute, and the explicit
+   y-domain keeps the line within bounds. */
+.equity-chart svg [clip-path] {
+  clip-path: none !important;
 }
 /* empty state: ghosted horizontal lines like a skeleton chart */
-.equity-chart:has(> :only-child:not(.recharts-wrapper)) {
+.equity-chart:not(:has(.recharts-wrapper)) {
   background-image: repeating-linear-gradient(
       0deg,
       transparent 0,
@@ -955,6 +969,198 @@ select:focus {
 .live-controls button.kill:hover {
   background: rgba(251, 113, 133, 0.18);
   border-color: var(--neg);
+}
+
+/* ── portfolio panel ──────────────────────────────────────────── */
+.portfolio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.pf-grid.pf-secondary {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.pf-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+}
+.pf-grid .pf-stat + .pf-stat {
+  border-left: 1px solid var(--hairline);
+}
+.pf-stat .label {
+  font-size: 10.5px;
+}
+.pf-value {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pf-stat.hero .pf-value {
+  font-size: 30px;
+}
+.pf-value.sm {
+  font-size: 18px;
+}
+.pf-sub {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+}
+.pf-sub.mute {
+  color: var(--text-mute);
+}
+.pf-value.pos,
+.pf-sub.pos {
+  color: var(--pos);
+}
+.pf-value.neg,
+.pf-sub.neg {
+  color: var(--neg);
+}
+
+/* open-position card */
+.position-card {
+  background: linear-gradient(180deg, rgba(217, 245, 0, 0.04), transparent),
+    var(--surface);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--accent-line);
+  border-radius: var(--r-lg);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.position-card.flat {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 12px;
+  border-left-color: var(--hairline);
+}
+.position-card.flat b {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.position-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.position-head .ticker {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.position-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.position-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.position-grid .label {
+  font-size: 10px;
+}
+.position-grid b {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.position-grid b.pos {
+  color: var(--pos);
+}
+.position-grid b.neg {
+  color: var(--neg);
+}
+.position-grid .paren {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* ── trades table ─────────────────────────────────────────────── */
+.trades-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.trades-table th,
+.trades-table td {
+  padding: 11px 16px;
+  font-size: 13px;
+  text-align: left;
+}
+.trades-table th.r,
+.trades-table td.r {
+  text-align: right;
+}
+.trades-table thead th {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+  font-weight: 500;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--hairline);
+}
+.trades-table tbody td {
+  font-family: var(--font-mono);
+  color: var(--text-2);
+}
+.trades-table tbody tr + tr td {
+  border-top: 1px solid var(--hairline);
+}
+.trades-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.018);
+}
+.trades-table .time {
+  color: var(--text-mute);
+}
+.trades-table .side {
+  font-weight: 600;
+}
+.trades-table .side.pos {
+  color: var(--pos);
+}
+.trades-table .side.neg {
+  color: var(--neg);
+}
+.trades-table td.mute {
+  color: var(--text-mute);
+}
+.trades-table td.pos {
+  color: var(--pos);
+}
+.trades-table td.neg {
+  color: var(--neg);
 }
 
 .trades-feed {
@@ -1039,6 +1245,19 @@ select:focus {
     grid-template-columns: repeat(2, 1fr);
   }
   .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pf-grid,
+  .pf-grid.pf-secondary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pf-grid .pf-stat:nth-child(2n) {
+    border-left: 1px solid var(--hairline);
+  }
+  .pf-grid .pf-stat:nth-child(2n + 1) {
+    border-left: none;
+  }
+  .position-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .wizard {

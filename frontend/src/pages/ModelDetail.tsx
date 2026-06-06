@@ -3,10 +3,12 @@ import { useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { EquityChart } from '../components/EquityChart';
 import { LiveControls } from '../components/LiveControls';
+import { PortfolioPanel } from '../components/PortfolioPanel';
 import { RiskGauge } from '../components/RiskGauge';
 import { TradesFeed } from '../components/TradesFeed';
 import { useLiveUpdates } from '../hooks/useLiveUpdates';
 import { formatPct } from '../lib/format';
+import { computePortfolio } from '../lib/portfolio';
 
 export function ModelDetail() {
   const { id } = useParams();
@@ -35,10 +37,9 @@ export function ModelDetail() {
 
   const bt = detail.backtest;
   const liveEq = liveEqQ.data ?? [];
-  const todayLoss =
-    liveEq.length >= 2
-      ? Math.max(0, liveEq[0].equity - liveEq[liveEq.length - 1].equity)
-      : 0;
+  const liveTrades = tradesQ.data ?? [];
+  const portfolio = computePortfolio(liveEq, liveTrades);
+  const todayLoss = portfolio ? Math.max(0, -portfolio.todayPnl) : 0;
   const maxDailyLoss = detail.risk_config?.max_daily_loss as number | undefined;
 
   const refetchAll = () => {
@@ -98,11 +99,13 @@ export function ModelDetail() {
       <EquityChart points={btEqQ.data ?? []} />
 
       <h3>Live (paper)</h3>
-      <EquityChart points={liveEq} trades={tradesQ.data ?? []} />
+      {portfolio && <PortfolioPanel portfolio={portfolio} />}
+      <EquityChart points={liveEq} trades={liveTrades} />
       {maxDailyLoss !== undefined && (
         <RiskGauge used={todayLoss} limit={maxDailyLoss} />
       )}
-      <TradesFeed trades={tradesQ.data ?? []} />
+      <h3>Trade log</h3>
+      <TradesFeed trades={liveTrades} />
     </div>
   );
 }

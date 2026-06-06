@@ -1,14 +1,52 @@
+import { useCallback, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
   CartesianGrid,
   ReferenceDot,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import type { EquityPoint, TradeRow } from '../api/client';
+
+const CHART_HEIGHT = 260;
+
+/**
+ * Measure a container's width and pass it to a fixed-size AreaChart. Recharts'
+ * ResponsiveContainer relies on an async ResizeObserver that can leave the
+ * first frame (and, in some embeddings, every frame until a resize) blank. A
+ * callback ref measures the node the moment it attaches, re-measures on the
+ * next frame in case layout wasn't settled, and tracks later resizes — so the
+ * chart reliably has a real width to render at.
+ */
+function useMeasuredWidth(): [(node: HTMLDivElement | null) => void, number] {
+  const [width, setWidth] = useState(0);
+  const cleanup = useRef<() => void>(() => {});
+  const setRef = useCallback((node: HTMLDivElement | null) => {
+    cleanup.current();
+    if (!node) {
+      cleanup.current = () => {};
+      return;
+    }
+    const update = () => setWidth(node.clientWidth);
+    update();
+    const raf =
+      typeof requestAnimationFrame !== 'undefined'
+        ? requestAnimationFrame(update)
+        : 0;
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(node);
+    }
+    cleanup.current = () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
+  }, []);
+  return [setRef, width];
+}
 
 const ACCENT = '#d9f500';
 const BENCH = '#5b5e66';
@@ -43,6 +81,8 @@ export function EquityChart({
   points: EquityPoint[];
   trades?: TradeRow[];
 }) {
+  const [ref, width] = useMeasuredWidth();
+
   if (!points.length) {
     return (
       <div className="equity-chart" data-testid="equity-chart">
@@ -51,18 +91,37 @@ export function EquityChart({
     );
   }
 
-  // Guard tiny / flat series: enforce a minimum y-axis spread so a $100k
-  // line that's been flat for a few ticks is still visible (otherwise the
-  // line ends up <1px tall against the dark background).
-  const values = points.map((p) => p.equity);
+  // Only plot the buy & hold line when it carries real values. The live
+  // series stores benchmark_equity = 0 (no baseline computed), which would
+  // otherwise flat-line at zero AND drag the y-axis down to 0, squashing the
+  // real equity into an invisible band at the top.
+  const hasBenchmark = points.some(
+    (p) => Number.isFinite(p.benchmark_equity) && p.benchmark_equity > 0,
+  );
+
+  // Build the y-domain from the ACTUAL data range (both series when relevant).
+  // Recharts' default auto-domain for an Area snaps the baseline to 0, which
+  // flattens an equity line hovering around ~1.0 or ~100k. We compute an
+  // explicit padded window instead.
+  const values = points.flatMap((p) =>
+    hasBenchmark ? [p.equity, p.benchmark_equity] : [p.equity],
+  );
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const mid = (lo + hi) / 2;
-  const minHalfSpread = Math.max(mid * 0.0025, 0.5); // ≥0.25% of equity
-  const yDomain: [number | string, number | string] =
-    hi - lo < minHalfSpread * 2
-      ? [Math.floor(mid - minHalfSpread), Math.ceil(mid + minHalfSpread)]
-      : ['auto', 'auto'];
+  // Pad by ~6% of the spread, but keep a floor so a flat series is still
+  // visible (≥0.25% of the mid value).
+  const pad = Math.max((hi - lo) * 0.06, Math.abs(mid) * 0.0025, 0.01);
+  const yDomain: [number, number] = [lo - pad, hi + pad];
+
+  // Large (money) vs small (normalised) values need different precision.
+  const isMoney = hi >= 1000;
+  const fmtAxis = (v: number) =>
+    isMoney ? Math.round(v).toLocaleString('en-US') : v.toFixed(2);
+  const fmtTip = (v: number) =>
+    isMoney
+      ? v.toLocaleString('en-US', { maximumFractionDigits: 0 })
+      : v.toFixed(4);
 
   // Sparse series → show every point as a visible dot so a single tick
   // still produces something the eye can find.
@@ -70,11 +129,14 @@ export function EquityChart({
 
   return (
     <div className="equity-chart" data-testid="equity-chart">
-      <ResponsiveContainer width="100%" height={260}>
-        <AreaChart
-          data={points}
-          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-        >
+      <div ref={ref} className="equity-chart-inner">
+        {width > 0 && (
+          <AreaChart
+            width={width}
+            height={CHART_HEIGHT}
+            data={points}
+            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          >
           <defs>
             <linearGradient id="modelFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={ACCENT} stopOpacity={0.28} />
@@ -100,8 +162,8 @@ export function EquityChart({
             tick={{ fill: '#7a7d86', fontSize: 11, fontFamily: 'Geist Mono' }}
             tickLine={false}
             axisLine={false}
-            width={48}
-            tickFormatter={(v: number) => v.toFixed(2)}
+            width={isMoney ? 64 : 48}
+            tickFormatter={fmtAxis}
           />
           <Tooltip
             cursor={{ stroke: 'rgba(255,255,255,0.18)', strokeWidth: 1 }}
@@ -123,25 +185,29 @@ export function EquityChart({
                 minute: '2-digit',
               })
             }
-            formatter={(v, name) => [Number(v).toFixed(4), String(name)]}
+            formatter={(v, name) => [fmtTip(Number(v)), String(name)]}
           />
-          <Area
-            type="monotone"
-            dataKey="benchmark_equity"
-            stroke={BENCH}
-            strokeWidth={1.25}
-            strokeDasharray="3 3"
-            fill="transparent"
-            dot={false}
-            name="Buy & hold"
-            isAnimationActive={false}
-          />
+          {hasBenchmark && (
+            <Area
+              type="monotone"
+              dataKey="benchmark_equity"
+              stroke={BENCH}
+              strokeWidth={1.25}
+              strokeDasharray="3 3"
+              fill="transparent"
+              baseValue="dataMin"
+              dot={false}
+              name="Buy & hold"
+              isAnimationActive={false}
+            />
+          )}
           <Area
             type="monotone"
             dataKey="equity"
             stroke={ACCENT}
             strokeWidth={2}
             fill="url(#modelFill)"
+            baseValue="dataMin"
             dot={sparse ? { r: 3, fill: ACCENT, stroke: ACCENT } : false}
             activeDot={{ r: 4, fill: ACCENT, stroke: '#0a0b0f', strokeWidth: 2 }}
             name="Model"
@@ -164,8 +230,9 @@ export function EquityChart({
               />
             );
           })}
-        </AreaChart>
-      </ResponsiveContainer>
+          </AreaChart>
+        )}
+      </div>
     </div>
   );
 }

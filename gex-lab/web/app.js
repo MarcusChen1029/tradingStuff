@@ -1,0 +1,1118 @@
+/* GEX Lab dashboard. Plain ES2020, no build step.
+   Reads Supabase with the public read-only key; renders five hash-routed views. */
+'use strict';
+
+(function () {
+  // ---------- config ----------
+  const SUPABASE_URL = 'https://fxiotbvcknkqfjvdjjgx.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_wWOYglEYa9ChGz_XoTNZBQ_UTL5-or2'; // publishable, read-only (RLS SELECT)
+  const REFRESH_MS = 60000;
+  const STALE_MIN = 40;
+  const LEVEL_COLS = 'id,symbol,ts,spot,net_gex,call_gex,put_gex,gamma_flip,call_wall,put_wall,regime,atm_iv,expected_move,contracts,total_oi,source';
+  const US_EMPTY = 'Waiting for first collection — US markets collect 9:30–16:00 New York time once Alpaca keys are set.';
+  const CRYPTO_EMPTY = 'Waiting for first collection — crypto markets collect every 15 minutes, around the clock.';
+  const BOT_ORDER = ['gex', 'control', 'hold'];
+  const BOT_SHORT = { gex: 'GEX', control: 'Control', hold: 'Hold' };
+  const TRADES_PAGE = 100;
+  const RECORDS_PAGE = 200;
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  // ---------- formatting (all number/time output goes through here) ----------
+  const F = {
+    esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+    isNum(v) { return typeof v === 'number' && Number.isFinite(v); },
+    num(v, dp) {
+      if (!F.isNum(v)) return '—';
+      return v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    },
+    int(v) { return F.isNum(v) ? Math.round(v).toLocaleString('en-US') : '—'; },
+    // Market prices: no decimals at or above 1,000 (crypto, big indexes), 2 below.
+    price(v) {
+      if (!F.isNum(v)) return '—';
+      const a = Math.abs(v);
+      return F.num(v, a >= 1000 ? 0 : a >= 1 ? 2 : 4);
+    },
+    usdPrice(v) { return F.isNum(v) ? (v < 0 ? '−$' : '$') + F.price(Math.abs(v)) : '—'; },
+    usd(v, dp) {
+      if (!F.isNum(v)) return '—';
+      return (v < 0 ? '−$' : '$') + F.num(Math.abs(v), dp == null ? 2 : dp);
+    },
+    signedUsd(v, dp) {
+      if (!F.isNum(v)) return '—';
+      return (v > 0 ? '+' : '') + F.usd(v, dp);
+    },
+    // Dollar GEX: $1.2B / $340M / $34.5M / $12K
+    gex(v) {
+      if (!F.isNum(v)) return '—';
+      const a = Math.abs(v);
+      const sign = v < 0 ? '−' : '';
+      const units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+      for (const [u, s] of units) {
+        if (a >= u) { const x = a / u; return sign + '$' + x.toFixed(x >= 100 ? 0 : 1) + s; }
+      }
+      return sign + '$' + Math.round(a);
+    },
+    signedGex(v) { return F.isNum(v) && v > 0 ? '+' + F.gex(v) : F.gex(v); },
+    pct(dec, dp) { return F.isNum(dec) ? (dec * 100).toFixed(dp == null ? 1 : dp) + '%' : '—'; },
+    signedPct(dec, dp) { return F.isNum(dec) ? (dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec * 100).toFixed(dp == null ? 2 : dp) + '%' : '—'; },
+    qty(v) {
+      if (!F.isNum(v)) return '—';
+      const a = Math.abs(v);
+      return v.toLocaleString('en-US', { maximumFractionDigits: a >= 100 ? 0 : a >= 1 ? 3 : 6 });
+    },
+    bytes(n) {
+      if (!F.isNum(n)) return '—';
+      if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+      if (n >= 1024) return Math.round(n / 1024) + ' KB';
+      return n + ' B';
+    },
+    ms(ts) { return typeof ts === 'number' ? ts : Date.parse(ts); },
+    ageMin(ts) { return (Date.now() - F.ms(ts)) / 60000; },
+    age(ts) {
+      if (!ts) return '—';
+      const m = F.ageMin(ts);
+      if (m < 1) return 'just now';
+      if (m < 60) return Math.floor(m) + ' min ago';
+      const h = m / 60;
+      if (h < 48) return Math.floor(h) + ' h ago';
+      return Math.floor(h / 24) + ' d ago';
+    },
+    _local: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+    _localS: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    _ny: new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }),
+    _nyDay: new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }),
+    time(ts) { return ts ? F._local.format(new Date(F.ms(ts))) : '—'; },
+    clock(d) { return F._localS.format(d); },
+    ny(ts) { return ts ? F._ny.format(new Date(F.ms(ts))) + ' NY' : ''; },
+    nyFull(ts) { return ts ? F._nyDay.format(new Date(F.ms(ts))) + ' NY' : ''; },
+    regimeName(r) { return r === 'long_gamma' ? 'Long gamma' : r === 'short_gamma' ? 'Short gamma' : '—'; },
+    regimeMeaning(r) { return r === 'long_gamma' ? 'calm / mean-reverting' : r === 'short_gamma' ? 'volatile / trending' : ''; },
+    regimeBadge(r) {
+      if (!r) return '';
+      const cls = r === 'long_gamma' ? 'long' : 'short';
+      return '<span class="regime ' + cls + '">' + F.regimeName(r) + '</span>';
+    },
+    cls(v) { return F.isNum(v) && v < 0 ? ' neg' : ''; },
+  };
+
+  // ---------- time helpers ----------
+  function nyParts(d) {
+    const p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+    return { wd: p.weekday, mins: (parseInt(p.hour, 10) % 24) * 60 + parseInt(p.minute, 10) };
+  }
+  function usMarketOpen() {
+    const p = nyParts(new Date());
+    if (p.wd === 'Sat' || p.wd === 'Sun') return false;
+    return p.mins >= 9 * 60 + 30 && p.mins <= 16 * 60 + 15;
+  }
+  function isStale(lv, sym) {
+    if (!lv) return false;
+    const crypto = sym && sym.asset_class === 'crypto';
+    return F.ageMin(lv.ts) > STALE_MIN && (crypto || usMarketOpen());
+  }
+  function emptyText(sym) { return sym && sym.asset_class === 'crypto' ? CRYPTO_EMPTY : US_EMPTY; }
+
+  // ---------- data ----------
+  let sb = null;
+  function client() {
+    if (sb) return sb;
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      throw new Error('The Supabase library did not load (CDN blocked or offline). Reload the page.');
+    }
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    return sb;
+  }
+  async function q(builder) {
+    const res = await builder;
+    if (res.error) throw new Error(res.error.message || String(res.error));
+    return { data: res.data || [], count: res.count };
+  }
+  async function rows(builder) { return (await q(builder)).data; }
+  // PostgREST caps a response at 1000 rows; page through with a fresh builder per page.
+  async function fetchAll(make, cap) {
+    const out = [];
+    const limit = cap || 20000;
+    for (let from = 0; from < limit; from += 1000) {
+      const d = await rows(make().range(from, from + 999));
+      out.push(...d);
+      if (d.length < 1000) break;
+    }
+    return out;
+  }
+  const db = () => client();
+  const loadSymbols = () => rows(db().from('symbols').select('symbol,name,asset_class,options_source,trade_symbol,can_short,sort,active').order('sort'));
+  async function loadLatest() {
+    const d = await rows(db().from('latest_levels').select(LEVEL_COLS));
+    const m = {};
+    d.forEach((r) => { m[r.symbol] = r; });
+    return m;
+  }
+  async function loadBots() {
+    const d = await rows(db().from('bots').select('id,name,description,start_cash,cash,started_at'));
+    return d.sort((a, b) => BOT_ORDER.indexOf(a.id) - BOT_ORDER.indexOf(b.id));
+  }
+  async function loadLatestEquity() {
+    const d = await rows(db().from('equity_snapshots').select('bot_id,ts,cash,positions_value,equity,open_positions').order('ts', { ascending: false }).limit(60));
+    const m = {};
+    d.forEach((r) => { if (!m[r.bot_id]) m[r.bot_id] = r; });
+    return m;
+  }
+  const botName = (bots, id) => { const b = bots.find((x) => x.id === id); return b ? b.name : id; };
+
+  // ---------- theme & chart colours ----------
+  function isDark() {
+    const t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function colors() {
+    return isDark()
+      ? { bg: '#0e0e0e', ink: '#f4f4f4', grey: '#8f8f8f', rule: 'rgba(244,244,244,0.11)', accent: '#e4002b' }
+      : { bg: '#ffffff', ink: '#000000', grey: '#6e6e6e', rule: 'rgba(0,0,0,0.09)', accent: '#e4002b' };
+  }
+  function botColor(id) { const c = colors(); return id === 'gex' ? c.accent : id === 'control' ? c.grey : c.ink; }
+
+  // ---------- charts (lightweight-charts v4) ----------
+  let charts = [];
+  let observers = [];
+  let lvApi = null; // the market price chart, while one is on screen
+  window.gexlab = { marketChart: () => lvApi }; // read-only handle for automated checks
+  function disposeCharts() {
+    if (lvApi) { lvApi.dispose(); lvApi = null; }
+    charts.forEach((c) => { try { c.remove(); } catch (e) { /* already gone */ } });
+    charts = [];
+    observers.forEach((o) => o.disconnect());
+    observers = [];
+  }
+  const toSec = (ts) => Math.floor(F.ms(ts) / 1000);
+  function tickFmt(t, type) {
+    const d = new Date(t * 1000);
+    if (type === 0) return String(d.getFullYear());
+    if (type === 1) return d.toLocaleDateString(undefined, { month: 'short' });
+    if (type === 2) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function makeChart(el, priceFormatter) {
+    const LC = window.LightweightCharts;
+    if (!LC) throw new Error('The chart library did not load (CDN blocked or offline).');
+    const c = colors();
+    const chart = LC.createChart(el, {
+      autoSize: true,
+      layout: { background: { type: 'solid', color: c.bg }, textColor: c.ink, fontFamily: 'Archivo, Arial, sans-serif', fontSize: 13 },
+      grid: { vertLines: { color: c.rule }, horzLines: { color: c.rule } },
+      rightPriceScale: { borderColor: c.rule },
+      timeScale: { borderColor: c.rule, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickFmt },
+      localization: { timeFormatter: (t) => F.time(t * 1000), priceFormatter: priceFormatter },
+      crosshair: { mode: 0 },
+      handleScroll: { vertTouchDrag: false },
+    });
+    charts.push(chart);
+    return chart;
+  }
+  // Ascending, one point per second (lightweight-charts rejects duplicate times).
+  function series(points, key) {
+    const out = [];
+    let last = -1;
+    points.forEach((p) => {
+      const t = toSec(p.ts);
+      const v = p[key];
+      const item = F.isNum(v) ? { time: t, value: v } : { time: t };
+      if (t > last) { out.push(item); last = t; } else if (t === last) { out[out.length - 1] = item; }
+    });
+    return out;
+  }
+  function nearestTime(times, t) {
+    let lo = 0, hi = times.length - 1;
+    if (hi < 0) return null;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] < t) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && Math.abs(times[lo - 1] - t) <= Math.abs(times[lo] - t)) return times[lo - 1];
+    return times[lo];
+  }
+
+  // ---------- shared HTML pieces ----------
+  function errorBox(e, where) {
+    const msg = e && e.message ? e.message : String(e);
+    return '<div class="err"><strong>' + F.esc(where || 'This view') + ' could not load.</strong> The rest of the page still works.<pre>' + F.esc(msg) + '</pre></div>';
+  }
+  function table(head, body, empty) {
+    if (!body.length) return '<div class="empty">' + F.esc(empty || 'Nothing here yet.') + '</div>';
+    return '<div class="tw"><table><thead><tr>' + head.map((h) => {
+      const [label, cls] = Array.isArray(h) ? h : [h, ''];
+      return '<th' + (cls ? ' class="' + cls + '"' : '') + '>' + F.esc(label) + '</th>';
+    }).join('') + '</tr></thead><tbody>' + body.join('') + '</tbody></table></div>';
+  }
+  function td(html, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
+  function timeCell(ts) { return td('<span title="' + F.esc(F.nyFull(ts)) + '">' + F.esc(F.time(ts)) + '</span>', 'nowrap'); }
+
+  function positionsTable(positions, latest, bots, opts) {
+    const o = opts || {};
+    const head = [];
+    if (!o.hideBot) head.push('Bot');
+    if (!o.hideSym) head.push('Market');
+    head.push('Side', ['Qty', 'num'], ['Avg price', 'num'], ['Mark', 'num'], ['Value', 'num'], ['Mark P&L', 'num'], 'Mode', ['Target', 'num'], ['Stop', 'num'], 'Opened');
+    const body = positions.map((p) => {
+      const lv = latest[p.symbol];
+      const mark = lv ? lv.spot : null;
+      const pnl = F.isNum(mark) ? (mark - p.avg_price) * p.qty : null;
+      const val = F.isNum(mark) ? mark * p.qty : null;
+      let r = '<tr>';
+      if (!o.hideBot) r += td(F.esc(botName(bots, p.bot_id)));
+      if (!o.hideSym) r += td('<a href="#m-' + F.esc(p.symbol) + '">' + F.esc(p.symbol) + '</a>');
+      r += td(p.qty < 0 ? 'Short' : 'Long');
+      r += td(F.qty(p.qty), 'num') + td(F.usdPrice(p.avg_price), 'num') + td(F.usdPrice(mark), 'num') + td(F.usd(val, 0), 'num');
+      r += td(F.signedUsd(pnl), 'num' + F.cls(pnl));
+      r += td(F.esc(p.mode || '—')) + td(F.usdPrice(p.target), 'num') + td(F.usdPrice(p.stop), 'num') + timeCell(p.opened_at);
+      return r + '</tr>';
+    });
+    return table(head, body, 'No open positions.');
+  }
+  function tradesTable(trades, bots, opts) {
+    const o = opts || {};
+    const head = ['Time', 'Bot'];
+    if (!o.hideSym) head.push('Market');
+    head.push('Side', 'Action', ['Qty', 'num'], ['Price', 'num']);
+    if (o.tpsl) head.push(['TP', 'num'], ['SL', 'num']);
+    head.push(['Fee', 'num'], ['Realized P&L', 'num'], 'Regime', 'Reason');
+    const body = trades.map((t) => {
+      let r = '<tr>' + timeCell(t.ts) + td(F.esc(botName(bots, t.bot_id)));
+      if (!o.hideSym) r += td('<a href="#m-' + F.esc(t.symbol) + '">' + F.esc(t.symbol) + '</a>');
+      r += td(t.side === 'buy' ? 'Buy' : 'Sell') + td(F.esc(t.action));
+      r += td(F.qty(t.qty), 'num') + td(F.usdPrice(t.price), 'num');
+      if (o.tpsl) r += td(F.isNum(t.target) ? F.usdPrice(t.target) : '', 'num') + td(F.isNum(t.stop) ? F.usdPrice(t.stop) : '', 'num');
+      r += td(F.usd(t.fee), 'num');
+      r += td(t.realized_pnl == null ? '' : F.signedUsd(t.realized_pnl), 'num' + F.cls(t.realized_pnl));
+      r += td(F.esc(F.regimeName(t.regime))) + td(F.esc(t.reason), 'msg');
+      return r + '</tr>';
+    });
+    return table(head, body, 'No trades yet.');
+  }
+
+  // ---------- ladder: put wall, spot, flip, call wall on one scale ----------
+  function ladder(lv) {
+    const marks = [
+      { k: 'put', v: lv.put_wall, name: 'Put', cls: 'wall', row: 'up' },
+      { k: 'call', v: lv.call_wall, name: 'Call', cls: 'wall', row: 'up' },
+      { k: 'spot', v: lv.spot, name: 'Spot', cls: 'spot', row: 'dn' },
+      { k: 'flip', v: lv.gamma_flip, name: 'Flip', cls: 'flip', row: 'dn' },
+    ].filter((m) => F.isNum(m.v));
+    if (marks.length < 2) return '';
+    let lo = Math.min(...marks.map((m) => m.v));
+    let hi = Math.max(...marks.map((m) => m.v));
+    const pad = (hi - lo) * 0.06 || Math.abs(hi) * 0.01 || 1;
+    lo -= pad; hi += pad;
+    const pos = (v) => ((v - lo) / (hi - lo)) * 100;
+    // Labels in each row spread away from each other so near-equal levels don't overlap.
+    const anchors = {};
+    ['up', 'dn'].forEach((row) => {
+      const ms = marks.filter((m) => m.row === row).sort((a, b) => a.v - b.v);
+      ms.forEach((m, i) => {
+        const x = pos(m.v);
+        let end;
+        if (ms.length === 1) end = x > 60;
+        else end = i === 0 ? x > 22 : x > 78;
+        anchors[m.k] = end;
+      });
+    });
+    let html = '<div class="ladder" role="img" aria-label="' + F.esc(marks.map((m) => m.name + ' ' + F.price(m.v)).join(', ')) + '">';
+    if (F.isNum(lv.gamma_flip)) html += '<div class="zone" style="left:0;width:' + pos(lv.gamma_flip).toFixed(2) + '%" title="Below the flip: dealers short gamma"></div>';
+    html += '<div class="track"></div>';
+    marks.forEach((m) => {
+      const x = pos(m.v).toFixed(2);
+      html += '<div class="mk ' + m.cls + '" style="left:' + x + '%"></div>';
+      html += '<div class="lb ' + m.row + ' ' + m.cls + (anchors[m.k] ? ' end' : '') + '" style="left:' + x + '%"><b>' + m.name + '</b> ' + F.price(m.v) + '</div>';
+    });
+    return html + '</div>';
+  }
+
+  // ---------- per-strike GEX bars (SVG) ----------
+  function barsSVG(prof, W) {
+    const pts = (Array.isArray(prof.profile) ? prof.profile : []).filter((p) => p && F.isNum(p.k)).sort((a, b) => b.k - a.k);
+    const n = pts.length;
+    if (!n) return '';
+    const narrow = W < 560;
+    const rowH = Math.max(14, Math.min(22, Math.floor(640 / n)));
+    const every = Math.max(1, Math.ceil(16 / rowH));
+    const top = 50, bottom = 10, labelW = 62;
+    const rightW = narrow ? 82 : 156;
+    const x0 = labelW + 10, x1 = Math.max(x0 + 80, W - rightW - 10);
+    const mid = (x0 + x1) / 2, half = (x1 - x0) / 2;
+    const maxG = Math.max(1, ...pts.map((p) => Math.max(+p.cg || 0, +p.pg || 0)));
+    const sc = (v) => (Math.max(0, +v || 0) / maxG) * half;
+    const H = top + n * rowH + bottom;
+    const yRow = (i) => top + i * rowH + rowH / 2;
+    const yOf = (price) => {
+      if (price >= pts[0].k) return { y: yRow(0), out: price > pts[0].k ? ' ↑' : '' };
+      if (price <= pts[n - 1].k) return { y: yRow(n - 1), out: price < pts[n - 1].k ? ' ↓' : '' };
+      for (let i = 0; i < n - 1; i++) {
+        const a = pts[i].k, b = pts[i + 1].k;
+        if (price <= a && price >= b) return { y: yRow(i) + ((a - price) / (a - b || 1)) * rowH, out: '' };
+      }
+      return { y: yRow(0), out: '' };
+    };
+    const bh = Math.max(6, rowH * 0.62);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Gamma exposure by strike">';
+    s += '<text x="' + (mid - 8) + '" y="16" text-anchor="end" font-weight="700">← Put GEX</text>';
+    s += '<text x="' + (mid + 8) + '" y="16" font-weight="700">Call GEX →</text>';
+    s += '<text x="' + x0 + '" y="36" class="t-grey">' + F.esc(F.gex(maxG)) + '</text>';
+    s += '<text x="' + x1 + '" y="36" text-anchor="end" class="t-grey">' + F.esc(F.gex(maxG)) + '</text>';
+    s += '<text x="' + labelW + '" y="36" text-anchor="end" class="t-grey">Strike</text>';
+    pts.forEach((p, i) => {
+      const y = yRow(i);
+      const pg = sc(p.pg), cg = sc(p.cg);
+      const net = (+p.cg || 0) - (+p.pg || 0);
+      const nx = mid + (Math.max(-maxG, Math.min(maxG, net)) / maxG) * half;
+      const tip = 'Strike ' + F.price(p.k) + ': call GEX ' + F.gex(+p.cg || 0) + ' (OI ' + F.qty(p.coi) + '), put GEX ' + F.gex(+p.pg || 0) + ' (OI ' + F.qty(p.poi) + '), net ' + F.signedGex(net);
+      s += '<g class="row"><title>' + F.esc(tip) + '</title>';
+      s += '<rect x="' + x0 + '" y="' + (y - rowH / 2) + '" width="' + (x1 - x0) + '" height="' + rowH + '" fill="transparent"/>';
+      if (pg > 0) s += '<rect class="b-put" x="' + (mid - pg).toFixed(1) + '" y="' + (y - bh / 2).toFixed(1) + '" width="' + pg.toFixed(1) + '" height="' + bh.toFixed(1) + '"/>';
+      if (cg > 0) s += '<rect class="b-call" x="' + mid + '" y="' + (y - bh / 2).toFixed(1) + '" width="' + cg.toFixed(1) + '" height="' + bh.toFixed(1) + '"/>';
+      s += '<circle class="net" cx="' + nx.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>';
+      s += '</g>';
+      if (i % every === 0) s += '<text x="' + labelW + '" y="' + (y + 4.5).toFixed(1) + '" text-anchor="end">' + F.esc(F.price(p.k)) + '</text>';
+    });
+    s += '<line class="axis" x1="' + mid + '" x2="' + mid + '" y1="' + (top - 4) + '" y2="' + (H - bottom) + '"/>';
+    const marks = [
+      { v: prof.call_wall, name: 'Call wall', cls: 'wall' },
+      { v: prof.gamma_flip, name: 'Flip', cls: 'flip' },
+      { v: prof.spot, name: 'Spot', cls: 'spot' },
+      { v: prof.put_wall, name: 'Put wall', cls: 'wall' },
+    ].filter((m) => F.isNum(m.v)).map((m) => Object.assign(m, yOf(m.v)));
+    marks.sort((a, b) => a.y - b.y);
+    marks.forEach((m, i) => { m.ly = i === 0 ? m.y : Math.max(m.y, marks[i - 1].ly + 17); });
+    const overflow = marks.length ? marks[marks.length - 1].ly - (H - 6) : 0;
+    if (overflow > 0) marks.forEach((m) => { m.ly -= overflow; });
+    marks.forEach((m) => {
+      s += '<line class="m-' + m.cls + '" x1="' + x0 + '" x2="' + (x1 + 4) + '" y1="' + m.y.toFixed(1) + '" y2="' + m.y.toFixed(1) + '"/>';
+      s += '<line class="lead" x1="' + (x1 + 4) + '" x2="' + (x1 + 12) + '" y1="' + m.y.toFixed(1) + '" y2="' + m.ly.toFixed(1) + '"/>';
+      const label = narrow ? m.name + m.out : m.name + ' ' + F.price(m.v) + m.out;
+      s += '<text class="l-' + m.cls + '" x="' + (x1 + 15) + '" y="' + (m.ly + 4.5).toFixed(1) + '">' + F.esc(label) + '</text>';
+    });
+    return s + '</svg>';
+  }
+  function mountBars(el, prof) {
+    const draw = () => { const w = Math.floor(el.clientWidth); if (w > 0) el.innerHTML = barsSVG(prof, w); };
+    draw();
+    let last = el.clientWidth;
+    const ro = new ResizeObserver(() => { const w = el.clientWidth; if (Math.abs(w - last) > 4) { last = w; draw(); } });
+    ro.observe(el);
+    observers.push(ro);
+  }
+
+  // ---------- state kept across refreshes ----------
+  const state = {
+    tradesPage: 0,
+    rec: { sym: '', from: '', to: '', page: 0 },
+    csv: null, // { key, url, rows }
+    showControl: false, // market chart: random-control markers
+    showHold: false, // market chart: buy-and-hold markers
+    lvView: null, // market chart zoom, kept across refreshes: { sym, fromEnd, toEnd } in bars from the right edge
+  };
+
+  // ======================= VIEWS =======================
+
+  // ---------- 1. Overview ----------
+  async function viewOverview(el) {
+    const [syms, latest, bots, eq] = await Promise.all([loadSymbols(), loadLatest(), loadBots(), loadLatestEquity()]);
+    const active = syms.filter((s) => s.active);
+    const withData = active.filter((s) => latest[s.symbol]);
+    const reporting = withData.filter((s) => F.ageMin(latest[s.symbol].ts) <= 60);
+    const nShort = withData.filter((s) => latest[s.symbol].regime === 'short_gamma').length;
+    const nLong = withData.filter((s) => latest[s.symbol].regime === 'long_gamma').length;
+
+    let h = '<section class="head"><h1>Dealer gamma, 15 markets</h1>';
+    h += '<p class="summary">' + reporting.length + ' of ' + active.length + ' markets reporting · ' + nShort + ' short gamma · ' + nLong + ' long gamma</p>';
+    h += '<p class="lede">Options dealers hedge the options they have sold. Where they hold a lot of gamma, their hedging pushes price around in a predictable way. Each card shows where those pressure points sit today. ' +
+      '<span class="muted">US markets: ' + (usMarketOpen() ? 'open now' : 'closed now') + ' (' + F.esc(F.ny(Date.now())) + ').</span></p>';
+
+    h += '<div class="botstrip">';
+    bots.forEach((b) => {
+      const e = eq[b.id];
+      const equity = e ? e.equity : b.cash;
+      const ret = F.isNum(equity) && b.start_cash ? equity / b.start_cash - 1 : null;
+      h += '<a href="#bots"><span class="nm">' + F.esc(b.name) + '</span><span class="eq">' + F.usd(equity, 0) + '</span>' +
+        '<span class="' + (ret < 0 ? 'neg' : '') + '">' + F.signedPct(ret) + '</span> <span class="muted small">vs ' + F.usd(b.start_cash, 0) + ' start</span></a>';
+    });
+    h += '</div></section>';
+
+    h += '<h2>Markets</h2><p class="note">Each ladder puts four levels on one scale: put and call walls above the line, spot (red dot) and gamma flip below it. The tinted stretch is below the flip, where dealers are short gamma. Open a market for the full picture.</p><div class="grid">';
+    active.forEach((s) => {
+      const lv = latest[s.symbol];
+      h += '<a class="card" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
+      if (!lv) {
+        h += '<div class="empty">' + F.esc(emptyText(s)) + '</div></a>';
+        return;
+      }
+      const stale = isStale(lv, s);
+      h += '<div class="card-spot"><span class="big">' + F.usdPrice(lv.spot) + '</span><span>' + F.regimeBadge(lv.regime) + '</span></div>';
+      h += '<div class="regime-note">' + F.esc(F.regimeMeaning(lv.regime)) + '</div>';
+      h += ladder(lv);
+      h += '<dl><div><dt>Net GEX per 1%</dt><dd class="' + F.cls(lv.net_gex).trim() + '">' + F.signedGex(lv.net_gex) + '</dd></div>';
+      h += '<div><dt>ATM IV</dt><dd>' + F.pct(lv.atm_iv) + '</dd></div>';
+      h += '<div><dt>Expected move, 1 day</dt><dd>±' + F.usdPrice(lv.expected_move) + '</dd></div>';
+      h += '<div><dt>Updated</dt><dd class="' + (stale ? 'stale' : '') + '" title="' + F.esc(F.time(lv.ts) + ' · ' + F.nyFull(lv.ts)) + '">' + F.age(lv.ts) + '</dd></div></dl>';
+      h += '</a>';
+    });
+    h += '</div>';
+    el.innerHTML = h;
+  }
+
+  // ---------- 2. Market ----------
+  function readBox(s, lv) {
+    let now = '';
+    if (lv) {
+      const sym = F.esc(s.symbol);
+      const flip = lv.gamma_flip;
+      let pos = F.isNum(flip)
+        ? sym + ' is ' + (lv.spot >= flip ? 'above' : 'below') + ' its gamma flip (' + F.price(flip) + ')'
+        : sym + ' has no gamma flip inside the strikes collected';
+      const regime = lv.regime === 'long_gamma'
+        ? 'dealers are long gamma, so expect calmer, range-bound trading between the put wall (' + F.price(lv.put_wall) + ') and the call wall (' + F.price(lv.call_wall) + ').'
+        : 'dealers are short gamma, so moves can run further than usual; the put wall (' + F.price(lv.put_wall) + ') and call wall (' + F.price(lv.call_wall) + ') are the nearest places where hedging may slow price down.';
+      const em = F.isNum(lv.expected_move) ? ' The 1-day expected move is about ±' + F.price(lv.expected_move) + ', roughly ' + F.price(lv.spot - lv.expected_move) + ' to ' + F.price(lv.spot + lv.expected_move) + '.' : '';
+      now = '<p class="now">Right now: ' + pos + ' and ' + regime + em + '</p>';
+    }
+    return '<aside class="read"><h3>How to read this</h3><ul>' +
+      '<li><b>Call wall</b>: the strike with the most call gamma. Dealer hedging there tends to sell into rallies, so price often stalls near it. A ceiling, not a guarantee.</li>' +
+      '<li><b>Put wall</b>: the strike with the most put gamma. Dealer buying there often cushions drops, a floor that can still break.</li>' +
+      '<li><b>Gamma flip</b>: the price where dealers’ total gamma changes sign. Above it they are usually long gamma, below it short gamma.</li>' +
+      '<li><b>Long gamma (calm)</b>: dealers buy dips and sell rises to stay hedged, which damps moves and favours mean reversion. <b>Short gamma (volatile)</b>: they must buy when price rises and sell when it falls, which amplifies moves and favours trends.</li>' +
+      '<li><b>Expected move</b>: one standard deviation for one day, from at-the-money implied volatility. About two days in three should stay inside spot ± this amount.</li>' +
+      '<li><b>Net GEX</b>: dollars dealers must trade for each 1% move. The bigger it is, the stronger the effect above.</li>' +
+      '<li><b>Trade boxes</b> on the price chart: each GEX-bot trade runs from entry to exit; green is the room from entry to the take-profit, red the room to the stop-loss, and the dot marks where it closed.</li>' +
+      '</ul>' + now + '</aside>';
+  }
+
+  async function viewMarket(el, r) {
+    const syms = await loadSymbols();
+    const s = syms.find((x) => x.symbol === r.sym);
+    if (!s) {
+      el.innerHTML = '<section class="head"><h1>Unknown market</h1><p class="lede">There is no market called ' + F.esc(r.sym) + '. <a href="#overview">Back to the overview</a>.</p></section>';
+      return null;
+    }
+    const since = new Date(Date.now() - 7 * 864e5).toISOString();
+    const [lvArr, profArr, hist, trades, positions, bots, latest, bars] = await Promise.all([
+      rows(db().from('latest_levels').select(LEVEL_COLS).eq('symbol', s.symbol)),
+      rows(db().from('latest_profiles').select('symbol,ts,spot,gamma_flip,call_wall,put_wall,profile').eq('symbol', s.symbol)),
+      fetchAll(() => db().from('level_snapshots').select('ts,spot,gamma_flip,call_wall,put_wall,regime').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true })),
+      rows(db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime,target,stop').eq('symbol', s.symbol).order('ts', { ascending: false }).limit(500)),
+      rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop').eq('symbol', s.symbol)),
+      loadBots(),
+      loadLatest(),
+      fetchAll(() => db().from('bars').select('ts,o,h,l,c').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true }), 10000),
+    ]);
+    const lv = lvArr[0];
+    const prof = profArr[0];
+
+    let h = '<section class="head"><p class="muted"><a href="#overview">Overview</a> / ' + F.esc(s.asset_class === 'crypto' ? 'Crypto' : s.asset_class === 'etf' ? 'ETF' : 'Stock') + ' · options from ' + F.esc(s.options_source === 'deribit' ? 'Deribit' : 'Alpaca') + '</p>';
+    h += '<h1>' + F.esc(s.symbol) + '</h1><p class="lede">' + F.esc(s.name) + '</p>';
+    if (!lv) {
+      h += '<div class="empty">' + F.esc(emptyText(s)) + '</div></section>';
+    } else {
+      const stale = isStale(lv, s);
+      h += '<div class="sub"><span class="big">' + F.usdPrice(lv.spot) + '</span>' + F.regimeBadge(lv.regime) +
+        '<span class="regime-note">' + F.esc(F.regimeMeaning(lv.regime)) + '</span>' +
+        '<span class="' + (stale ? 'stale' : 'muted') + '">Updated ' + F.age(lv.ts) + ' · ' + F.esc(F.time(lv.ts)) + ' · ' + F.esc(F.ny(lv.ts)) + '</span></div>';
+      h += '<dl class="figs">' +
+        fig('Put wall', F.usdPrice(lv.put_wall)) +
+        fig('Gamma flip', F.usdPrice(lv.gamma_flip), F.isNum(lv.gamma_flip) && lv.spot ? F.signedPct(lv.gamma_flip / lv.spot - 1, 1) + ' from spot' : '') +
+        fig('Call wall', F.usdPrice(lv.call_wall)) +
+        fig('Net GEX per 1%', F.signedGex(lv.net_gex), 'calls − puts') +
+        fig('Call GEX', F.gex(lv.call_gex)) +
+        fig('Put GEX', F.gex(lv.put_gex)) +
+        fig('ATM IV', F.pct(lv.atm_iv)) +
+        fig('Expected move, 1 day', '±' + F.usdPrice(lv.expected_move), F.isNum(lv.expected_move) && lv.spot ? '±' + F.pct(lv.expected_move / lv.spot, 2) : '') +
+        fig('Contracts', F.int(lv.contracts)) +
+        fig('Total open interest', F.int(lv.total_oi)) +
+        '</dl></section>';
+    }
+    h += readBox(s, lv);
+
+    h += '<h2>Gamma exposure by strike</h2>';
+    if (prof && Array.isArray(prof.profile) && prof.profile.length) {
+      h += '<p class="note">Profile from ' + F.age(prof.ts) + ' (' + F.esc(F.time(prof.ts)) + '). The strike profile refreshes about once an hour; the levels above every 15 minutes. Hover a row for open interest.</p>';
+      h += '<div class="legend"><span><i class="sw" style="background:var(--ink)"></i>Call GEX</span><span><i class="sw" style="background:var(--grey)"></i>Put GEX</span><span><i class="sw ring"></i>Net (calls − puts)</span>' +
+        '<span style="color:var(--accent)"><i class="sw line"></i>Spot</span><span><i class="sw dash"></i>Gamma flip</span><span><i class="sw dot"></i>Walls</span></div>';
+      h += '<div class="bars" id="bars"></div>';
+    } else {
+      h += '<div class="empty">' + F.esc(lv ? 'No strike profile yet — it is saved about once an hour.' : emptyText(s)) + '</div>';
+    }
+
+    h += '<h2>Price, levels and trades, last 7 days</h2>';
+    if (bars.length || hist.length) {
+      h += '<div class="legend">' +
+        (bars.length ? '<span><i class="sw candle"></i>5-minute candles</span>' : '<span><i class="sw line" style="color:var(--ink)"></i>Spot</span>') +
+        '<span style="color:var(--accent)"><i class="sw dash"></i>Gamma flip</span>' +
+        '<span style="color:var(--grey)"><i class="sw line"></i>Call wall</span><span style="color:var(--grey)"><i class="sw dot"></i>Put wall</span>' +
+        '<span><i class="sw zone-tp"></i>GEX bot: room to take-profit</span><span><i class="sw zone-sl"></i>room to stop-loss</span></div>';
+      h += '<div class="toggles"><label><input type="checkbox" data-toggle="showControl"' + (state.showControl ? ' checked' : '') + '> Show random control</label>' +
+        '<label><input type="checkbox" data-toggle="showHold"' + (state.showHold ? ' checked' : '') + '> Show buy-and-hold</label></div>';
+      h += '<div class="chart tall" id="lvchart"></div>';
+      h += '<p class="note">' + (bars.length ? F.int(bars.length) + ' five-minute candles and ' : 'No candles yet; showing the collected spot price. ') +
+        hist.length + ' level snapshots since ' + F.esc(F.time(since)) + '. Drag to pan, scroll or pinch to zoom.</p>';
+    } else {
+      h += '<div class="empty">' + F.esc(lv ? 'No snapshots in the last 7 days.' : emptyText(s)) + '</div>';
+    }
+
+    h += '<h2>Open positions in ' + F.esc(s.symbol) + '</h2>' + positionsTable(positions, latest, bots, { hideSym: true });
+    h += '<h2>Trades in ' + F.esc(s.symbol) + '</h2>' + tradesTable(trades, bots, { hideSym: true, tpsl: true });
+    if (trades.length === 500) h += '<p class="note">Showing the newest 500 trades.</p>';
+    el.innerHTML = h;
+
+    return () => {
+      const barsEl = $('#bars');
+      if (barsEl && prof) {
+        try { mountBars(barsEl, prof); } catch (e) { barsEl.innerHTML = errorBox(e, 'The strike chart'); }
+      }
+      const chEl = $('#lvchart');
+      if (chEl && (bars.length || hist.length)) {
+        try { drawMarketChart(chEl, { sym: s.symbol, bars, hist, trades, lv }); } catch (e) { chEl.outerHTML = errorBox(e, 'The price chart'); }
+      }
+    };
+  }
+  function fig(label, value, sub) {
+    return '<div><dt>' + F.esc(label) + '</dt><dd>' + value + (sub ? '<small>' + F.esc(sub) + '</small>' : '') + '</dd></div>';
+  }
+  // ---------- market chart: candles (or spot), level step lines, GEX-bot position boxes ----------
+  const BAR_SEC = 300;
+  // Snap timestamps onto the bar grid so level lines don't add extra time slots between candles.
+  const onGrid = (points, sec) => (sec ? points.map((p) => Object.assign({}, p, { ts: Math.floor(toSec(p.ts) / sec) * sec * 1000 })) : points);
+  function outcomeText(close) {
+    const r = String(close.reason || '');
+    let what;
+    if (/^time stop/i.test(r)) what = 'Time stop';
+    else if (/^target\b/i.test(r)) what = 'TP hit';
+    else if (/^stop\b/i.test(r)) what = 'SL hit';
+    else if (/regime flipped/i.test(r)) what = 'Regime flipped';
+    else what = r.length > 28 ? r.slice(0, 27) + '…' : r || 'Closed';
+    return what + (F.isNum(close.realized_pnl) ? ' ' + F.signedUsd(close.realized_pnl, 0) : '');
+  }
+  // Pair each GEX-bot open with the next close of the same symbol; unmatched opens are still running.
+  function pairPositions(trades) {
+    const gex = trades.filter((t) => t.bot_id === 'gex').slice().sort((a, b) => F.ms(a.ts) - F.ms(b.ts) || a.id - b.id);
+    const used = new Set();
+    const pairs = [];
+    gex.forEach((t, i) => {
+      if (t.action !== 'open') return;
+      const cl = gex.find((x, j) => j > i && x.action === 'close' && x.symbol === t.symbol && !used.has(x.id)) || null;
+      if (cl) used.add(cl.id);
+      pairs.push({ open: t, close: cl });
+    });
+    return pairs;
+  }
+
+  function drawMarketChart(el, d) {
+    const LC = window.LightweightCharts;
+    const c = colors();
+    const chart = makeChart(el, (p) => F.price(p));
+    const ts = chart.timeScale();
+    const hasBars = d.bars.length > 0;
+    const grid = hasBars ? BAR_SEC : 0;
+
+    let main, mainData;
+    if (hasBars) {
+      main = chart.addCandlestickSeries({
+        upColor: c.bg, downColor: c.ink, borderUpColor: c.ink, borderDownColor: c.ink, wickUpColor: c.ink, wickDownColor: c.ink,
+        priceLineVisible: false, lastValueVisible: true,
+        // Like TradingView: fit the candles in view plus any GEX box (entry, TP, SL) that overlaps the view.
+        autoscaleInfoProvider: (orig) => {
+          const r = orig();
+          const vr = ts.getVisibleRange();
+          if (!r || !r.priceRange || !vr) return r;
+          let lo = r.priceRange.minValue, hi = r.priceRange.maxValue;
+          pairPositions(d.trades).forEach(({ open: o, close: cl }) => {
+            const a = toSec(o.ts), b = cl ? toSec(cl.ts) : Infinity;
+            if (b < vr.from || a > vr.to) return;
+            [o.price, o.target, o.stop].filter(F.isNum).forEach((v) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+          });
+          return { priceRange: { minValue: lo, maxValue: hi }, margins: r.margins };
+        },
+      });
+      mainData = [];
+      d.bars.forEach((b) => {
+        const t = toSec(b.ts);
+        if (mainData.length && t <= mainData[mainData.length - 1].time) return;
+        if ([b.o, b.h, b.l, b.c].every(F.isNum)) mainData.push({ time: t, open: b.o, high: b.h, low: b.l, close: b.c });
+      });
+    } else {
+      main = chart.addLineSeries({ color: c.ink, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'Spot' });
+      mainData = series(d.hist, 'spot');
+    }
+    // Levels can sit far from price: they show whenever they are in view but never stretch the scale
+    // (their values are in the header). Without candles, keep them in the scale as before.
+    const noScale = hasBars ? () => null : undefined;
+    const flip = chart.addLineSeries({ color: c.accent, lineWidth: 2, lineStyle: LC.LineStyle.Dashed, lineType: LC.LineType.WithSteps, priceLineVisible: false, lastValueVisible: true, title: 'Flip', crosshairMarkerVisible: false, autoscaleInfoProvider: noScale });
+    const cw = chart.addLineSeries({ autoscaleInfoProvider: noScale, color: c.grey, lineWidth: 2, lineType: LC.LineType.WithSteps, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    const pw = chart.addLineSeries({ autoscaleInfoProvider: noScale, color: c.grey, lineWidth: 2, lineStyle: LC.LineStyle.Dotted, lineType: LC.LineType.WithSteps, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    const lvl = onGrid(d.hist, grid);
+    const fd = series(lvl, 'gamma_flip'), cd = series(lvl, 'call_wall'), pd = series(lvl, 'put_wall');
+    main.setData(mainData);
+    flip.setData(fd);
+    cw.setData(cd);
+    pw.setData(pd);
+
+    // Every time point on the shared time scale, in order: logical index i <-> times[i].
+    const tset = new Set();
+    [mainData, fd, cd, pd].forEach((a) => a.forEach((p) => tset.add(p.time)));
+    const times = Array.from(tset).sort((a, b) => a - b);
+    const n = times.length;
+    const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+    const gap = grid || gaps[Math.floor(gaps.length / 2)] || 900;
+    const logicalOf = (t) => {
+      if (!n) return null;
+      if (t <= times[0]) return (t - times[0]) / gap;
+      if (t >= times[n - 1]) return n - 1 + (t - times[n - 1]) / gap;
+      let lo = 0, hi = n - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m; else hi = m; }
+      return lo + (t - times[lo]) / (times[hi] - times[lo]);
+    };
+    // logicalToCoordinate only handles whole indexes (it returns 0 for 2003.5), so interpolate between neighbours.
+    const xOfLogical = (l) => {
+      const a = Math.floor(l);
+      const xa = ts.logicalToCoordinate(a);
+      if (xa == null || l === a) return xa;
+      const xb = ts.logicalToCoordinate(a + 1);
+      return xb == null ? xa : xa + (l - a) * (xb - xa);
+    };
+    const xOf = (t) => { const l = logicalOf(t); return l == null ? null : xOfLogical(l); };
+    const yOf = (p) => (F.isNum(p) ? main.priceToCoordinate(p) : null);
+
+    // Control / hold markers, behind the checkboxes.
+    const mainTimes = mainData.filter((p) => p.value != null || p.close != null).map((p) => p.time);
+    const firstT = mainTimes[0] || 0;
+    const applyMarkers = () => {
+      const ms = d.trades
+        .filter((t) => (t.bot_id === 'control' && state.showControl) || (t.bot_id === 'hold' && state.showHold))
+        .filter((t) => toSec(t.ts) >= firstT - gap)
+        .map((t) => {
+          const hold = t.bot_id === 'hold';
+          return {
+            time: nearestTime(mainTimes, toSec(t.ts)),
+            position: t.side === 'buy' ? 'belowBar' : 'aboveBar',
+            color: hold ? c.ink : c.grey,
+            shape: hold ? 'circle' : t.side === 'buy' ? 'arrowUp' : 'arrowDown',
+            size: hold ? 0.6 : 1,
+            text: hold ? 'Hold buy' : 'Control ' + (t.action === 'open' ? 'entry' : 'exit'),
+          };
+        })
+        .filter((m) => m.time != null)
+        .sort((a, b) => a.time - b.time);
+      main.setMarkers(ms);
+    };
+    applyMarkers();
+
+    // GEX-bot position boxes: an SVG over the chart pane, redrawn from chart coordinates on every change.
+    const pairs = pairPositions(d.trades);
+    const lastClose = hasBars ? mainData[mainData.length - 1].close : d.lv ? d.lv.spot : null;
+    const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ov.setAttribute('class', 'pos-overlay');
+    ov.setAttribute('aria-hidden', 'true');
+    el.appendChild(ov);
+    let raf = 0;
+    let dead = false;
+    const boxSVG = (p, W, H) => {
+      const o = p.open, cl = p.close;
+      const long = o.side === 'buy';
+      const t1 = toSec(o.ts);
+      const t2 = cl ? toSec(cl.ts) : Math.max(Math.floor(Date.now() / 1000), n ? times[n - 1] : 0);
+      let x1 = xOf(t1), x2 = xOf(t2);
+      const yE = yOf(o.price);
+      if (x1 == null || x2 == null || yE == null) return '';
+      if (x2 - x1 < 3) x2 = x1 + 3;
+      if (x2 < 0 || x1 > W) return '';
+      const yT = yOf(o.target), yS = yOf(o.stop);
+      let s = '<g class="pos" data-open="' + F.esc(o.id) + '">';
+      const zone = (y, cls) => { if (y != null) s += '<rect class="' + cls + '" x="' + x1.toFixed(1) + '" y="' + Math.min(y, yE).toFixed(1) + '" width="' + (x2 - x1).toFixed(1) + '" height="' + Math.max(1, Math.abs(y - yE)).toFixed(1) + '"/>'; };
+      zone(yT, 'z-tp');
+      zone(yS, 'z-sl');
+      s += '<line class="p-entry" x1="' + x1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y1="' + yE.toFixed(1) + '" y2="' + yE.toFixed(1) + '"/>';
+      let outcome, win;
+      if (cl) {
+        const yX = yOf(cl.price);
+        win = F.isNum(cl.realized_pnl) ? cl.realized_pnl >= 0 : (long ? cl.price >= o.price : cl.price <= o.price);
+        if (yX != null) {
+          s += '<line class="p-path" x1="' + x1.toFixed(1) + '" y1="' + yE.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + yX.toFixed(1) + '"/>';
+          s += '<circle class="p-exit ' + (win ? 'win' : 'loss') + '" cx="' + x2.toFixed(1) + '" cy="' + yX.toFixed(1) + '" r="4.5"/>';
+        }
+        outcome = outcomeText(cl);
+      } else {
+        const pnl = F.isNum(lastClose) && F.isNum(o.qty) ? (lastClose - o.price) * Math.abs(o.qty) * (long ? 1 : -1) : null;
+        win = pnl == null || pnl >= 0;
+        outcome = 'Open' + (pnl == null ? '' : ' ' + F.signedUsd(pnl, 0) + ' unrealized');
+      }
+      const ys = [yE, yT, yS].filter((y) => y != null);
+      const top = Math.min(...ys), bottom = Math.max(...ys);
+      let ly = top - 24;
+      if (ly < 14) ly = Math.min(bottom + 16, H - 22);
+      const l1 = (long ? 'Long ' : 'Short ') + F.price(o.price) + (F.isNum(o.target) ? ' · TP ' + F.price(o.target) : '') + (F.isNum(o.stop) ? ' · SL ' + F.price(o.stop) : '');
+      const estW = Math.max(l1.length, outcome.length) * 7.4; // 13px Archivo, bold first line
+      const lx = Math.max(0, Math.min(Math.max(x1, 0), W - estW - 4)) + 4;
+      s += '<text class="p-label" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '"><tspan font-weight="700">' + F.esc(l1) + '</tspan>' +
+        '<tspan x="' + lx.toFixed(1) + '" dy="16" class="' + (win ? 'o-win' : 'o-loss') + '">' + F.esc(outcome) + '</tspan></text>';
+      return s + '</g>';
+    };
+    const draw = () => {
+      raf = 0;
+      if (dead) return;
+      let W, H, left;
+      try {
+        W = ts.width();
+        H = el.clientHeight - ts.height();
+        left = chart.priceScale('left').width();
+      } catch (e) { return; }
+      if (!(W > 0 && H > 0)) return;
+      ov.style.left = left + 'px';
+      ov.setAttribute('width', W);
+      ov.setAttribute('height', H);
+      ov.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      ov.innerHTML = pairs.map((p) => boxSVG(p, W, H)).join('');
+    };
+    const schedule = () => { if (!raf && !dead) raf = requestAnimationFrame(draw); };
+    ts.subscribeVisibleLogicalRangeChange(schedule);
+    ts.subscribeVisibleTimeRangeChange(schedule);
+    ts.subscribeSizeChange(schedule);
+    chart.subscribeCrosshairMove(schedule); // also catches price-axis drags, which fire no range event
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    observers.push(ro);
+
+    // Initial zoom: keep the user's view across auto-refreshes (anchored to the right edge so new bars stay in view).
+    const v = state.lvView;
+    if (v && v.sym === d.sym) ts.setVisibleLogicalRange({ from: n - 1 - v.fromEnd, to: n - 1 - v.toEnd });
+    else if (hasBars && n > 320) { const span = el.clientWidth < 640 ? 110 : 300; ts.setVisibleLogicalRange({ from: n - 1 - span, to: n + 4 }); }
+    else ts.fitContent();
+    ts.subscribeVisibleLogicalRangeChange((r) => { if (r) state.lvView = { sym: d.sym, fromEnd: n - 1 - r.from, toEnd: n - 1 - r.to }; });
+    schedule();
+
+    lvApi = { chart, main, applyMarkers, logicalOf, xOf, yOf, pairs, redraw: draw, dispose: () => { dead = true; if (raf) cancelAnimationFrame(raf); } };
+  }
+
+  // ---------- 3. Bots ----------
+  async function viewBots(el) {
+    const page = state.tradesPage;
+    const [bots, eqAll, positions, latest, allTrades, pageRes] = await Promise.all([
+      loadBots(),
+      fetchAll(() => db().from('equity_snapshots').select('bot_id,ts,equity').order('ts', { ascending: true }), 60000),
+      rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop')),
+      loadLatest(),
+      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').order('id', { ascending: true }), 100000),
+      q(db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime', { count: 'exact' })
+        .order('ts', { ascending: false }).order('id', { ascending: false }).range(page * TRADES_PAGE, page * TRADES_PAGE + TRADES_PAGE - 1)),
+    ]);
+    const lastEq = {};
+    eqAll.forEach((e) => { lastEq[e.bot_id] = e; });
+
+    let h = '<section class="head"><h1>Paper bots</h1>';
+    h += '<p class="lede">Three bots trade the same markets with paper money, every 5 minutes.</p><ul class="lede">';
+    bots.forEach((b) => { h += '<li><b>' + F.esc(b.name) + '</b>: ' + F.esc(b.description) + '</li>'; });
+    h += '</ul><p><b>The GEX bot only proves something if it beats the random control.</b> The control trades at the same moments with a coin-flip direction, so any gap between them comes from the gamma levels, not from timing or luck of the market. Buy and hold shows what doing nothing would have earned.</p></section>';
+
+    h += '<h2>Scoreboard</h2><div class="tw"><table><thead><tr><th>Bot</th><th class="num">Equity</th><th class="num">Return</th><th class="num">Realized P&amp;L</th><th class="num">Fees paid</th><th class="num">Closed trades</th><th class="num">Win rate</th><th class="num">Open positions</th><th>Since</th></tr></thead><tbody>';
+    bots.forEach((b) => {
+      const e = lastEq[b.id];
+      const equity = e ? e.equity : b.cash;
+      const ret = b.start_cash ? equity / b.start_cash - 1 : null;
+      const mine = allTrades.filter((t) => t.bot_id === b.id);
+      const closes = mine.filter((t) => t.action === 'close');
+      const realized = closes.reduce((a, t) => a + (+t.realized_pnl || 0), 0);
+      const fees = mine.reduce((a, t) => a + (+t.fee || 0), 0);
+      const wins = closes.filter((t) => (+t.realized_pnl || 0) > 0).length;
+      const open = positions.filter((p) => p.bot_id === b.id).length;
+      h += '<tr><td><b style="color:' + botColor(b.id) + '">■</b> ' + F.esc(b.name) + '</td>' +
+        td('<b>' + F.usd(equity) + '</b>', 'num') + td(F.signedPct(ret), 'num' + F.cls(ret)) +
+        td(F.signedUsd(realized), 'num' + F.cls(realized)) + td(F.usd(fees), 'num') +
+        td(F.int(closes.length), 'num') + td(closes.length ? F.pct(wins / closes.length, 0) : '—', 'num') +
+        td(F.int(open), 'num') + timeCell(b.started_at) + '</tr>';
+    });
+    h += '</tbody></table></div>';
+
+    h += '<h2>Equity</h2>';
+    if (eqAll.length) {
+      h += '<div class="legend">' + bots.map((b) => '<span style="color:' + botColor(b.id) + '"><i class="sw line"></i><b>' + F.esc(b.name) + '</b></span>').join('') +
+        '<span class="muted"><i class="sw dash"></i>Start ' + F.usd(bots[0] ? bots[0].start_cash : 100000, 0) + '</span></div>';
+      h += '<div class="chart" id="eqchart"></div>';
+    } else {
+      h += '<div class="empty">No equity snapshots yet — the bot writes one every 5 minutes.</div>';
+    }
+
+    h += '<h2>Open positions</h2><p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions, latest, bots, {});
+
+    const total = pageRes.count || 0;
+    const pages = Math.max(1, Math.ceil(total / TRADES_PAGE));
+    h += '<h2>All trades</h2>';
+    h += tradesTable(pageRes.data, bots, {});
+    if (total > TRADES_PAGE) {
+      h += '<div class="pager"><button class="btn ghost" data-act="trades-prev"' + (page <= 0 ? ' disabled' : '') + '>Newer</button>' +
+        '<span>Page ' + (page + 1) + ' of ' + pages + ' · ' + F.int(total) + ' trades</span>' +
+        '<button class="btn ghost" data-act="trades-next"' + (page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
+    } else if (total) {
+      h += '<p class="note">' + F.int(total) + ' trade' + (total === 1 ? '' : 's') + ', newest first.</p>';
+    }
+    el.innerHTML = h;
+
+    return () => {
+      const elc = $('#eqchart');
+      if (!elc) return;
+      try {
+        const LC = window.LightweightCharts;
+        const chart = makeChart(elc, (p) => '$' + F.num(p, 0));
+        let first = null;
+        bots.slice().reverse().forEach((b) => { // GEX drawn last so it sits on top when lines coincide
+          const pts = eqAll.filter((e) => e.bot_id === b.id);
+          const ser = chart.addLineSeries({ color: botColor(b.id), lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: BOT_SHORT[b.id] || b.id });
+          ser.setData(series(pts, 'equity'));
+          if (!first) first = { ser, start: b.start_cash };
+        });
+        if (first) first.ser.createPriceLine({ price: first.start, color: colors().grey, lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: 'start' });
+        chart.timeScale().fitContent();
+      } catch (e) { elc.outerHTML = errorBox(e, 'The equity chart'); }
+    };
+  }
+
+  // ---------- 4. Records ----------
+  function recQuery(cols, count) {
+    const f = state.rec;
+    let b = db().from('level_snapshots').select(cols, count ? { count: 'exact' } : undefined);
+    if (f.sym) b = b.eq('symbol', f.sym);
+    if (f.from) b = b.gte('ts', new Date(f.from + 'T00:00:00').toISOString());
+    if (f.to) b = b.lte('ts', new Date(f.to + 'T23:59:59.999').toISOString());
+    return b.order('ts', { ascending: false }).order('id', { ascending: false });
+  }
+  const recKey = () => JSON.stringify([state.rec.sym, state.rec.from, state.rec.to]);
+  const CSV_COLS = ['ts', 'symbol', 'spot', 'regime', 'gamma_flip', 'put_wall', 'call_wall', 'net_gex', 'call_gex', 'put_gex', 'atm_iv', 'expected_move', 'contracts', 'total_oi', 'source'];
+
+  async function viewRecords(el) {
+    const f = state.rec;
+    const [syms, pageRes, archives] = await Promise.all([
+      loadSymbols(),
+      q(recQuery('id,ts,symbol,spot,regime,gamma_flip,put_wall,call_wall,net_gex,atm_iv,contracts', true).range(f.page * RECORDS_PAGE, f.page * RECORDS_PAGE + RECORDS_PAGE - 1)),
+      rows((() => { let b = db().from('raw_archives').select('symbol,day,path,bytes,rows,created_at'); if (f.sym) b = b.eq('symbol', f.sym); return b.order('day', { ascending: false }).order('symbol').limit(1000); })()),
+    ]);
+    const total = pageRes.count || 0;
+    const pages = Math.max(1, Math.ceil(total / RECORDS_PAGE));
+
+    let h = '<section class="head"><h1>Records</h1><p class="lede">Every level snapshot the collector has stored, newest first. Filter, page through, or copy them out as CSV.</p></section>';
+    h += '<form class="filters" id="recf"><label>Market<select name="sym"><option value="">All markets</option>' +
+      syms.map((s) => '<option value="' + F.esc(s.symbol) + '"' + (s.symbol === f.sym ? ' selected' : '') + '>' + F.esc(s.symbol + ' — ' + s.name) + '</option>').join('') +
+      '</select></label><label>From<input type="date" name="from" value="' + F.esc(f.from) + '"></label><label>To<input type="date" name="to" value="' + F.esc(f.to) + '"></label>' +
+      '<button class="btn" type="submit">Apply</button><button class="btn ghost" type="button" data-act="rec-reset">Reset</button></form>';
+
+    h += '<h2>Level snapshots</h2>';
+    h += '<div class="pager"><span>' + (total ? 'Rows ' + F.int(f.page * RECORDS_PAGE + 1) + '–' + F.int(Math.min(total, (f.page + 1) * RECORDS_PAGE)) + ' of ' + F.int(total) : 'No rows') + '</span>' +
+      '<button class="btn" type="button" data-act="csv"' + (total ? '' : ' disabled') + '>Copy CSV</button>' +
+      '<span class="csvout" id="csvout">' + csvLinkHtml() + '</span></div>';
+    const body = pageRes.data.map((r) => '<tr>' + timeCell(r.ts) + td('<a href="#m-' + F.esc(r.symbol) + '">' + F.esc(r.symbol) + '</a>') +
+      td(F.usdPrice(r.spot), 'num') + td(F.esc(F.regimeName(r.regime)), r.regime === 'short_gamma' ? 'neg' : '') +
+      td(F.price(r.gamma_flip), 'num') + td(F.price(r.put_wall), 'num') + td(F.price(r.call_wall), 'num') +
+      td(F.signedGex(r.net_gex), 'num' + F.cls(r.net_gex)) + td(F.pct(r.atm_iv), 'num') + td(F.int(r.contracts), 'num') + '</tr>');
+    h += table(['Time', 'Market', ['Spot', 'num'], 'Regime', ['Flip', 'num'], ['Put wall', 'num'], ['Call wall', 'num'], ['Net GEX', 'num'], ['ATM IV', 'num'], ['Contracts', 'num']], body,
+      f.sym || f.from || f.to ? 'No snapshots match these filters.' : 'No snapshots yet.');
+    if (total > RECORDS_PAGE) {
+      h += '<div class="pager"><button class="btn ghost" type="button" data-act="rec-prev"' + (f.page <= 0 ? ' disabled' : '') + '>Newer</button>' +
+        '<span>Page ' + (f.page + 1) + ' of ' + pages + '</span>' +
+        '<button class="btn ghost" type="button" data-act="rec-next"' + (f.page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
+    }
+
+    h += '<h2>Raw option chains</h2><p class="note">One gzipped JSON file per market per day, with every contract the collector saw.</p>';
+    const ab = archives.map((a) => {
+      const href = SUPABASE_URL + '/storage/v1/object/public/chains/' + String(a.path).split('/').map(encodeURIComponent).join('/');
+      return '<tr>' + td(F.esc(a.day), 'nowrap') + td('<a href="#m-' + F.esc(a.symbol) + '">' + F.esc(a.symbol) + '</a>') +
+        td(F.int(a.rows), 'num') + td(F.bytes(a.bytes), 'num') + td('<a href="' + F.esc(href) + '" rel="noopener">' + F.esc(a.path) + '</a>') + '</tr>';
+    });
+    h += table(['Day', 'Market', ['Contracts', 'num'], ['Size', 'num'], 'File'], ab, 'No archived chains yet.');
+    el.innerHTML = h;
+  }
+  function csvLinkHtml() {
+    const c = state.csv;
+    if (!c || c.key !== recKey()) return '';
+    return c.msg + ' <a href="' + c.url + '" download="' + F.esc(c.name) + '">Download CSV</a>';
+  }
+  function csvCell(v) {
+    if (v == null) return '';
+    const s = String(v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+    } catch (e) { /* fall through to the textarea route */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  async function buildCsv(btn) {
+    const out = $('#csvout');
+    btn.disabled = true;
+    if (out) out.textContent = 'Building CSV…';
+    try {
+      const data = await fetchAll(() => recQuery(CSV_COLS.join(',')), 100000);
+      const csv = CSV_COLS.join(',') + '\n' + data.map((r) => CSV_COLS.map((k) => csvCell(r[k])).join(',')).join('\n') + '\n';
+      if (state.csv && state.csv.url) URL.revokeObjectURL(state.csv.url);
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      const copied = await copyText(csv);
+      const name = 'gex-levels' + (state.rec.sym ? '-' + state.rec.sym : '') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+      state.csv = { key: recKey(), url, name, msg: (copied ? 'Copied ' : 'Could not copy (browser blocked it); ') + F.int(data.length) + ' rows' + (copied ? ' to the clipboard.' : '.') };
+      if (out) out.innerHTML = csvLinkHtml();
+    } catch (e) {
+      if (out) out.textContent = 'CSV failed: ' + (e && e.message ? e.message : String(e));
+    } finally { btn.disabled = false; }
+  }
+
+  // ---------- 5. Health ----------
+  async function viewHealth(el) {
+    const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+    const [syms, latest, recent, collectorRuns, lastBot] = await Promise.all([
+      loadSymbols(),
+      loadLatest(),
+      rows(db().from('runs').select('id,job,symbol,ts,ok,message,ms').order('ts', { ascending: false }).order('id', { ascending: false }).limit(100)),
+      rows(db().from('runs').select('symbol,ts,ok,message').eq('job', 'collector').order('ts', { ascending: false }).limit(1000)),
+      rows(db().from('runs').select('ts,ok,message').eq('job', 'bot').order('ts', { ascending: false }).limit(1)),
+    ]);
+    const keyFail = collectorRuns.some((r) => !r.ok && r.ts >= hourAgo && /ALPACA_KEY_ID \/ ALPACA_SECRET_KEY not set/.test(r.message || ''));
+    const botNoKeys = lastBot[0] && /no Alpaca keys/i.test(lastBot[0].message || '');
+    const lastRun = {};
+    collectorRuns.forEach((r) => { if (r.symbol && !lastRun[r.symbol]) lastRun[r.symbol] = r; });
+    const recentFails = recent.filter((r) => !r.ok && r.ts >= hourAgo).length;
+
+    let h = '<section class="head"><h1>Health</h1><p class="lede">The collector runs every 15 minutes (crypto around the clock, US markets 9:30–16:15 New York time). The bot runs every 5 minutes.</p>';
+    if (keyFail || botNoKeys) {
+      h += '<div class="banner">US markets are waiting for Alpaca keys. ' +
+        (keyFail ? 'A collector run in the last hour failed with “ALPACA_KEY_ID / ALPACA_SECRET_KEY not set”. ' : 'The latest bot run reports no Alpaca keys. ') +
+        'Add <code>ALPACA_KEY_ID</code> and <code>ALPACA_SECRET_KEY</code> as secrets for the Supabase Edge Functions; until then only BTC and ETH collect.</div>';
+    }
+    h += '<p class="summary">' + (recentFails ? recentFails + ' failed run' + (recentFails === 1 ? '' : 's') + ' in the last hour' : 'No failed runs in the last hour') +
+      (lastBot[0] ? ' · last bot run ' + F.age(lastBot[0].ts) : '') + '</p></section>';
+
+    h += '<h2>Last successful collection per market</h2>';
+    const mb = syms.filter((s) => s.active).map((s) => {
+      const lv = latest[s.symbol];
+      const lr = lastRun[s.symbol];
+      const stale = isStale(lv, s);
+      const okCell = lv ? '<span class="' + (stale ? 'stale' : '') + '">' + F.age(lv.ts) + '</span> <span class="muted small">' + F.esc(F.time(lv.ts)) + '</span>' : '<span class="muted">never</span>';
+      const lrCell = lr ? (lr.ok ? '<span class="okmark"></span>OK ' : '<span class="badmark"></span>Failed ') + '<span class="muted small">' + F.age(lr.ts) + '</span>' : '<span class="muted">no runs yet</span>';
+      return '<tr' + (lr && !lr.ok ? ' class="bad"' : '') + '>' + td('<a href="#m-' + F.esc(s.symbol) + '">' + F.esc(s.symbol) + '</a>') + td(F.esc(s.name)) +
+        td(okCell, 'nowrap') + td(lrCell, 'nowrap') + td(F.esc(lr ? lr.message : (s.asset_class === 'crypto' ? '' : 'Collects only during US market hours.')), 'msg') + '</tr>';
+    });
+    h += table(['Market', 'Name', 'Last success', 'Last run', 'Message'], mb, 'No markets.');
+
+    h += '<h2>Last 100 runs</h2>';
+    const rb = recent.map((r) => '<tr' + (r.ok ? '' : ' class="bad"') + '>' + timeCell(r.ts) + td(F.esc(r.job)) + td(r.symbol ? F.esc(r.symbol) : '<span class="muted">all</span>') +
+      td(r.ok ? '<span class="okmark"></span>OK' : '<span class="badmark"></span>Failed', 'nowrap') + td(F.esc(r.message || ''), 'msg') + td(F.int(r.ms), 'num') + '</tr>');
+    h += table(['Time', 'Job', 'Market', 'Result', 'Message', ['ms', 'num']], rb, 'No runs logged yet.');
+    el.innerHTML = h;
+  }
+
+  // ======================= ROUTER =======================
+  const VIEWS = { overview: viewOverview, market: viewMarket, bots: viewBots, records: viewRecords, health: viewHealth };
+  const TITLES = { overview: 'Overview', bots: 'Bots', records: 'Records', health: 'Health' };
+
+  function route() {
+    const h = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+    if (/^m-[A-Za-z0-9]{1,12}$/.test(h)) return { view: 'market', sym: h.slice(2).toUpperCase() };
+    if (h === 'bots' || h === 'records' || h === 'health') return { view: h };
+    return { view: 'overview' };
+  }
+  let seq = 0;
+  let lastRouteKey = '';
+  async function render(refresh) {
+    const my = ++seq;
+    const r = route();
+    const key = r.view + ':' + (r.sym || '');
+    const sameRoute = key === lastRouteKey;
+    lastRouteKey = key;
+    document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.getAttribute('data-nav') === r.view));
+    document.title = (r.view === 'market' ? r.sym : TITLES[r.view]) + ' · GEX Lab';
+    const main = $('#view');
+    if (!(refresh && sameRoute)) { disposeCharts(); main.innerHTML = '<p class="loading">Loading…</p>'; }
+
+    const holder = document.createElement('div');
+    let post = null;
+    try {
+      post = await VIEWS[r.view](holder, r);
+    } catch (e) {
+      holder.innerHTML = errorBox(e, (TITLES[r.view] || 'Market') + ' view');
+    }
+    if (my !== seq) return; // a newer render started while we were fetching
+    const y = window.scrollY;
+    disposeCharts();
+    main.replaceChildren(...Array.from(holder.childNodes));
+    if (typeof post === 'function') {
+      try { post(); } catch (e) { main.insertAdjacentHTML('beforeend', errorBox(e, 'A chart')); }
+    }
+    if (refresh && sameRoute) window.scrollTo(0, y);
+    else window.scrollTo(0, 0);
+    $('#stamp').textContent = 'Last refreshed ' + F.clock(new Date()) + '.';
+  }
+
+  // ---------- events ----------
+  function onClick(ev) {
+    const b = ev.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.getAttribute('data-act');
+    if (act === 'trades-prev') { state.tradesPage = Math.max(0, state.tradesPage - 1); render(true); }
+    else if (act === 'trades-next') { state.tradesPage += 1; render(true); }
+    else if (act === 'rec-prev') { state.rec.page = Math.max(0, state.rec.page - 1); render(true); }
+    else if (act === 'rec-next') { state.rec.page += 1; render(true); }
+    else if (act === 'rec-reset') { state.rec = { sym: '', from: '', to: '', page: 0 }; render(true); }
+    else if (act === 'csv') { buildCsv(b); }
+  }
+  function onChange(ev) {
+    const t = ev.target;
+    if (!t || !t.matches || !t.matches('input[data-toggle]')) return;
+    const k = t.getAttribute('data-toggle');
+    if (k === 'showControl' || k === 'showHold') state[k] = t.checked;
+    if (lvApi) lvApi.applyMarkers();
+  }
+  function onSubmit(ev) {
+    if (ev.target.id !== 'recf') return;
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    state.rec = { sym: String(fd.get('sym') || ''), from: String(fd.get('from') || ''), to: String(fd.get('to') || ''), page: 0 };
+    render(true);
+  }
+  function setupTheme() {
+    const btn = $('#theme-btn');
+    const order = ['auto', 'light', 'dark'];
+    const current = () => document.documentElement.getAttribute('data-theme') || 'auto';
+    const label = () => { btn.textContent = 'Theme: ' + current(); };
+    label();
+    btn.addEventListener('click', () => {
+      const next = order[(order.indexOf(current()) + 1) % order.length];
+      if (next === 'auto') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('gexlab-theme', next); } catch (e) { /* private mode */ }
+      label();
+      render(true); // charts read colours at creation
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (current() === 'auto') render(true); });
+  }
+
+  function start() {
+    const main = $('#view');
+    main.addEventListener('click', onClick);
+    main.addEventListener('submit', onSubmit);
+    main.addEventListener('change', onChange);
+    setupTheme();
+    window.addEventListener('hashchange', () => render(false));
+    render(false);
+    setInterval(() => {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest('#view') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return; // don't yank a field mid-edit
+      render(true);
+    }, REFRESH_MS);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

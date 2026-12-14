@@ -1,4 +1,4 @@
-// Paper bot runner, called by pg_cron every 5 minutes. Three books in our own ledger:
+// Paper bot runner, called by pg_cron every minute. Three books in our own ledger:
 //   gex      - rules in _shared/strategy.ts
 //   control  - opens when gex opens (same symbol, same moment) with a coin-flip direction,
 //              closes when gex closes: isolates whether GEX picks the direction better than chance
@@ -165,6 +165,8 @@ Deno.serve(async (req) => {
     }
 
     // ---- persist cash + equity ----
+    // Equity curve: one point every 5 minutes, plus one right after any trade (keeps the table small).
+    const saveEquity = opened + closed > 0 || new Date(now).getUTCMinutes() % 5 === 2;
     for (const b of bots) {
       let value = 0, n = 0;
       for (const p of pos.values()) {
@@ -176,7 +178,7 @@ Deno.serve(async (req) => {
         n++;
       }
       await sb.from("bots").update({ cash: cash[b.id] }).eq("id", b.id);
-      await sb.from("equity_snapshots").insert({ bot_id: b.id, cash: cash[b.id], positions_value: value, equity: cash[b.id] + value, open_positions: n });
+      if (saveEquity) await sb.from("equity_snapshots").insert({ bot_id: b.id, cash: cash[b.id], positions_value: value, equity: cash[b.id] + value, open_positions: n });
     }
 
     // ---- candles for the charts (never blocks trading) ----

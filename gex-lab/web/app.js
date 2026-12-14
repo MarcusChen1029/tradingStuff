@@ -93,7 +93,7 @@
     regimeBadge(r) {
       if (!r) return '';
       const cls = r === 'long_gamma' ? 'long' : 'short';
-      return '<span class="regime ' + cls + '">' + F.regimeName(r) + '</span>';
+      return '<span class="regime ' + cls + '" title="' + F.regimeMeaning(r) + '">' + F.regimeName(r) + '</span>';
     },
     cls(v) { return F.isNum(v) && v < 0 ? ' neg' : ''; },
   };
@@ -187,6 +187,7 @@
   window.gexlab = { marketChart: () => lvApi }; // read-only handle for automated checks
   function disposeCharts() {
     if (lvApi) { lvApi.dispose(); lvApi = null; }
+    barsRedraw = null;
     charts.forEach((c) => { try { c.remove(); } catch (e) { /* already gone */ } });
     charts = [];
     observers.forEach((o) => o.disconnect());
@@ -327,14 +328,93 @@
     marks.forEach((m) => {
       const x = pos(m.v).toFixed(2);
       html += '<div class="mk ' + m.cls + '" style="left:' + x + '%"></div>';
-      html += '<div class="lb ' + m.row + ' ' + m.cls + (anchors[m.k] ? ' end' : '') + '" style="left:' + x + '%"><b>' + m.name + '</b> ' + F.price(m.v) + '</div>';
+      html += '<div class="lb ' + m.row + ' ' + m.cls + (anchors[m.k] ? ' end' : '') + '" data-x="' + x + '" data-row="' + m.row + '" style="left:' + x + '%"><b>' + m.name + '</b> ' + F.price(m.v) + '</div>';
     });
     return html + '</div>';
   }
+  // After layout: measure every ladder label and push overlapping labels in a row apart (clamped inside
+  // the ladder); labels that still don't fit go to an extra line below. A thin elbow leader joins any
+  // label that no longer sits over its tick. Runs after each render, on resize and once fonts load.
+  const LB_TOP = { up: 4, dn: 50, x: 70 };
+  function spreadRow(items, W, gap) {
+    items.sort((a, b) => a.x - b.x);
+    items.forEach((it) => { it.left = Math.max(0, Math.min(W - it.w, it.x - it.w / 2)); });
+    for (let pass = 0; pass < 60; pass++) {
+      let moved = false;
+      for (let i = 1; i < items.length; i++) {
+        const a = items[i - 1], b = items[i];
+        const ov = a.left + a.w + gap - b.left;
+        if (ov > 0.25) { a.left -= ov / 2; b.left += ov / 2; moved = true; }
+      }
+      items.forEach((it) => { it.left = Math.max(0, Math.min(W - it.w, it.left)); });
+      if (!moved) break;
+    }
+    for (let i = 1; i < items.length; i++) if (items[i - 1].left + items[i - 1].w + gap - items[i].left > 0.5) return i;
+    return -1;
+  }
+  function layoutLadders(root) {
+    (root || document).querySelectorAll('.ladder').forEach((lad) => {
+      const W = lad.clientWidth;
+      if (!W) return;
+      lad.querySelectorAll('.ld').forEach((e) => e.remove());
+      const labels = Array.from(lad.querySelectorAll('.lb[data-x]'));
+      const rows = { up: [], dn: [], x: [] };
+      labels.forEach((el) => {
+        el.classList.remove('end');
+        el.style.top = '';
+        rows[el.dataset.row].push({ el, x: (+el.dataset.x / 100) * W, w: el.offsetWidth, row: el.dataset.row });
+      });
+      const gap = 8;
+      ['up', 'dn'].forEach((r) => {
+        let bad;
+        while ((bad = spreadRow(rows[r], W, gap)) >= 0) {
+          const moved = rows[r].splice(bad, 1)[0]; // the right one of the clashing pair drops to the extra line
+          moved.row = 'x';
+          rows.x.push(moved);
+        }
+      });
+      if (rows.x.length) spreadRow(rows.x, W, gap); // with two labels per row at most, this always fits
+      lad.classList.toggle('two', rows.x.length > 0);
+      ['up', 'dn', 'x'].forEach((r) => rows[r].forEach((it) => {
+        it.el.style.left = it.left.toFixed(1) + 'px';
+        it.el.style.top = LB_TOP[r] + 'px';
+        const covers = it.x >= it.left + 2 && it.x <= it.left + it.w - 2;
+        if (covers) return;
+        // elbow: vertical from the tick end to the label's edge row, then horizontal to the label
+        const yTick = r === 'up' ? 26 : 44;
+        const yRow = r === 'up' ? 21 : LB_TOP[r] - 2;
+        const edge = it.x < it.left ? it.left : it.left + it.w;
+        const v = document.createElement('i');
+        v.className = 'ld';
+        v.style.cssText = 'left:' + it.x.toFixed(1) + 'px;top:' + Math.min(yTick, yRow) + 'px;height:' + Math.abs(yTick - yRow) + 'px;border-left-width:1px';
+        const h = document.createElement('i');
+        h.className = 'ld';
+        h.style.cssText = 'left:' + Math.min(it.x, edge).toFixed(1) + 'px;top:' + yRow + 'px;width:' + Math.abs(edge - it.x).toFixed(1) + 'px;border-top-width:1px';
+        lad.append(v, h);
+      }));
+    });
+  }
 
   // ---------- per-strike GEX bars (SVG) ----------
-  function barsSVG(prof, W) {
-    const pts = (Array.isArray(prof.profile) ? prof.profile : []).filter((p) => p && F.isNum(p.k)).sort((a, b) => b.k - a.k);
+  const profilePoints = (prof) => (Array.isArray(prof.profile) ? prof.profile : []).filter((p) => p && F.isNum(p.k)).sort((a, b) => b.k - a.k);
+  // Strikes worth showing by default: the span of put wall, call wall, flip and spot ± 2 expected moves,
+  // plus one strike beyond each end. pts are sorted high → low.
+  function strikeWindow(pts, prof, em) {
+    const vals = [prof.put_wall, prof.call_wall, prof.gamma_flip, prof.spot];
+    if (F.isNum(prof.spot) && F.isNum(em)) vals.push(prof.spot - 2 * em, prof.spot + 2 * em);
+    const v = vals.filter(F.isNum);
+    if (!v.length) return pts;
+    const lo = Math.min(...v), hi = Math.max(...v);
+    let first = pts.findIndex((p) => p.k <= hi);
+    let last = -1;
+    pts.forEach((p, i) => { if (p.k >= lo) last = i; });
+    if (first < 0 || last < 0 || last < first) return pts;
+    first = Math.max(0, first - 1);
+    last = Math.min(pts.length - 1, last + 1);
+    return pts.slice(first, last + 1);
+  }
+  function barsSVG(prof, W, rowsShown) {
+    const pts = rowsShown || profilePoints(prof);
     const n = pts.length;
     if (!n) return '';
     const narrow = W < 560;
@@ -397,8 +477,20 @@
     });
     return s + '</svg>';
   }
-  function mountBars(el, prof) {
-    const draw = () => { const w = Math.floor(el.clientWidth); if (w > 0) el.innerHTML = barsSVG(prof, w); };
+  function mountBars(el, prof, em) {
+    const all = profilePoints(prof);
+    const near = strikeWindow(all, prof, em);
+    const draw = () => {
+      const full = openSet.has('m-strikes-all');
+      const w = Math.floor(el.clientWidth);
+      if (w > 0) el.innerHTML = barsSVG(prof, w, full ? all : near);
+      const sum = document.querySelector('details[data-k="m-strikes-all"] > summary');
+      if (sum) {
+        sum.querySelector('.fold-l').textContent = (full ? 'Showing all ' : 'Show all ') + all.length + ' strikes';
+        sum.querySelector('.fold-h').textContent = full ? '' : near.length + ' near spot shown';
+      }
+    };
+    barsRedraw = draw;
     draw();
     let last = el.clientWidth;
     const ro = new ResizeObserver(() => { const w = el.clientWidth; if (Math.abs(w - last) > 4) { last = w; draw(); } });
@@ -416,6 +508,30 @@
     lvView: null, // market chart zoom, kept across refreshes: { sym, fromEnd, toEnd } in bars from the right edge
   };
 
+  // ---------- expandable sections (<details>), open state remembered per key in localStorage ----------
+  const OPEN_KEY = 'gexlab-open';
+  const openSet = (() => {
+    try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch (e) { return new Set(); }
+  })();
+  let barsRedraw = null; // strike chart redraw, for the "show all strikes" toggle
+  function saveOpen() { try { localStorage.setItem(OPEN_KEY, JSON.stringify(Array.from(openSet))); } catch (e) { /* private mode */ } }
+  // label and hint are trusted HTML built by the caller (escape DB strings before passing them in).
+  function fold(k, label, hint, body) {
+    return '<details class="fold" data-k="' + k + '"' + (openSet.has(k) ? ' open' : '') + '><summary>' +
+      '<span class="fold-l">' + label + '</span><span class="fold-h">' + (hint || '') + '</span><span class="fold-s" aria-hidden="true"></span>' +
+      '</summary><div class="fold-b">' + body + '</div></details>';
+  }
+  function onToggle(ev) {
+    const d = ev.target;
+    if (!d || d.tagName !== 'DETAILS' || !d.dataset || !d.dataset.k) return;
+    const k = d.dataset.k;
+    const was = openSet.has(k);
+    if (was === d.open) return;
+    if (d.open) openSet.add(k); else openSet.delete(k);
+    saveOpen();
+    if (k === 'm-strikes-all' && barsRedraw) barsRedraw();
+  }
+
   // ======================= VIEWS =======================
 
   // ---------- 1. Overview ----------
@@ -427,10 +543,13 @@
     const nShort = withData.filter((s) => latest[s.symbol].regime === 'short_gamma').length;
     const nLong = withData.filter((s) => latest[s.symbol].regime === 'long_gamma').length;
 
-    let h = '<section class="head"><h1>Dealer gamma, 15 markets</h1>';
-    h += '<p class="summary">' + reporting.length + ' of ' + active.length + ' markets reporting · ' + nShort + ' short gamma · ' + nLong + ' long gamma</p>';
-    h += '<p class="lede">Options dealers hedge the options they have sold. Where they hold a lot of gamma, their hedging pushes price around in a predictable way. Each card shows where those pressure points sit today. ' +
-      '<span class="muted">US markets: ' + (usMarketOpen() ? 'open now' : 'closed now') + ' (' + F.esc(F.ny(Date.now())) + ').</span></p>';
+    let h = '<section class="head"><h1>Dealer gamma</h1>';
+    h += '<p class="summary">' + reporting.length + ' of ' + active.length + ' markets reporting · ' + nShort + ' short gamma · ' + nLong + ' long gamma' +
+      ' · <span class="muted">US market ' + (usMarketOpen() ? 'open' : 'closed') + ' (' + F.esc(F.ny(Date.now())) + ')</span></p>';
+    h += fold('ov-about', 'What is this?', 'dealer gamma in two minutes',
+      '<p>Options dealers hedge the options they have sold. Where they hold a lot of gamma, their hedging pushes price around in a predictable way: ' +
+      'in <b>long gamma</b> they buy dips and sell rises, which calms the market; in <b>short gamma</b> they chase the move, which makes it run further.</p>' +
+      '<p>Each card shows where those pressure points sit today. A collector stores the levels every 15 minutes, and three paper bots trade on them so you can see whether they hold an edge.</p>');
 
     h += '<div class="botstrip">';
     bots.forEach((b) => {
@@ -442,30 +561,33 @@
     });
     h += '</div></section>';
 
-    h += '<h2>Markets</h2><p class="note">Each ladder puts four levels on one scale: put and call walls above the line, spot (red dot) and gamma flip below it. The tinted stretch is below the flip, where dealers are short gamma. Open a market for the full picture.</p><div class="grid">';
-    active.forEach((s) => {
+    h += '<h2>Markets</h2>';
+    h += fold('ov-cards', 'How to read a card', 'the ladder, the badge, the grey line',
+      '<p>The ladder puts four levels on one scale: <b>put wall</b> and <b>call wall</b> above the line, <b>spot</b> (red dot) and <b>gamma flip</b> below it. ' +
+      'The tinted stretch is below the flip, where dealers are short gamma.</p>' +
+      '<p>The badge is the regime: long gamma is calm and mean-reverting, short gamma volatile and trending. The grey line gives the 1-day expected move, at-the-money implied volatility, and how long ago the levels were collected (red when overdue). Open a market for the full picture.</p>');
+    const card = (s) => {
       const lv = latest[s.symbol];
-      h += '<a class="card" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
-      if (!lv) {
-        h += '<div class="empty">' + F.esc(emptyText(s)) + '</div></a>';
-        return;
-      }
+      let c = '<a class="card" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
+      if (!lv) return c + '<div class="empty">' + F.esc(emptyText(s)) + '</div></a>';
       const stale = isStale(lv, s);
-      h += '<div class="card-spot"><span class="big">' + F.usdPrice(lv.spot) + '</span><span>' + F.regimeBadge(lv.regime) + '</span></div>';
-      h += '<div class="regime-note">' + F.esc(F.regimeMeaning(lv.regime)) + '</div>';
-      h += ladder(lv);
-      h += '<dl><div><dt>Net GEX per 1%</dt><dd class="' + F.cls(lv.net_gex).trim() + '">' + F.signedGex(lv.net_gex) + '</dd></div>';
-      h += '<div><dt>ATM IV</dt><dd>' + F.pct(lv.atm_iv) + '</dd></div>';
-      h += '<div><dt>Expected move, 1 day</dt><dd>±' + F.usdPrice(lv.expected_move) + '</dd></div>';
-      h += '<div><dt>Updated</dt><dd class="' + (stale ? 'stale' : '') + '" title="' + F.esc(F.time(lv.ts) + ' · ' + F.nyFull(lv.ts)) + '">' + F.age(lv.ts) + '</dd></div></dl>';
-      h += '</a>';
+      c += '<div class="card-spot"><span class="big">' + F.usdPrice(lv.spot) + '</span><span>' + F.regimeBadge(lv.regime) + '</span></div>';
+      c += ladder(lv);
+      c += '<p class="card-meta">±' + F.price(lv.expected_move) + ' expected move · IV ' + F.pct(lv.atm_iv) + ' · ' +
+        '<span class="' + (stale ? 'stale' : '') + '" title="' + F.esc(F.time(lv.ts) + ' · ' + F.nyFull(lv.ts)) + '">' + F.age(lv.ts) + '</span></p>';
+      return c + '</a>';
+    };
+    [['etf', 'ETFs'], ['stock', 'Stocks'], ['crypto', 'Crypto']].forEach(([cls, title]) => {
+      const group = active.filter((s) => s.asset_class === cls);
+      if (!group.length) return;
+      h += '<h3 class="group-h">' + title + '</h3><div class="grid">' + group.map(card).join('') + '</div>';
     });
-    h += '</div>';
     el.innerHTML = h;
+    return () => layoutLadders($('#view'));
   }
 
   // ---------- 2. Market ----------
-  function readBox(s, lv) {
+  function nowSentence(s, lv) {
     let now = '';
     if (lv) {
       const sym = F.esc(s.symbol);
@@ -477,9 +599,12 @@
         ? 'dealers are long gamma, so expect calmer, range-bound trading between the put wall (' + F.price(lv.put_wall) + ') and the call wall (' + F.price(lv.call_wall) + ').'
         : 'dealers are short gamma, so moves can run further than usual; the put wall (' + F.price(lv.put_wall) + ') and call wall (' + F.price(lv.call_wall) + ') are the nearest places where hedging may slow price down.';
       const em = F.isNum(lv.expected_move) ? ' The 1-day expected move is about ±' + F.price(lv.expected_move) + ', roughly ' + F.price(lv.spot - lv.expected_move) + ' to ' + F.price(lv.spot + lv.expected_move) + '.' : '';
-      now = '<p class="now">Right now: ' + pos + ' and ' + regime + em + '</p>';
+      now = '<p class="nowbox"><b>Right now:</b> ' + pos + ' and ' + regime + em + '</p>';
     }
-    return '<aside class="read"><h3>How to read this</h3><ul>' +
+    return now;
+  }
+  function glossary() {
+    return '<ul class="gloss">' +
       '<li><b>Call wall</b>: the strike with the most call gamma. Dealer hedging there tends to sell into rallies, so price often stalls near it. A ceiling, not a guarantee.</li>' +
       '<li><b>Put wall</b>: the strike with the most put gamma. Dealer buying there often cushions drops, a floor that can still break.</li>' +
       '<li><b>Gamma flip</b>: the price where dealers’ total gamma changes sign. Above it they are usually long gamma, below it short gamma.</li>' +
@@ -487,7 +612,7 @@
       '<li><b>Expected move</b>: one standard deviation for one day, from at-the-money implied volatility. About two days in three should stay inside spot ± this amount.</li>' +
       '<li><b>Net GEX</b>: dollars dealers must trade for each 1% move. The bigger it is, the stronger the effect above.</li>' +
       '<li><b>Trade boxes</b> on the price chart: each GEX-bot trade runs from entry to exit; green is the room from entry to the take-profit, red the room to the stop-loss, and the dot marks where it closed.</li>' +
-      '</ul>' + now + '</aside>';
+      '</ul>';
   }
 
   async function viewMarket(el, r) {
@@ -518,32 +643,25 @@
     } else {
       const stale = isStale(lv, s);
       h += '<div class="sub"><span class="big">' + F.usdPrice(lv.spot) + '</span>' + F.regimeBadge(lv.regime) +
-        '<span class="regime-note">' + F.esc(F.regimeMeaning(lv.regime)) + '</span>' +
         '<span class="' + (stale ? 'stale' : 'muted') + '">Updated ' + F.age(lv.ts) + ' · ' + F.esc(F.time(lv.ts)) + ' · ' + F.esc(F.ny(lv.ts)) + '</span></div>';
-      h += '<dl class="figs">' +
+      h += '<dl class="figs key">' +
         fig('Put wall', F.usdPrice(lv.put_wall)) +
         fig('Gamma flip', F.usdPrice(lv.gamma_flip), F.isNum(lv.gamma_flip) && lv.spot ? F.signedPct(lv.gamma_flip / lv.spot - 1, 1) + ' from spot' : '') +
         fig('Call wall', F.usdPrice(lv.call_wall)) +
+        fig('Expected move, 1 day', '±' + F.usdPrice(lv.expected_move), F.isNum(lv.expected_move) && lv.spot ? '±' + F.pct(lv.expected_move / lv.spot, 2) : '') +
+        '</dl>';
+      h += nowSentence(s, lv);
+      h += fold('m-more', 'More numbers', 'net GEX, IV, open interest', '<dl class="figs">' +
         fig('Net GEX per 1%', F.signedGex(lv.net_gex), 'calls − puts') +
         fig('Call GEX', F.gex(lv.call_gex)) +
         fig('Put GEX', F.gex(lv.put_gex)) +
         fig('ATM IV', F.pct(lv.atm_iv)) +
-        fig('Expected move, 1 day', '±' + F.usdPrice(lv.expected_move), F.isNum(lv.expected_move) && lv.spot ? '±' + F.pct(lv.expected_move / lv.spot, 2) : '') +
         fig('Contracts', F.int(lv.contracts)) +
         fig('Total open interest', F.int(lv.total_oi)) +
-        '</dl></section>';
+        '</dl>');
+      h += '</section>';
     }
-    h += readBox(s, lv);
-
-    h += '<h2>Gamma exposure by strike</h2>';
-    if (prof && Array.isArray(prof.profile) && prof.profile.length) {
-      h += '<p class="note">Profile from ' + F.age(prof.ts) + ' (' + F.esc(F.time(prof.ts)) + '). The strike profile refreshes about once an hour; the levels above every 15 minutes. Hover a row for open interest.</p>';
-      h += '<div class="legend"><span><i class="sw" style="background:var(--ink)"></i>Call GEX</span><span><i class="sw" style="background:var(--grey)"></i>Put GEX</span><span><i class="sw ring"></i>Net (calls − puts)</span>' +
-        '<span style="color:var(--accent)"><i class="sw line"></i>Spot</span><span><i class="sw dash"></i>Gamma flip</span><span><i class="sw dot"></i>Walls</span></div>';
-      h += '<div class="bars" id="bars"></div>';
-    } else {
-      h += '<div class="empty">' + F.esc(lv ? 'No strike profile yet — it is saved about once an hour.' : emptyText(s)) + '</div>';
-    }
+    h += fold('m-glossary', 'How to read this', 'walls, flip, regimes, trade boxes', glossary());
 
     h += '<h2>Price, levels and trades, last 7 days</h2>';
     if (bars.length || hist.length) {
@@ -561,15 +679,34 @@
       h += '<div class="empty">' + F.esc(lv ? 'No snapshots in the last 7 days.' : emptyText(s)) + '</div>';
     }
 
-    h += '<h2>Open positions in ' + F.esc(s.symbol) + '</h2>' + positionsTable(positions, latest, bots, { hideSym: true });
-    h += '<h2>Trades in ' + F.esc(s.symbol) + '</h2>' + tradesTable(trades, bots, { hideSym: true, tpsl: true });
-    if (trades.length === 500) h += '<p class="note">Showing the newest 500 trades.</p>';
+    h += '<h2>Gamma exposure by strike</h2>';
+    const profPts = prof ? profilePoints(prof) : [];
+    const em = lv ? lv.expected_move : null;
+    if (profPts.length) {
+      const near = strikeWindow(profPts, prof, em);
+      h += '<p class="note">Profile from ' + F.age(prof.ts) + ' (' + F.esc(F.time(prof.ts)) + '), refreshed about hourly. Hover a row for open interest.</p>';
+      h += '<div class="legend"><span><i class="sw" style="background:var(--ink)"></i>Call GEX</span><span><i class="sw" style="background:var(--grey)"></i>Put GEX</span><span><i class="sw ring"></i>Net</span>' +
+        '<span style="color:var(--accent)"><i class="sw line"></i>Spot</span><span><i class="sw dash"></i>Gamma flip</span><span><i class="sw dot"></i>Walls</span></div>';
+      h += '<div class="bars" id="bars"></div>';
+      if (near.length < profPts.length) h += fold('m-strikes-all', 'Show all ' + profPts.length + ' strikes', near.length + ' near spot shown', '');
+    } else {
+      h += '<div class="empty">' + F.esc(lv ? 'No strike profile yet — it is saved about once an hour.' : emptyText(s)) + '</div>';
+    }
+
+    h += '<h2>Positions and trades in ' + F.esc(s.symbol) + '</h2>';
+    h += positions.length ? positionsTable(positions, latest, bots, { hideSym: true }) : '<p class="muted">No open positions.</p>';
+    if (trades.length) {
+      h += fold('m-trades', 'Trades', F.int(trades.length) + (trades.length === 500 ? ' newest' : '') + ', newest first',
+        tradesTable(trades, bots, { hideSym: true, tpsl: true }));
+    } else {
+      h += '<p class="muted">No trades yet.</p>';
+    }
     el.innerHTML = h;
 
     return () => {
       const barsEl = $('#bars');
       if (barsEl && prof) {
-        try { mountBars(barsEl, prof); } catch (e) { barsEl.innerHTML = errorBox(e, 'The strike chart'); }
+        try { mountBars(barsEl, prof, em); } catch (e) { barsEl.innerHTML = errorBox(e, 'The strike chart'); }
       }
       const chEl = $('#lvchart');
       if (chEl && (bars.length || hist.length)) {
@@ -627,9 +764,13 @@
           const vr = ts.getVisibleRange();
           if (!r || !r.priceRange || !vr) return r;
           let lo = r.priceRange.minValue, hi = r.priceRange.maxValue;
+          const lastBar = mainData.length ? mainData[mainData.length - 1].time : -Infinity;
+          const edgeInView = lastBar <= vr.to; // the newest candle is on screen
           pairPositions(d.trades).forEach(({ open: o, close: cl }) => {
             const a = toSec(o.ts), b = cl ? toSec(cl.ts) : Infinity;
-            if (b < vr.from || a > vr.to) return;
+            // A box that opened after the newest bar start still belongs to the right edge, so count it when that edge is visible.
+            const atEdge = a > vr.to && (cl ? a <= vr.to + BAR_SEC + 300 : edgeInView);
+            if (b < vr.from || (a > vr.to && !atEdge)) return;
             [o.price, o.target, o.stop].filter(F.isNum).forEach((v) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
           });
           return { priceRange: { minValue: lo, maxValue: hi }, margins: r.margins };
@@ -749,11 +890,16 @@
       }
       const ys = [yE, yT, yS].filter((y) => y != null);
       const top = Math.min(...ys), bottom = Math.max(...ys);
-      let ly = top - 24;
-      if (ly < 14) ly = Math.min(bottom + 16, H - 22);
       const l1 = (long ? 'Long ' : 'Short ') + F.price(o.price) + (F.isNum(o.target) ? ' · TP ' + F.price(o.target) : '') + (F.isNum(o.stop) ? ' · SL ' + F.price(o.stop) : '');
       const estW = Math.max(l1.length, outcome.length) * 7.4; // 13px Archivo, bold first line
       const lx = Math.max(0, Math.min(Math.max(x1, 0), W - estW - 4)) + 4;
+      // Label (two lines, baseline ly, about ly-13 .. ly+20): above the box, else below it, else inside its top;
+      // never over the chart's attribution logo in the bottom-left corner (about 64 x 40 px).
+      const onLogo = (y) => lx < 64 && y + 20 > H - 40;
+      const fits = (y) => y >= 14 && y + 20 <= H - 4 && !onLogo(y);
+      const cands = [top - 24, bottom + 16, top + 16, bottom - 26];
+      let ly = cands.find(fits);
+      if (ly == null) ly = Math.max(14, Math.min(top - 24, H - 66));
       s += '<text class="p-label" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '"><tspan font-weight="700">' + F.esc(l1) + '</tspan>' +
         '<tspan x="' + lx.toFixed(1) + '" dy="16" class="' + (win ? 'o-win' : 'o-loss') + '">' + F.esc(outcome) + '</tspan></text>';
       return s + '</g>';
@@ -810,11 +956,13 @@
     eqAll.forEach((e) => { lastEq[e.bot_id] = e; });
 
     let h = '<section class="head"><h1>Paper bots</h1>';
-    h += '<p class="lede">Three bots trade the same markets with paper money, every 5 minutes.</p><ul class="lede">';
-    bots.forEach((b) => { h += '<li><b>' + F.esc(b.name) + '</b>: ' + F.esc(b.description) + '</li>'; });
-    h += '</ul><p><b>The GEX bot only proves something if it beats the random control.</b> The control trades at the same moments with a coin-flip direction, so any gap between them comes from the gamma levels, not from timing or luck of the market. Buy and hold shows what doing nothing would have earned.</p></section>';
+    h += '<p class="lede">Three bots trade the same markets with paper money, checking every minute.</p>';
+    h += fold('bots-how', 'How the bots work', 'GEX, random control, buy and hold',
+      '<ul class="gloss">' + bots.map((b) => '<li><b>' + F.esc(b.name) + '</b>: ' + F.esc(b.description) + '</li>').join('') + '</ul>' +
+      '<p><b>The GEX bot only proves something if it beats the random control.</b> The control trades at the same moments with a coin-flip direction, so any gap between them comes from the gamma levels, not from timing or luck of the market. Buy and hold shows what doing nothing would have earned.</p>');
+    h += '</section>';
 
-    h += '<h2>Scoreboard</h2><div class="tw"><table><thead><tr><th>Bot</th><th class="num">Equity</th><th class="num">Return</th><th class="num">Realized P&amp;L</th><th class="num">Fees paid</th><th class="num">Closed trades</th><th class="num">Win rate</th><th class="num">Open positions</th><th>Since</th></tr></thead><tbody>';
+    h += '<h2>Scoreboard</h2><p class="note">GEX must beat the random control to show an edge.</p><div class="tw"><table><thead><tr><th>Bot</th><th class="num">Equity</th><th class="num">Return</th><th class="num">Realized P&amp;L</th><th class="num">Fees paid</th><th class="num">Closed trades</th><th class="num">Win rate</th><th class="num">Open positions</th><th>Since</th></tr></thead><tbody>';
     bots.forEach((b) => {
       const e = lastEq[b.id];
       const equity = e ? e.equity : b.cash;
@@ -839,21 +987,26 @@
         '<span class="muted"><i class="sw dash"></i>Start ' + F.usd(bots[0] ? bots[0].start_cash : 100000, 0) + '</span></div>';
       h += '<div class="chart" id="eqchart"></div>';
     } else {
-      h += '<div class="empty">No equity snapshots yet — the bot writes one every 5 minutes.</div>';
+      h += '<div class="empty">No equity snapshots yet — the bot writes one every 5 minutes and after each trade.</div>';
     }
 
-    h += '<h2>Open positions</h2><p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions, latest, bots, {});
+    h += '<h2>Open positions</h2>';
+    h += positions.length
+      ? '<p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions, latest, bots, {})
+      : '<p class="muted">No open positions.</p>';
 
     const total = pageRes.count || 0;
     const pages = Math.max(1, Math.ceil(total / TRADES_PAGE));
-    h += '<h2>All trades</h2>';
-    h += tradesTable(pageRes.data, bots, {});
-    if (total > TRADES_PAGE) {
-      h += '<div class="pager"><button class="btn ghost" data-act="trades-prev"' + (page <= 0 ? ' disabled' : '') + '>Newer</button>' +
-        '<span>Page ' + (page + 1) + ' of ' + pages + ' · ' + F.int(total) + ' trades</span>' +
-        '<button class="btn ghost" data-act="trades-next"' + (page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
-    } else if (total) {
-      h += '<p class="note">' + F.int(total) + ' trade' + (total === 1 ? '' : 's') + ', newest first.</p>';
+    if (total) {
+      let body = tradesTable(pageRes.data, bots, {});
+      if (total > TRADES_PAGE) {
+        body += '<div class="pager"><button class="btn ghost" data-act="trades-prev"' + (page <= 0 ? ' disabled' : '') + '>Newer</button>' +
+          '<span>Page ' + (page + 1) + ' of ' + pages + '</span>' +
+          '<button class="btn ghost" data-act="trades-next"' + (page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
+      }
+      h += fold('bots-trades', 'All trades', F.int(total) + ', newest first', body);
+    } else {
+      h += '<p class="muted">No trades yet.</p>';
     }
     el.innerHTML = h;
 
@@ -920,13 +1073,14 @@
         '<button class="btn ghost" type="button" data-act="rec-next"' + (f.page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
     }
 
-    h += '<h2>Raw option chains</h2><p class="note">One gzipped JSON file per market per day, with every contract the collector saw.</p>';
     const ab = archives.map((a) => {
       const href = SUPABASE_URL + '/storage/v1/object/public/chains/' + String(a.path).split('/').map(encodeURIComponent).join('/');
       return '<tr>' + td(F.esc(a.day), 'nowrap') + td('<a href="#m-' + F.esc(a.symbol) + '">' + F.esc(a.symbol) + '</a>') +
         td(F.int(a.rows), 'num') + td(F.bytes(a.bytes), 'num') + td('<a href="' + F.esc(href) + '" rel="noopener">' + F.esc(a.path) + '</a>') + '</tr>';
     });
-    h += table(['Day', 'Market', ['Contracts', 'num'], ['Size', 'num'], 'File'], ab, 'No archived chains yet.');
+    h += fold('rec-files', 'Raw option-chain files', F.int(archives.length) + (f.sym ? ' for ' + F.esc(f.sym) : ''),
+      '<p class="note">One gzipped JSON file per market per day, with every contract the collector saw.</p>' +
+      table(['Day', 'Market', ['Contracts', 'num'], ['Size', 'num'], 'File'], ab, 'No archived chains yet.'));
     el.innerHTML = h;
   }
   function csvLinkHtml() {
@@ -986,7 +1140,7 @@
     collectorRuns.forEach((r) => { if (r.symbol && !lastRun[r.symbol]) lastRun[r.symbol] = r; });
     const recentFails = recent.filter((r) => !r.ok && r.ts >= hourAgo).length;
 
-    let h = '<section class="head"><h1>Health</h1><p class="lede">The collector runs every 15 minutes (crypto around the clock, US markets 9:30–16:15 New York time). The bot runs every 5 minutes.</p>';
+    let h = '<section class="head"><h1>Health</h1><p class="lede">The collector runs every 15 minutes (crypto around the clock, US markets 9:30–16:15 New York time). The bot runs every minute.</p>';
     if (keyFail || botNoKeys) {
       h += '<div class="banner">US markets are waiting for Alpaca keys. ' +
         (keyFail ? 'A collector run in the last hour failed with “ALPACA_KEY_ID / ALPACA_SECRET_KEY not set”. ' : 'The latest bot run reports no Alpaca keys. ') +
@@ -1007,10 +1161,11 @@
     });
     h += table(['Market', 'Name', 'Last success', 'Last run', 'Message'], mb, 'No markets.');
 
-    h += '<h2>Last 100 runs</h2>';
     const rb = recent.map((r) => '<tr' + (r.ok ? '' : ' class="bad"') + '>' + timeCell(r.ts) + td(F.esc(r.job)) + td(r.symbol ? F.esc(r.symbol) : '<span class="muted">all</span>') +
       td(r.ok ? '<span class="okmark"></span>OK' : '<span class="badmark"></span>Failed', 'nowrap') + td(F.esc(r.message || ''), 'msg') + td(F.int(r.ms), 'num') + '</tr>');
-    h += table(['Time', 'Job', 'Market', 'Result', 'Message', ['ms', 'num']], rb, 'No runs logged yet.');
+    const nFail = recent.filter((r) => !r.ok).length;
+    h += fold('health-runs', 'Recent runs', F.int(recent.length) + (nFail ? ' · ' + nFail + ' failed' : ''),
+      table(['Time', 'Job', 'Market', 'Result', 'Message', ['ms', 'num']], rb, 'No runs logged yet.'));
     el.innerHTML = h;
   }
 
@@ -1104,7 +1259,12 @@
     main.addEventListener('click', onClick);
     main.addEventListener('submit', onSubmit);
     main.addEventListener('change', onChange);
+    main.addEventListener('toggle', onToggle, true); // toggle doesn't bubble; capture it
     setupTheme();
+    window.gexlab.refresh = () => render(true); // same path as the 60 s auto-refresh
+    let rz = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => layoutLadders(main)); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layoutLadders(main));
     window.addEventListener('hashchange', () => render(false));
     render(false);
     setInterval(() => {

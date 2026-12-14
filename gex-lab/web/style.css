@@ -107,13 +107,15 @@ p { margin: 0 0 10px; max-width: 75ch; }
 
 /* ---------- overview grid ---------- */
 .botstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 24px; margin-top: 22px; }
-.botstrip a { text-decoration: none; border-top: 3px solid var(--ink); padding-top: 8px; display: block; }
+.botstrip a { text-decoration: none; border-top: 1px solid var(--rule); padding-top: 8px; display: block; }
 .botstrip a:hover { border-top-color: var(--accent); color: inherit; }
 .botstrip .nm { font-weight: 600; }
 .botstrip .eq { font-weight: 800; font-stretch: 112%; font-size: 28px; display: block; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 40px 32px; margin-top: 8px; }
-.card { display: block; text-decoration: none; border-top: 4px solid var(--ink); padding-top: 10px; min-width: 0; }
+.group-h { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--grey); margin: 28px 0 10px; }
+.card-meta { color: var(--grey); font-size: 13px; margin: 2px 0 0; }
+.card { display: block; text-decoration: none; border-top: 2px solid var(--ink); padding-top: 10px; min-width: 0; }
 .card:hover { color: inherit; border-top-color: var(--accent); }
 .card-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .card-sym { font-weight: 800; font-stretch: 112%; font-size: 30px; line-height: 1; }
@@ -138,13 +140,35 @@ p { margin: 0 0 10px; max-width: 75ch; }
 .ladder .lb.end { transform: translateX(-100%); }
 .ladder .lb b { font-weight: 700; }
 .ladder .lb.spot b { color: var(--accent); }
+.ladder.two { height: 90px; }
+.ladder .ld { position: absolute; width: 0; height: 0; border: 0 solid var(--grey); pointer-events: none; }
+
+/* ---------- expandable sections ---------- */
+.fold { border-top: 1px solid var(--rule); margin-top: 16px; }
+.fold + .fold { margin-top: 0; }
+.fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap;
+  padding: 10px 0; font-weight: 700; font-size: 16px;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::marker { content: ''; }
+.fold-h { color: var(--grey); font-weight: 400; font-size: 14px; }
+.fold-s { margin-left: auto; font-weight: 400; font-size: 22px; line-height: 1; width: 1em; text-align: center; }
+.fold-s::before { content: '+'; }
+.fold[open] > summary .fold-s::before { content: '\2212'; }
+.fold > summary:hover .fold-l { color: var(--accent); }
+.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 480px) { .fold-h { display: none; } .fold > summary { flex-wrap: nowrap; } }
+.fold-b { padding: 2px 0 14px; }
+.fold-b > .tw:first-child { margin-top: 0; }
+.fold-b:empty { display: none; }
+.fold-b p { max-width: 75ch; }
+.gloss { margin: 4px 0 10px; padding-left: 20px; max-width: 80ch; }
+.gloss li { margin-bottom: 6px; }
 
 /* ---------- market view ---------- */
-.read { background: var(--field); padding: 18px 20px 10px; margin-top: 32px; border-top: 6px solid var(--ink); }
-.read h3 { font-size: 20px; font-weight: 800; font-stretch: 112%; }
-.read ul { margin: 8px 0 8px; padding-left: 20px; max-width: 80ch; }
-.read li { margin-bottom: 6px; }
-.read .now { font-weight: 600; }
+.nowbox { background: var(--field); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 20px 0 0; max-width: 80ch; }
+.figs.key dd { font-size: 24px; }
 
 .bars { width: 100%; }
 .bars svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -162,7 +186,7 @@ p { margin: 0 0 10px; max-width: 75ch; }
 .bars .l-flip, .bars .l-wall { font-weight: 700; }
 .bars .lead { stroke: var(--grey); stroke-width: 1; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; margin: 6px 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; line-height: 1.5; margin: 6px 0 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { display: inline-block; width: 18px; height: 10px; }
 .sw.line { height: 0; border-top: 2px solid currentColor; }

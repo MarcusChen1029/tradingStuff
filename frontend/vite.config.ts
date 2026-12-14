@@ -5,10 +5,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      // Pointing at the GCP cloud backend (24/7). Swap to 'http://localhost:8000'
-      // and ws://localhost:8000 if you want to develop against a local uvicorn.
-      '/api': 'http://34.148.215.33:8000',
-      '/ws': { target: 'ws://34.148.215.33:8000', ws: true },
+      // Pointing at the GCP cloud backend (24/7), reverse-proxied through nginx
+      // on the standard ports (80 / 443). Swap to 'http://localhost:8000' and
+      // 'ws://localhost:8000' to develop against a local uvicorn.
+      '/api': 'http://35.243.152.248',
+      '/ws': { target: 'ws://35.243.152.248', ws: true },
     },
   },
   test: {

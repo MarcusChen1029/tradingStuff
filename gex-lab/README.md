@@ -2,7 +2,7 @@
 
 A separate tool from the Trading ML Studio app in this repo. It collects options
 gamma-exposure (GEX) levels for 15 markets every 15 minutes, paper-trades them with
-three bots every 5 minutes, and shows everything on a web page. It runs entirely in
+three bots that check every minute, and shows everything on a web page. It runs entirely in
 the cloud on a free Supabase project, so your laptop can be off.
 
 | Part | Where |
@@ -39,7 +39,7 @@ The tool only reads market data from Alpaca; it never sends an order. Your exist
   (largest put GEX at/below price), ATM IV and the 1-day expected move. The
   per-strike profile is stored hourly; the raw chain is gzipped to the public
   `chains` bucket once a day.
-- **Bots** (every 5 min), own ledger, $100k each, 1/15 of start cash per position,
+- **Bots** (every minute; equity saved every 5 min and after each trade), own ledger, $100k each, 1/15 of start cash per position,
   buys at the ask, sells at the bid, crypto pays 0.25% per side:
   - `gex`: long gamma -> fade toward the walls; short gamma -> follow a move of
     0.3 expected moves over the last hour. Exits on target, stop, 48 h, or regime flip.

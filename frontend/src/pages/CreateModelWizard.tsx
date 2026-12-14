@@ -106,6 +106,8 @@ export function CreateModelWizard({
       {step === 1 &&
         (featuresQ.data ? (
           <FeatureSelector features={featuresQ.data} enabled={enabled} onToggle={toggle} />
+        ) : featuresQ.isError ? (
+          <p className="error">Couldn't load features: {(featuresQ.error as Error).message}</p>
         ) : (
           <p>Loading features…</p>
         ))}

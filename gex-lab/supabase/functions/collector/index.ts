@@ -1,7 +1,7 @@
 // Collector: pulls one market's option chain, computes GEX levels, stores them.
 // Called by pg_cron every 15 min: POST /collector?symbol=SPY  (header x-cron-secret).
 // ?force=1 collects US symbols even when the market is closed (testing only).
-import { computeLevels, impliedVol, yearsTo, type Contract } from "../_shared/gex.ts";
+import { computeLevels, impliedVol, nearExpiry, yearsTo, type Contract } from "../_shared/gex.ts";
 import { admin, ALPACA_DATA, ALPACA_PAPER, alpacaGet, alpacaKeys, authorized, json, logRun, usMarketOpen } from "../_shared/util.ts";
 
 const DAY = 864e5;
@@ -131,6 +131,21 @@ Deno.serve(async (req) => {
     });
     if (insErr) throw new Error(`insert: ${insErr.message}`);
 
+    // Same levels from options expiring within 30 days only (never fails the run).
+    let near = "";
+    try {
+      const nc = nearExpiry(chain.contracts, Date.now(), 30);
+      if (!nc.length) near = "; near30 skipped: no contracts";
+      else {
+        const { profile: _p, ...nl } = computeLevels(nc, chain.spot, { r: chain.r, band: chain.band });
+        if (nl.contracts === 0) near = "; near30 skipped: no usable contracts";
+        else {
+          const { error: nErr } = await sb.from("near_levels").insert({ symbol, ...nl, max_dte: 30 });
+          if (nErr) near = `; near30 skipped: ${nErr.message}`;
+        }
+      }
+    } catch (e) { near = `; near30 skipped: ${e instanceof Error ? e.message : e}`; }
+
     // Raw chain once per day.
     const day = new Date().toISOString().slice(0, 10);
     const { data: arch } = await sb.from("raw_archives").select("day").eq("symbol", symbol).eq("day", day).maybeSingle();
@@ -145,7 +160,7 @@ Deno.serve(async (req) => {
       } else archived = ` archive failed: ${up.error.message}`;
     }
 
-    const msg = `${L.contracts} contracts, ${L.regime}, flip ${L.gamma_flip?.toFixed(2) ?? "none"}${wantProfile ? ", profile" : ""}${archived}`;
+    const msg = `${L.contracts} contracts, ${L.regime}, flip ${L.gamma_flip?.toFixed(2) ?? "none"}${wantProfile ? ", profile" : ""}${archived}${near}`;
     await logRun(sb, "collector", symbol, true, msg, t0);
     return json({ ok: true, symbol, ...levels, profile_rows: profile.length });
   } catch (e) {

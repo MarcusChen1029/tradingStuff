@@ -258,6 +258,10 @@ table.score tbody tr:first-child td { border-top: 0; }
 .vd-behind { color: var(--accent); }
 .vd[title] { cursor: help; border-bottom: 1px dotted currentColor; }
 .chartsel { margin: 4px 0 8px; }
+table.score tr.sig2 td { font-size: 14px; color: var(--ink); }
+table.score tr.sig2 td.bn { padding-left: 0; }
+.sub-h { font-size: 16px; font-weight: 700; margin: 22px 0 4px; }
+.cmp li { margin-bottom: 4px; }
 
 /* ---------- forms / buttons ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin-top: 18px; }

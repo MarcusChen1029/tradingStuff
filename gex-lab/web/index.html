@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>GEX Lab</title>
+<link rel="icon" href="data:,">
+<script>
+  // Apply a saved theme before first paint (auto = follow the system).
+  try {
+    var t = localStorage.getItem('gexlab-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK" crossorigin="anonymous"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#overview">GEX Lab</a>
+    <nav class="nav" aria-label="Views">
+      <a href="#overview" data-nav="overview">Overview</a>
+      <a href="#bots" data-nav="bots">Bots</a>
+      <a href="#records" data-nav="records">Records</a>
+      <a href="#health" data-nav="health">Health</a>
+    </nav>
+    <button type="button" class="theme" id="theme-btn" aria-label="Change colour theme">Theme: auto</button>
+  </div>
+</header>
+<main class="wrap" id="view" tabindex="-1">
+  <p class="loading">Loading…</p>
+</main>
+<footer class="wrap foot">
+  <p><span id="stamp">Not loaded yet.</span> Refreshes every 60 s. Times are your local time; NY = New York.</p>
+  <p>Paper trading only. Levels come from public option open interest and are estimates of dealer positioning, not facts.</p>
+</footer>
+</body>
+</html>

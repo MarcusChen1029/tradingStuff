@@ -192,6 +192,9 @@ p { margin: 0 0 10px; max-width: 75ch; }
 .sw.line { height: 0; border-top: 2px solid currentColor; }
 .sw.dash { height: 0; border-top: 2px dashed currentColor; }
 .sw.dot { height: 0; border-top: 2px dotted currentColor; }
+.sw.ldash { height: 0; border-top: 2px dashed currentColor; width: 24px; }
+.sw.sdot { height: 0; border-top: 2px dotted currentColor; }
+.sw.thin { border-top-width: 1px; }
 .sw.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--accent); }
 
 .sw.candle { width: 8px; height: 14px; border: 1.5px solid var(--ink); background: var(--bg); box-shadow: 10px 0 0 -1.5px var(--ink); margin-right: 10px; }
@@ -234,6 +237,27 @@ td.nowrap { white-space: nowrap; }
 tr.bad td { color: var(--accent); }
 .okmark { display: inline-block; width: 10px; height: 10px; background: var(--ok); margin-right: 6px; }
 .badmark { display: inline-block; width: 10px; height: 10px; background: var(--accent); margin-right: 6px; }
+
+/* scoreboard / leaderboard: strategy rows, their control indented and quieter, buy and hold as benchmark */
+table.score td.bn { white-space: nowrap; }
+table.score td.bn .sw { vertical-align: middle; margin-right: 2px; }
+table.score tr.strat td { border-top: 1px solid var(--ink); border-bottom-color: transparent; }
+table.score tr.strat td.bn { font-weight: 700; }
+table.score tr.ctl td { color: var(--grey); font-size: 13px; padding-top: 2px; }
+table.score tr.ctl td.bn { padding-left: 22px; }
+table.score tr.ctl b { font-weight: 400; }
+table.score tr.bench td { border-bottom: 1px solid var(--ink); }
+table.score tbody tr:first-child td { border-top: 0; }
+.board { margin-top: 26px; max-width: 760px; }
+.board th:first-child { font-family: var(--display); }
+.board a { text-decoration: none; }
+.board a:hover { color: var(--accent); }
+.vd { font-weight: 700; }
+.vd-early, .vd-none { color: var(--grey); font-weight: 400; }
+.vd-ahead { color: var(--ok); }
+.vd-behind { color: var(--accent); }
+.vd[title] { cursor: help; border-bottom: 1px dotted currentColor; }
+.chartsel { margin: 4px 0 8px; }
 
 /* ---------- forms / buttons ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin-top: 18px; }

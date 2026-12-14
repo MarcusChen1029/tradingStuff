@@ -1,11 +1,12 @@
-// Paper bot runner, called by pg_cron every minute. Three books in our own ledger:
-//   gex      - rules in _shared/strategy.ts
-//   control  - opens when gex opens (same symbol, same moment) with a coin-flip direction,
-//              closes when gex closes: isolates whether GEX picks the direction better than chance
+// Paper bot runner, called by pg_cron every minute. Books in our own ledger, driven by the bots table (role):
+//   strategy - one per variant (bots.variant), rules in _shared/strategy.ts
+//   control  - one per strategy (bots.control_for): opens when its strategy opens (same symbol, same moment)
+//              with a coin-flip direction, closes when it closes: isolates whether the strategy picks the
+//              direction better than chance
 //   hold     - equal-weight buy of every market on its first tradable quote, never sells
 // Fills: buys at the ask, sells at the bid. Crypto pays a 0.25% fee per side; US shares 0.
 // No orders are ever sent to a broker.
-import { decideGex, type Lvl, type Pos } from "../_shared/strategy.ts";
+import { decide, RULES, type Lvl, type Pos, type Variant } from "../_shared/strategy.ts";
 import {
   admin, alpacaKeys, authorized, type Bar, cryptoBars, cryptoQuotes, json, logRun, type Quote, stockBars, stockQuotes, usMarketOpen,
 } from "../_shared/util.ts";
@@ -54,8 +55,8 @@ Deno.serve(async (req) => {
         sb.from("bots").select("*"),
         sb.from("positions").select("*"),
         sb.from("latest_levels").select("*"),
-        sb.from("level_snapshots").select("symbol, ts, spot")
-          .gte("ts", new Date(now - 80 * 60e3).toISOString()).lte("ts", new Date(now - 45 * 60e3).toISOString())
+        sb.from("level_snapshots").select("symbol, ts, spot, regime")
+          .gte("ts", new Date(now - 80 * 60e3).toISOString())
           .order("ts", { ascending: false }),
         sb.from("trades").select("bot_id, symbol, ts").eq("action", "close")
           .gte("ts", new Date(now - 3 * 3600e3).toISOString()),
@@ -79,14 +80,29 @@ Deno.serve(async (req) => {
     const posKey = (b: string, s: string) => `${b}|${s}`;
     const pos = new Map<string, any>(positions.map((p: any) => [posKey(p.bot_id, p.symbol), p]));
     const lvlBy = new Map<string, any>(latest.map((l: any) => [l.symbol, l]));
-    const prevSpot = new Map<string, number>();
-    for (const o of older ?? []) if (!prevSpot.has(o.symbol)) prevSpot.set(o.symbol, o.spot);
+    const prevSpot = new Map<string, number>(); // newest snapshot between 80 and 45 min ago
+    const recent = new Map<string, any[]>(); // per symbol, newest first, for prevRegime
+    for (const o of older ?? []) {
+      if (Date.parse(o.ts) <= now - 45 * 60e3 && !prevSpot.has(o.symbol)) prevSpot.set(o.symbol, o.spot);
+      if (!recent.has(o.symbol)) recent.set(o.symbol, []);
+      recent.get(o.symbol)!.push(o);
+    }
     const lastExit = new Map<string, number>();
     for (const c of closes ?? []) {
       const k = posKey(c.bot_id, c.symbol), t = Date.parse(c.ts);
       if (!lastExit.has(k) || t > lastExit.get(k)!) lastExit.set(k, t);
     }
     let opened = 0, closed = 0;
+    const strategies = bots.filter((b: any) => b.role === "strategy");
+    const controlOf = new Map<string, string>(bots.filter((b: any) => b.role === "control").map((b: any) => [b.control_for, b.id]));
+    const holdId: string | undefined = bots.find((b: any) => b.role === "hold")?.id;
+    const label = (id: string) => {
+      const b = bots.find((x: any) => x.id === id);
+      return b?.role === "strategy" ? b.variant : b?.role === "control" ? "ctl" : "hold";
+    };
+    const openedBy: Record<string, number> = {}, closedBy: Record<string, number> = {};
+    const bump = (m: Record<string, number>, id: string) => { const k = label(id); m[k] = (m[k] ?? 0) + 1; };
+    const tally = (m: Record<string, number>) => Object.entries(m).map(([k, n]) => `${k} ${n}`).join(", ");
 
     const snapshotCols = (l: any) => l
       ? { regime: l.regime, spot: l.spot, gamma_flip: l.gamma_flip, call_wall: l.call_wall, put_wall: l.put_wall }
@@ -109,6 +125,7 @@ Deno.serve(async (req) => {
       if (e2) throw new Error(`trade ${bot} ${s.symbol}: ${e2.message}`);
       pos.set(posKey(bot, s.symbol), p);
       opened++;
+      bump(openedBy, bot);
       return true;
     }
 
@@ -126,6 +143,7 @@ Deno.serve(async (req) => {
       });
       pos.delete(posKey(bot, s.symbol));
       closed++;
+      bump(closedBy, bot);
     }
 
     // ---- decisions per market ----
@@ -138,35 +156,44 @@ Deno.serve(async (req) => {
       const lvl: Lvl | null = l
         ? { ts: Date.parse(l.ts), spot: l.spot, regime: l.regime, gamma_flip: l.gamma_flip, call_wall: l.call_wall, put_wall: l.put_wall, expected_move: l.expected_move }
         : null;
-      const gp = pos.get(posKey("gex", s.symbol));
-      const gpos: Pos | null = gp
-        ? { qty: gp.qty, avg_price: gp.avg_price, opened_at: Date.parse(gp.opened_at), mode: gp.mode, target: gp.target, stop: gp.stop }
-        : null;
+      const prevRegime = (recent.get(s.symbol) ?? []).find((o) => {
+        const t = Date.parse(o.ts);
+        return lvl != null && t < lvl.ts && t >= lvl.ts - RULES.levelMaxAgeMin * 60e3;
+      })?.regime ?? null;
 
-      const d = decideGex({
-        lvl, prevSpot: prevSpot.get(s.symbol) ?? null, mid, pos: gpos, canShort: s.can_short, now,
-        lastExit: lastExit.get(posKey("gex", s.symbol)) ?? null,
-      });
-      if (d.kind === "open") {
-        if (await open("gex", s, d.dir, q, d.mode, d.target, d.stop, d.reason)) {
-          // Control: same moment, coin-flip direction (long-only markets: long or sit out).
-          const coin = Math.random() < 0.5;
-          const cdir: 1 | -1 | 0 = coin ? 1 : (s.can_short ? -1 : 0);
-          if (cdir !== 0 && !pos.has(posKey("control", s.symbol))) {
-            await open("control", s, cdir, q, "random", null, null, `coin flip (${cdir > 0 ? "long" : "short"}) alongside GEX ${d.dir > 0 ? "long" : "short"}`);
+      for (const S of strategies) {
+        const sp = pos.get(posKey(S.id, s.symbol));
+        const spos: Pos | null = sp
+          ? { qty: sp.qty, avg_price: sp.avg_price, opened_at: Date.parse(sp.opened_at), mode: sp.mode, target: sp.target, stop: sp.stop }
+          : null;
+        const d = decide(S.variant as Variant, {
+          lvl, prevSpot: prevSpot.get(s.symbol) ?? null, prevRegime, mid, pos: spos, canShort: s.can_short, now,
+          lastExit: lastExit.get(posKey(S.id, s.symbol)) ?? null,
+        });
+        const cid = controlOf.get(S.id);
+        const isGex = S.id === "gex"; // keeps the original reason text for the first pair
+        if (d.kind === "open") {
+          if (await open(S.id, s, d.dir, q, d.mode, d.target, d.stop, d.reason) && cid) {
+            // Control: same moment, coin-flip direction (long-only markets: long or sit out).
+            const coin = Math.random() < 0.5;
+            const cdir: 1 | -1 | 0 = coin ? 1 : (s.can_short ? -1 : 0);
+            if (cdir !== 0 && !pos.has(posKey(cid, s.symbol))) {
+              await open(cid, s, cdir, q, "random", null, null, `coin flip (${cdir > 0 ? "long" : "short"}) alongside ${isGex ? "GEX" : S.name} ${d.dir > 0 ? "long" : "short"}`);
+            }
           }
+        } else if (d.kind === "close") {
+          await close(S.id, s, q, d.reason);
+          if (cid) await close(cid, s, q, `${isGex ? "GEX bot" : S.name} closed (${d.reason})`);
         }
-      } else if (d.kind === "close") {
-        await close("gex", s, q, d.reason);
-        await close("control", s, q, `GEX bot closed (${d.reason})`);
       }
 
-      if (!pos.has(posKey("hold", s.symbol))) await open("hold", s, 1, q, "hold", null, null, "initial equal-weight buy");
+      if (holdId && !pos.has(posKey(holdId, s.symbol))) await open(holdId, s, 1, q, "hold", null, null, "initial equal-weight buy");
     }
 
     // ---- persist cash + equity ----
     // Equity curve: one point every 5 minutes, plus one right after any trade (keeps the table small).
     const saveEquity = opened + closed > 0 || new Date(now).getUTCMinutes() % 5 === 2;
+    const cashWrites: PromiseLike<unknown>[] = [];
     for (const b of bots) {
       let value = 0, n = 0;
       for (const p of pos.values()) {
@@ -177,15 +204,17 @@ Deno.serve(async (req) => {
         value += p.qty * mark;
         n++;
       }
-      await sb.from("bots").update({ cash: cash[b.id] }).eq("id", b.id);
+      cashWrites.push(sb.from("bots").update({ cash: cash[b.id] }).eq("id", b.id));
       if (saveEquity) await sb.from("equity_snapshots").insert({ bot_id: b.id, cash: cash[b.id], positions_value: value, equity: cash[b.id] + value, open_positions: n });
     }
+
+    await Promise.all(cashWrites);
 
     // ---- candles for the charts (never blocks trading) ----
     try { notes.push(await saveBars(sb, symbols, keys)); }
     catch (e) { notes.push(`bars failed: ${e instanceof Error ? e.message : e}`); }
 
-    const msg = `opened ${opened}, closed ${closed}, US ${usOpen ? "open" : "closed"}${notes.length ? "; " + notes.join("; ") : ""}`;
+    const msg = `opened ${opened}${opened ? ` (${tally(openedBy)})` : ""}, closed ${closed}${closed ? ` (${tally(closedBy)})` : ""}, US ${usOpen ? "open" : "closed"}${notes.length ? "; " + notes.join("; ") : ""}`;
     await logRun(sb, "bot", null, true, msg, t0);
     return json({ ok: true, opened, closed, usOpen, notes });
   } catch (e) {

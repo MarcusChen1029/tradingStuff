@@ -11,8 +11,8 @@
   const LEVEL_COLS = 'id,symbol,ts,spot,net_gex,call_gex,put_gex,gamma_flip,call_wall,put_wall,regime,atm_iv,expected_move,contracts,total_oi,source';
   const US_EMPTY = 'Waiting for first collection — US markets collect 9:30–16:00 New York time once Alpaca keys are set.';
   const CRYPTO_EMPTY = 'Waiting for first collection — crypto markets collect every 15 minutes, around the clock.';
-  const BOT_ORDER = ['gex', 'control', 'hold'];
-  const BOT_SHORT = { gex: 'GEX', control: 'Control', hold: 'Hold' };
+  const VERDICT_MIN = 50; // closed trades each side before the strategy/control comparison counts
+  const TRADES_PER_BOOK = 15; // per-trade size = start_cash / 15
   const TRADES_PAGE = 100;
   const RECORDS_PAGE = 200;
 
@@ -154,17 +154,83 @@
     d.forEach((r) => { m[r.symbol] = r; });
     return m;
   }
+  // Bots come from the DB in their sort order; roles: 'strategy' (with variant), 'control' (control_for), 'hold'.
   async function loadBots() {
-    const d = await rows(db().from('bots').select('id,name,description,start_cash,cash,started_at'));
-    return d.sort((a, b) => BOT_ORDER.indexOf(a.id) - BOT_ORDER.indexOf(b.id));
+    const d = await rows(db().from('bots').select('id,name,description,start_cash,cash,started_at,role,variant,control_for,sort'));
+    return d.sort((a, b) => (+a.sort || 0) - (+b.sort || 0) || String(a.id).localeCompare(String(b.id)));
   }
+  const strategiesOf = (bots) => bots.filter((b) => b.role === 'strategy');
+  const holdOf = (bots) => bots.find((b) => b.role === 'hold') || null;
+  const controlOf = (bots, id) => bots.find((b) => b.role === 'control' && b.control_for === id) || null;
   async function loadLatestEquity() {
-    const d = await rows(db().from('equity_snapshots').select('bot_id,ts,cash,positions_value,equity,open_positions').order('ts', { ascending: false }).limit(60));
+    const d = await rows(db().from('equity_snapshots').select('bot_id,ts,cash,positions_value,equity,open_positions').order('ts', { ascending: false }).limit(400));
     const m = {};
     d.forEach((r) => { if (!m[r.bot_id]) m[r.bot_id] = r; });
     return m;
   }
   const botName = (bots, id) => { const b = bots.find((x) => x.id === id); return b ? b.name : id; };
+
+  // ---------- strategy vs control statistics ----------
+  // Welch's t-test for two independent samples with unequal variances. Returns { t, df, n1, n2, m1, m2 }.
+  function welchT(x, y) {
+    const n1 = x.length, n2 = y.length;
+    const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+    const vari = (a, m) => a.reduce((s, v) => s + (v - m) * (v - m), 0) / (a.length - 1);
+    if (n1 < 2 || n2 < 2) return { t: NaN, df: NaN, n1, n2 };
+    const m1 = mean(x), m2 = mean(y);
+    const a = vari(x, m1) / n1, b = vari(y, m2) / n2;
+    const se = Math.sqrt(a + b);
+    const t = se > 0 ? (m1 - m2) / se : m1 === m2 ? 0 : (m1 > m2 ? Infinity : -Infinity);
+    const df = se > 0 ? (a + b) * (a + b) / ((a * a) / (n1 - 1) + (b * b) / (n2 - 1)) : NaN;
+    return { t, df, n1, n2, m1, m2 };
+  }
+  const VERDICT_TIP = 'Each closed trade is turned into a return on the money it used (realized P&L ÷ start cash/' + TRADES_PER_BOOK + '). ' +
+    'Once the strategy and its coin-flip control each have ' + VERDICT_MIN + ' closed trades, a Welch t-test compares their average return per trade. ' +
+    'A t of 2 or more either way means the gap is unlikely to be luck alone (about 95% confidence); smaller means no clear difference yet.';
+  // Per bot: equity, return, closed trades, realized, fees, wins, per-trade returns; plus strategy-vs-control verdicts.
+  function botStats(bots, lastEq, trades, positions) {
+    const st = {};
+    bots.forEach((b) => {
+      const e = lastEq[b.id];
+      const equity = e && F.isNum(e.equity) ? e.equity : b.cash;
+      const mine = trades.filter((t) => t.bot_id === b.id);
+      const closes = mine.filter((t) => t.action === 'close');
+      const size = (+b.start_cash || 0) / TRADES_PER_BOOK;
+      st[b.id] = {
+        equity,
+        ret: F.isNum(equity) && b.start_cash ? equity / b.start_cash - 1 : null,
+        closes: closes.length,
+        realized: closes.reduce((a, t) => a + (+t.realized_pnl || 0), 0),
+        fees: mine.reduce((a, t) => a + (+t.fee || 0), 0),
+        wins: closes.filter((t) => (+t.realized_pnl || 0) > 0).length,
+        rets: size ? closes.map((t) => (+t.realized_pnl || 0) / size) : [],
+        open: positions ? positions.filter((p) => p.bot_id === b.id).length : null,
+      };
+    });
+    strategiesOf(bots).forEach((b) => {
+      const s = st[b.id];
+      const ctl = controlOf(bots, b.id);
+      const c = ctl ? st[ctl.id] : null;
+      s.vs = c && F.isNum(s.ret) && F.isNum(c.ret) ? s.ret - c.ret : null;
+      const n = c ? Math.min(s.closes, c.closes) : s.closes;
+      if (!c || s.closes < VERDICT_MIN || c.closes < VERDICT_MIN) {
+        s.verdict = { key: 'early', text: 'too early', n };
+      } else {
+        const w = welchT(s.rets, c.rets);
+        s.verdict = w.t >= 2 ? { key: 'ahead', text: 'ahead of control', n, t: w.t }
+          : w.t <= -2 ? { key: 'behind', text: 'behind control', n, t: w.t }
+          : { key: 'none', text: 'no clear difference', n, t: w.t };
+      }
+    });
+    return st;
+  }
+  function verdictCell(s) {
+    const v = s && s.verdict;
+    if (!v) return td('<span class="muted">—</span>');
+    const prog = v.key === 'early' ? ' <span class="muted small">' + Math.min(v.n, VERDICT_MIN) + ' / ' + VERDICT_MIN + ' closed</span>' : ' <span class="muted small">t ' + (Number.isFinite(v.t) ? v.t.toFixed(1) : (v.t > 0 ? '∞' : '−∞')) + '</span>';
+    return td('<span class="vd vd-' + v.key + '" title="' + F.esc(VERDICT_TIP) + '">' + F.esc(v.text) + '</span>' + prog, 'nowrap');
+  }
+  const signedPp = (v) => (F.isNum(v) ? (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v * 100).toFixed(2) + ' pp' : '—');
 
   // ---------- theme & chart colours ----------
   function isDark() {
@@ -178,7 +244,24 @@
       ? { bg: '#0e0e0e', ink: '#f4f4f4', grey: '#8f8f8f', rule: 'rgba(244,244,244,0.11)', accent: '#e4002b' }
       : { bg: '#ffffff', ink: '#000000', grey: '#6e6e6e', rule: 'rgba(0,0,0,0.09)', accent: '#e4002b' };
   }
-  function botColor(id) { const c = colors(); return id === 'gex' ? c.accent : id === 'control' ? c.grey : c.ink; }
+  // Line style per bot, within the palette: strategies cycle colour x dash (v1, the first, stays red);
+  // a control copies its strategy's colour, thin and sparse-dotted; buy and hold is a thin long dash.
+  const STRAT_LOOKS = [['accent', 0], ['ink', 0], ['ink', 2], ['ink', 1], ['grey', 0], ['grey', 2], ['accent', 2], ['grey', 1]];
+  const SW_CLASS = { 0: 'line', 1: 'dot', 2: 'dash', 3: 'ldash', 4: 'sdot' };
+  function botLook(bots, id) {
+    const c = colors();
+    const b = bots.find((x) => x.id === id);
+    if (!b) return { color: c.grey, style: 0, width: 1 };
+    if (b.role === 'hold') return { color: c.ink, style: 3, width: 1 };
+    if (b.role === 'control') { const base = botLook(bots, b.control_for); return { color: base.color, style: 4, width: 1 }; }
+    const i = Math.max(0, strategiesOf(bots).findIndex((x) => x.id === id));
+    const lk = STRAT_LOOKS[i % STRAT_LOOKS.length];
+    return { color: c[lk[0]], style: lk[1], width: 2 };
+  }
+  function botSwatch(bots, id) {
+    const lk = botLook(bots, id);
+    return '<i class="sw ' + SW_CLASS[lk.style] + (lk.width < 2 ? ' thin' : '') + '" style="color:' + lk.color + '"></i>';
+  }
 
   // ---------- charts (lightweight-charts v4) ----------
   let charts = [];
@@ -265,7 +348,7 @@
       const pnl = F.isNum(mark) ? (mark - p.avg_price) * p.qty : null;
       const val = F.isNum(mark) ? mark * p.qty : null;
       let r = '<tr>';
-      if (!o.hideBot) r += td(F.esc(botName(bots, p.bot_id)));
+      if (!o.hideBot) r += td(F.esc(botName(bots, p.bot_id)), 'nowrap');
       if (!o.hideSym) r += td('<a href="#m-' + F.esc(p.symbol) + '">' + F.esc(p.symbol) + '</a>');
       r += td(p.qty < 0 ? 'Short' : 'Long');
       r += td(F.qty(p.qty), 'num') + td(F.usdPrice(p.avg_price), 'num') + td(F.usdPrice(mark), 'num') + td(F.usd(val, 0), 'num');
@@ -283,7 +366,7 @@
     if (o.tpsl) head.push(['TP', 'num'], ['SL', 'num']);
     head.push(['Fee', 'num'], ['Realized P&L', 'num'], 'Regime', 'Reason');
     const body = trades.map((t) => {
-      let r = '<tr>' + timeCell(t.ts) + td(F.esc(botName(bots, t.bot_id)));
+      let r = '<tr>' + timeCell(t.ts) + td(F.esc(botName(bots, t.bot_id)), 'nowrap');
       if (!o.hideSym) r += td('<a href="#m-' + F.esc(t.symbol) + '">' + F.esc(t.symbol) + '</a>');
       r += td(t.side === 'buy' ? 'Buy' : 'Sell') + td(F.esc(t.action));
       r += td(F.qty(t.qty), 'num') + td(F.usdPrice(t.price), 'num');
@@ -503,7 +586,10 @@
     tradesPage: 0,
     rec: { sym: '', from: '', to: '', page: 0 },
     csv: null, // { key, url, rows }
-    showControl: false, // market chart: random-control markers
+    tradesBot: '', // bots page: All trades filtered to one bot ('' = all)
+    showControls: false, // bots page: control lines in the equity chart
+    mktBot: (() => { try { return localStorage.getItem('gexlab-mktbot') || ''; } catch (e) { return ''; } })(), // market chart: whose trades
+    showControl: false, // market chart: that strategy's control markers
     showHold: false, // market chart: buy-and-hold markers
     lvView: null, // market chart zoom, kept across refreshes: { sym, fromEnd, toEnd } in bars from the right edge
   };
@@ -536,10 +622,11 @@
 
   // ---------- 1. Overview ----------
   async function viewOverview(el) {
-    const [syms, latest, bots, eq] = await Promise.all([loadSymbols(), loadLatest(), loadBots(), loadLatestEquity()]);
+    const [syms, latest, bots, eq, closes] = await Promise.all([loadSymbols(), loadLatest(), loadBots(), loadLatestEquity(),
+      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').eq('action', 'close').order('id', { ascending: true }), 200000)]);
     const active = syms.filter((s) => s.active);
     const withData = active.filter((s) => latest[s.symbol]);
-    const reporting = withData.filter((s) => F.ageMin(latest[s.symbol].ts) <= 60);
+    const reporting = withData.filter((s) => !isStale(latest[s.symbol], s)); // US levels stay current while the market is closed
     const nShort = withData.filter((s) => latest[s.symbol].regime === 'short_gamma').length;
     const nLong = withData.filter((s) => latest[s.symbol].regime === 'long_gamma').length;
 
@@ -549,17 +636,19 @@
     h += fold('ov-about', 'What is this?', 'dealer gamma in two minutes',
       '<p>Options dealers hedge the options they have sold. Where they hold a lot of gamma, their hedging pushes price around in a predictable way: ' +
       'in <b>long gamma</b> they buy dips and sell rises, which calms the market; in <b>short gamma</b> they chase the move, which makes it run further.</p>' +
-      '<p>Each card shows where those pressure points sit today. A collector stores the levels every 15 minutes, and three paper bots trade on them so you can see whether they hold an edge.</p>');
+      '<p>Each card shows where those pressure points sit today. A collector stores the levels every 15 minutes, and paper bots trade several strategies on them, each against a coin-flip control, to see whether any of them holds an edge.</p>');
 
-    h += '<div class="botstrip">';
-    bots.forEach((b) => {
-      const e = eq[b.id];
-      const equity = e ? e.equity : b.cash;
-      const ret = F.isNum(equity) && b.start_cash ? equity / b.start_cash - 1 : null;
-      h += '<a href="#bots"><span class="nm">' + F.esc(b.name) + '</span><span class="eq">' + F.usd(equity, 0) + '</span>' +
-        '<span class="' + (ret < 0 ? 'neg' : '') + '">' + F.signedPct(ret) + '</span> <span class="muted small">vs ' + F.usd(b.start_cash, 0) + ' start</span></a>';
+    // Leaderboard: buy and hold as the benchmark, then one line per strategy.
+    const st = botStats(bots, eq, closes, null);
+    const hold = holdOf(bots);
+    let lb = '';
+    if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
+    strategiesOf(bots).forEach((b) => {
+      const s = st[b.id];
+      lb += '<tr><td class="bn"><a href="#bots">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</a></td>' + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) + td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) + '</tr>';
     });
-    h += '</div></section>';
+    if (lb) h += '<div class="tw board"><table class="score"><thead><tr><th>Paper bots</th><th class="num">Return</th><th class="num">vs control</th><th>Verdict</th></tr></thead><tbody>' + lb + '</tbody></table></div>';
+    h += '</section>';
 
     h += '<h2>Markets</h2>';
     h += fold('ov-cards', 'How to read a card', 'the ladder, the badge, the grey line',
@@ -611,7 +700,7 @@
       '<li><b>Long gamma (calm)</b>: dealers buy dips and sell rises to stay hedged, which damps moves and favours mean reversion. <b>Short gamma (volatile)</b>: they must buy when price rises and sell when it falls, which amplifies moves and favours trends.</li>' +
       '<li><b>Expected move</b>: one standard deviation for one day, from at-the-money implied volatility. About two days in three should stay inside spot ± this amount.</li>' +
       '<li><b>Net GEX</b>: dollars dealers must trade for each 1% move. The bigger it is, the stronger the effect above.</li>' +
-      '<li><b>Trade boxes</b> on the price chart: each GEX-bot trade runs from entry to exit; green is the room from entry to the take-profit, red the room to the stop-loss, and the dot marks where it closed.</li>' +
+      '<li><b>Trade boxes</b> on the price chart: each trade of the strategy chosen above the chart runs from entry to exit; green is the room from entry to the take-profit, red the room to the stop-loss, and the dot marks where it closed.</li>' +
       '</ul>';
   }
 
@@ -635,6 +724,10 @@
     ]);
     const lv = lvArr[0];
     const prof = profArr[0];
+    const strats = strategiesOf(bots);
+    const sel = strats.find((b) => b.id === state.mktBot) || strats[0] || null;
+    const ctl = sel ? controlOf(bots, sel.id) : null;
+    const hold = holdOf(bots);
 
     let h = '<section class="head"><p class="muted"><a href="#overview">Overview</a> / ' + F.esc(s.asset_class === 'crypto' ? 'Crypto' : s.asset_class === 'etf' ? 'ETF' : 'Stock') + ' · options from ' + F.esc(s.options_source === 'deribit' ? 'Deribit' : 'Alpaca') + '</p>';
     h += '<h1>' + F.esc(s.symbol) + '</h1><p class="lede">' + F.esc(s.name) + '</p>';
@@ -665,13 +758,15 @@
 
     h += '<h2>Price, levels and trades, last 7 days</h2>';
     if (bars.length || hist.length) {
+      h += '<div class="filters chartsel"><label>Trades shown<select data-sel="mktBot">' +
+        strats.map((b) => '<option value="' + F.esc(b.id) + '"' + (sel && b.id === sel.id ? ' selected' : '') + '>' + F.esc(b.name) + '</option>').join('') + '</select></label></div>';
       h += '<div class="legend">' +
         (bars.length ? '<span><i class="sw candle"></i>5-minute candles</span>' : '<span><i class="sw line" style="color:var(--ink)"></i>Spot</span>') +
         '<span style="color:var(--accent)"><i class="sw dash"></i>Gamma flip</span>' +
         '<span style="color:var(--grey)"><i class="sw line"></i>Call wall</span><span style="color:var(--grey)"><i class="sw dot"></i>Put wall</span>' +
-        '<span><i class="sw zone-tp"></i>GEX bot: room to take-profit</span><span><i class="sw zone-sl"></i>room to stop-loss</span></div>';
-      h += '<div class="toggles"><label><input type="checkbox" data-toggle="showControl"' + (state.showControl ? ' checked' : '') + '> Show random control</label>' +
-        '<label><input type="checkbox" data-toggle="showHold"' + (state.showHold ? ' checked' : '') + '> Show buy-and-hold</label></div>';
+        '<span><i class="sw zone-tp"></i>' + F.esc(sel ? sel.name : 'Strategy') + ': room to take-profit</span><span><i class="sw zone-sl"></i>room to stop-loss</span></div>';
+      h += '<div class="toggles">' + (ctl ? '<label><input type="checkbox" data-toggle="showControl"' + (state.showControl ? ' checked' : '') + '> Show its control</label>' : '') +
+        (hold ? '<label><input type="checkbox" data-toggle="showHold"' + (state.showHold ? ' checked' : '') + '> Show buy-and-hold</label>' : '') + '</div>';
       h += '<div class="chart tall" id="lvchart"></div>';
       h += '<p class="note">' + (bars.length ? F.int(bars.length) + ' five-minute candles and ' : 'No candles yet; showing the collected spot price. ') +
         hist.length + ' level snapshots since ' + F.esc(F.time(since)) + '. Drag to pan, scroll or pinch to zoom.</p>';
@@ -710,14 +805,14 @@
       }
       const chEl = $('#lvchart');
       if (chEl && (bars.length || hist.length)) {
-        try { drawMarketChart(chEl, { sym: s.symbol, bars, hist, trades, lv }); } catch (e) { chEl.outerHTML = errorBox(e, 'The price chart'); }
+        try { drawMarketChart(chEl, { sym: s.symbol, bars, hist, trades, lv, botId: sel ? sel.id : null, ctlId: ctl ? ctl.id : null, holdId: hold ? hold.id : null, ctlName: ctl ? ctl.name : 'Control' }); } catch (e) { chEl.outerHTML = errorBox(e, 'The price chart'); }
       }
     };
   }
   function fig(label, value, sub) {
     return '<div><dt>' + F.esc(label) + '</dt><dd>' + value + (sub ? '<small>' + F.esc(sub) + '</small>' : '') + '</dd></div>';
   }
-  // ---------- market chart: candles (or spot), level step lines, GEX-bot position boxes ----------
+  // ---------- market chart: candles (or spot), level step lines, the chosen strategy's position boxes ----------
   const BAR_SEC = 300;
   // Snap timestamps onto the bar grid so level lines don't add extra time slots between candles.
   const onGrid = (points, sec) => (sec ? points.map((p) => Object.assign({}, p, { ts: Math.floor(toSec(p.ts) / sec) * sec * 1000 })) : points);
@@ -731,9 +826,9 @@
     else what = r.length > 28 ? r.slice(0, 27) + '…' : r || 'Closed';
     return what + (F.isNum(close.realized_pnl) ? ' ' + F.signedUsd(close.realized_pnl, 0) : '');
   }
-  // Pair each GEX-bot open with the next close of the same symbol; unmatched opens are still running.
-  function pairPositions(trades) {
-    const gex = trades.filter((t) => t.bot_id === 'gex').slice().sort((a, b) => F.ms(a.ts) - F.ms(b.ts) || a.id - b.id);
+  // Pair each open of one bot with that bot's next close of the same symbol; unmatched opens are still running.
+  function pairPositions(trades, botId) {
+    const gex = trades.filter((t) => t.bot_id === botId).slice().sort((a, b) => F.ms(a.ts) - F.ms(b.ts) || a.id - b.id);
     const used = new Set();
     const pairs = [];
     gex.forEach((t, i) => {
@@ -766,7 +861,7 @@
           let lo = r.priceRange.minValue, hi = r.priceRange.maxValue;
           const lastBar = mainData.length ? mainData[mainData.length - 1].time : -Infinity;
           const edgeInView = lastBar <= vr.to; // the newest candle is on screen
-          pairPositions(d.trades).forEach(({ open: o, close: cl }) => {
+          pairPositions(d.trades, d.botId).forEach(({ open: o, close: cl }) => {
             const a = toSec(o.ts), b = cl ? toSec(cl.ts) : Infinity;
             // A box that opened after the newest bar start still belongs to the right edge, so count it when that edge is visible.
             const atEdge = a > vr.to && (cl ? a <= vr.to + BAR_SEC + 300 : edgeInView);
@@ -830,10 +925,10 @@
     const firstT = mainTimes[0] || 0;
     const applyMarkers = () => {
       const ms = d.trades
-        .filter((t) => (t.bot_id === 'control' && state.showControl) || (t.bot_id === 'hold' && state.showHold))
+        .filter((t) => (d.ctlId && t.bot_id === d.ctlId && state.showControl) || (d.holdId && t.bot_id === d.holdId && state.showHold))
         .filter((t) => toSec(t.ts) >= firstT - gap)
         .map((t) => {
-          const hold = t.bot_id === 'hold';
+          const hold = t.bot_id === d.holdId;
           return {
             time: nearestTime(mainTimes, toSec(t.ts)),
             position: t.side === 'buy' ? 'belowBar' : 'aboveBar',
@@ -850,7 +945,7 @@
     applyMarkers();
 
     // GEX-bot position boxes: an SVG over the chart pane, redrawn from chart coordinates on every change.
-    const pairs = pairPositions(d.trades);
+    const pairs = pairPositions(d.trades, d.botId);
     const lastClose = hasBars ? mainData[mainData.length - 1].close : d.lv ? d.lv.spot : null;
     const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     ov.setAttribute('class', 'pos-overlay');
@@ -943,48 +1038,62 @@
   // ---------- 3. Bots ----------
   async function viewBots(el) {
     const page = state.tradesPage;
+    const fBot = state.tradesBot;
     const [bots, eqAll, positions, latest, allTrades, pageRes] = await Promise.all([
       loadBots(),
-      fetchAll(() => db().from('equity_snapshots').select('bot_id,ts,equity').order('ts', { ascending: true }), 60000),
+      fetchAll(() => db().from('equity_snapshots').select('bot_id,ts,equity').order('ts', { ascending: true }), 100000),
       rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop')),
       loadLatest(),
-      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').order('id', { ascending: true }), 100000),
-      q(db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime', { count: 'exact' })
-        .order('ts', { ascending: false }).order('id', { ascending: false }).range(page * TRADES_PAGE, page * TRADES_PAGE + TRADES_PAGE - 1)),
+      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').order('id', { ascending: true }), 200000),
+      q((() => {
+        let b = db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime', { count: 'exact' });
+        if (fBot) b = b.eq('bot_id', fBot);
+        return b.order('ts', { ascending: false }).order('id', { ascending: false }).range(page * TRADES_PAGE, page * TRADES_PAGE + TRADES_PAGE - 1);
+      })()),
     ]);
     const lastEq = {};
     eqAll.forEach((e) => { lastEq[e.bot_id] = e; });
+    const st = botStats(bots, lastEq, allTrades, positions);
+    const strats = strategiesOf(bots);
+    const hold = holdOf(bots);
 
     let h = '<section class="head"><h1>Paper bots</h1>';
-    h += '<p class="lede">Three bots trade the same markets with paper money, checking every minute.</p>';
-    h += fold('bots-how', 'How the bots work', 'GEX, random control, buy and hold',
-      '<ul class="gloss">' + bots.map((b) => '<li><b>' + F.esc(b.name) + '</b>: ' + F.esc(b.description) + '</li>').join('') + '</ul>' +
-      '<p><b>The GEX bot only proves something if it beats the random control.</b> The control trades at the same moments with a coin-flip direction, so any gap between them comes from the gamma levels, not from timing or luck of the market. Buy and hold shows what doing nothing would have earned.</p>');
+    h += '<p class="lede">' + strats.length + ' strateg' + (strats.length === 1 ? 'y trades' : 'ies trade') + ' the same markets with paper money, each against its own coin-flip control. The bots check every minute.</p>';
+    let how = '<ul class="gloss">' + strats.map((b) => '<li><b>' + F.esc(b.name) + '</b>: ' + F.esc(b.description || '') + '</li>').join('') + '</ul>';
+    how += '<p><b>A strategy only proves something if it beats its own control.</b> Each control trades at the same moments as its strategy, with a coin-flip direction, so any gap between them comes from the gamma levels, not from timing or luck of the market.</p>';
+    if (hold) how += '<p><b>' + F.esc(hold.name) + '</b>: ' + F.esc(hold.description || '') + ' It shows what doing nothing would have earned.</p>';
+    how += '<p>' + F.esc(VERDICT_TIP) + '</p>';
+    h += fold('bots-how', 'How the bots work', strats.length + ' strategies, their controls, buy and hold', how);
     h += '</section>';
 
-    h += '<h2>Scoreboard</h2><p class="note">GEX must beat the random control to show an edge.</p><div class="tw"><table><thead><tr><th>Bot</th><th class="num">Equity</th><th class="num">Return</th><th class="num">Realized P&amp;L</th><th class="num">Fees paid</th><th class="num">Closed trades</th><th class="num">Win rate</th><th class="num">Open positions</th><th>Since</th></tr></thead><tbody>';
-    bots.forEach((b) => {
-      const e = lastEq[b.id];
-      const equity = e ? e.equity : b.cash;
-      const ret = b.start_cash ? equity / b.start_cash - 1 : null;
-      const mine = allTrades.filter((t) => t.bot_id === b.id);
-      const closes = mine.filter((t) => t.action === 'close');
-      const realized = closes.reduce((a, t) => a + (+t.realized_pnl || 0), 0);
-      const fees = mine.reduce((a, t) => a + (+t.fee || 0), 0);
-      const wins = closes.filter((t) => (+t.realized_pnl || 0) > 0).length;
-      const open = positions.filter((p) => p.bot_id === b.id).length;
-      h += '<tr><td><b style="color:' + botColor(b.id) + '">■</b> ' + F.esc(b.name) + '</td>' +
-        td('<b>' + F.usd(equity) + '</b>', 'num') + td(F.signedPct(ret), 'num' + F.cls(ret)) +
-        td(F.signedUsd(realized), 'num' + F.cls(realized)) + td(F.usd(fees), 'num') +
-        td(F.int(closes.length), 'num') + td(closes.length ? F.pct(wins / closes.length, 0) : '—', 'num') +
-        td(F.int(open), 'num') + timeCell(b.started_at) + '</tr>';
+    h += '<h2>Scoreboard</h2><p class="note">Each strategy must beat its own control to show an edge.</p>';
+    const row = (b, cls) => {
+      const s = st[b.id];
+      const isStrat = b.role === 'strategy';
+      return '<tr class="' + cls + '"><td class="bn">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</td>' +
+        td('<b>' + F.usd(s.equity) + '</b>', 'num') + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) +
+        (isStrat ? td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) : td(b.role === 'hold' ? '<span class="muted small">benchmark</span>' : '', 'num') + td('')) +
+        td(F.signedUsd(s.realized), 'num' + F.cls(s.realized)) + td(F.usd(s.fees), 'num') +
+        td(F.int(s.closes), 'num') + td(s.closes ? F.pct(s.wins / s.closes, 0) : '—', 'num') +
+        td(F.int(s.open), 'num') + timeCell(b.started_at) + '</tr>';
+    };
+    let body = '';
+    if (hold) body += row(hold, 'bench');
+    strats.forEach((b) => {
+      body += row(b, 'strat');
+      const c = controlOf(bots, b.id);
+      if (c) body += row(c, 'ctl');
     });
-    h += '</tbody></table></div>';
+    bots.filter((b) => b.role !== 'strategy' && b.role !== 'hold' && !(b.role === 'control' && strats.some((x) => x.id === b.control_for)))
+      .forEach((b) => { body += row(b, 'ctl'); }); // orphans, so no bot is ever hidden
+    h += '<div class="tw"><table class="score"><thead><tr><th>Bot</th><th class="num">Equity</th><th class="num">Return</th><th class="num">vs control</th><th>Verdict</th><th class="num">Realized P&amp;L</th><th class="num">Fees paid</th><th class="num">Closed trades</th><th class="num">Win rate</th><th class="num">Open</th><th>Since</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 
     h += '<h2>Equity</h2>';
+    const shown = bots.filter((b) => b.role !== 'control' || state.showControls);
     if (eqAll.length) {
-      h += '<div class="legend">' + bots.map((b) => '<span style="color:' + botColor(b.id) + '"><i class="sw line"></i><b>' + F.esc(b.name) + '</b></span>').join('') +
-        '<span class="muted"><i class="sw dash"></i>Start ' + F.usd(bots[0] ? bots[0].start_cash : 100000, 0) + '</span></div>';
+      h += '<div class="legend">' + shown.map((b) => '<span>' + botSwatch(bots, b.id) + F.esc(b.name) + '</span>').join('') +
+        '<span class="muted"><i class="sw dash thin" style="color:var(--grey)"></i>Start ' + F.usd(bots[0] ? bots[0].start_cash : 100000, 0) + '</span></div>';
+      h += '<div class="toggles"><label><input type="checkbox" data-toggle="showControls"' + (state.showControls ? ' checked' : '') + '> Show controls</label></div>';
       h += '<div class="chart" id="eqchart"></div>';
     } else {
       h += '<div class="empty">No equity snapshots yet — the bot writes one every 5 minutes and after each trade.</div>';
@@ -992,19 +1101,21 @@
 
     h += '<h2>Open positions</h2>';
     h += positions.length
-      ? '<p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions, latest, bots, {})
+      ? '<p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions.slice().sort((a, b) => botIndex(bots, a.bot_id) - botIndex(bots, b.bot_id)), latest, bots, {})
       : '<p class="muted">No open positions.</p>';
 
     const total = pageRes.count || 0;
     const pages = Math.max(1, Math.ceil(total / TRADES_PAGE));
-    if (total) {
-      let body = tradesTable(pageRes.data, bots, {});
+    if (total || fBot) {
+      let tb = '<div class="filters"><label>Bot<select data-sel="tradesBot"><option value="">All bots</option>' +
+        bots.map((b) => '<option value="' + F.esc(b.id) + '"' + (b.id === fBot ? ' selected' : '') + '>' + F.esc(b.name) + '</option>').join('') + '</select></label></div>';
+      tb += tradesTable(pageRes.data, bots, {});
       if (total > TRADES_PAGE) {
-        body += '<div class="pager"><button class="btn ghost" data-act="trades-prev"' + (page <= 0 ? ' disabled' : '') + '>Newer</button>' +
+        tb += '<div class="pager"><button class="btn ghost" data-act="trades-prev"' + (page <= 0 ? ' disabled' : '') + '>Newer</button>' +
           '<span>Page ' + (page + 1) + ' of ' + pages + '</span>' +
           '<button class="btn ghost" data-act="trades-next"' + (page >= pages - 1 ? ' disabled' : '') + '>Older</button></div>';
       }
-      h += fold('bots-trades', 'All trades', F.int(total) + ', newest first', body);
+      h += fold('bots-trades', 'All trades', F.int(total) + (fBot ? ' by ' + F.esc(botName(bots, fBot)) : '') + ', newest first', tb);
     } else {
       h += '<p class="muted">No trades yet.</p>';
     }
@@ -1017,9 +1128,11 @@
         const LC = window.LightweightCharts;
         const chart = makeChart(elc, (p) => '$' + F.num(p, 0));
         let first = null;
-        bots.slice().reverse().forEach((b) => { // GEX drawn last so it sits on top when lines coincide
+        shown.slice().reverse().forEach((b) => { // first strategy (v1) drawn last so it sits on top when lines coincide
           const pts = eqAll.filter((e) => e.bot_id === b.id);
-          const ser = chart.addLineSeries({ color: botColor(b.id), lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: BOT_SHORT[b.id] || b.id });
+          if (!pts.length) return;
+          const lk = botLook(bots, b.id);
+          const ser = chart.addLineSeries({ color: lk.color, lineWidth: lk.width, lineStyle: lk.style, priceLineVisible: false, lastValueVisible: b.role !== 'control', title: '' });
           ser.setData(series(pts, 'equity'));
           if (!first) first = { ser, start: b.start_cash };
         });
@@ -1028,6 +1141,7 @@
       } catch (e) { elc.outerHTML = errorBox(e, 'The equity chart'); }
     };
   }
+  const botIndex = (bots, id) => { const i = bots.findIndex((b) => b.id === id); return i < 0 ? 999 : i; };
 
   // ---------- 4. Records ----------
   function recQuery(cols, count) {
@@ -1225,9 +1339,18 @@
   }
   function onChange(ev) {
     const t = ev.target;
+    if (t && t.matches && t.matches('select[data-sel]')) {
+      const k = t.getAttribute('data-sel');
+      if (k === 'tradesBot') { state.tradesBot = t.value; state.tradesPage = 0; }
+      if (k === 'mktBot') { state.mktBot = t.value; try { localStorage.setItem('gexlab-mktbot', t.value); } catch (e) { /* private mode */ } }
+      t.blur(); // let the 60 s refresh run again
+      render(true);
+      return;
+    }
     if (!t || !t.matches || !t.matches('input[data-toggle]')) return;
     const k = t.getAttribute('data-toggle');
     if (k === 'showControl' || k === 'showHold') state[k] = t.checked;
+    if (k === 'showControls') { state.showControls = t.checked; render(true); return; }
     if (lvApi) lvApi.applyMarkers();
   }
   function onSubmit(ev) {

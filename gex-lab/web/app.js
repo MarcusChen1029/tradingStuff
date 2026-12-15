@@ -96,7 +96,7 @@
       const cls = r === 'long_gamma' ? 'long' : 'short';
       return '<span class="regime ' + cls + '" title="' + F.regimeMeaning(r) + '">' + F.regimeName(r) + '</span>';
     },
-    cls(v) { return F.isNum(v) && v < 0 ? ' neg' : ''; },
+    cls(v) { return F.isNum(v) && v < 0 ? ' neg' : F.isNum(v) && v > 0 ? ' pos' : ''; },
   };
 
   // ---------- time helpers ----------
@@ -238,6 +238,58 @@
     const prog = v.key === 'early' ? ' <span class="muted small">' + Math.min(v.n, VERDICT_MIN) + ' / ' + VERDICT_MIN + ' closed</span>' : ' <span class="muted small">t ' + (Number.isFinite(v.t) ? v.t.toFixed(1) : (v.t > 0 ? '∞' : '−∞')) + '</span>';
     return td('<span class="vd vd-' + v.key + '" title="' + F.esc(VERDICT_TIP) + '">' + F.esc(v.text) + '</span>' + prog, 'nowrap');
   }
+  // ---------- game-UI helpers (tests/test_page_ui.mjs) ----------
+  /** Where spot sits between the put wall (0) and the call wall (1), clamped; null without a valid range. */
+  function wallPos(lv) {
+    if (!lv || !F.isNum(lv.spot) || !F.isNum(lv.put_wall) || !F.isNum(lv.call_wall) || !(+lv.call_wall > +lv.put_wall)) return null;
+    return Math.min(1, Math.max(0, (lv.spot - lv.put_wall) / (lv.call_wall - lv.put_wall)));
+  }
+  /** Size of v relative to the largest one shown, 0..1 (0 when either is unusable). */
+  function edgeFrac(v, maxAbs) {
+    if (!F.isNum(v) || !F.isNum(maxAbs) || !(maxAbs > 0)) return 0;
+    return Math.min(1, Math.abs(v) / maxAbs);
+  }
+  /** 1-based rank by item[key], highest first; non-numbers rank last. Map of id -> rank. */
+  function rankOrder(list, key) {
+    const val = (x) => (F.isNum(x[key]) ? +x[key] : -Infinity);
+    return new Map(list.slice().sort((a, b) => val(b) - val(a)).map((x, i) => [x.id, i + 1]));
+  }
+  /** Split "$97,650.57" / "−2.35%" into prefix, value, decimals and suffix, with fmt(v) to write it back; null if no number. */
+  function splitNum(text) {
+    const m = /^([^\d\u2212-]*?)([\u2212-]?)([\d,]*\.?\d+)(.*)$/s.exec(String(text).trim());
+    if (!m) return null;
+    const dec = (m[3].split('.')[1] || '').length, comma = m[3].includes(',');
+    const n = (m[2] ? -1 : 1) * parseFloat(m[3].replace(/,/g, ''));
+    const fmt = (v) => m[1] + (v < 0 ? '\u2212' : '') +
+      Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: comma }) + m[4];
+    return { pre: m[1], n, dec, post: m[4], fmt };
+  }
+  /** Count the big numbers in root up from zero (on entering a view only; skipped under reduced motion). */
+  function countUp(root) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = Array.from(root.querySelectorAll('.big, table.score td.num > b, .botstrip .eq, .figs dd')).slice(0, 60);
+    const jobs = els.map((el) => (el.children.length ? null : { el, final: el.textContent, p: splitNum(el.textContent) })).filter((j) => j && j.p);
+    if (!jobs.length) return;
+    const t0 = performance.now(), dur = 650;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      jobs.forEach((j) => { j.el.textContent = k < 1 ? j.p.fmt(j.p.n * e) : j.final; });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const maxAbsOf = (vals) => vals.reduce((m, v) => (F.isNum(v) ? Math.max(m, Math.abs(+v)) : m), 0);
+  /** Health bar: 50% = start; fills right of centre on a gain, short of it on a loss, scaled to the biggest shown. */
+  function hpBar(ret, maxAbs) {
+    const f = edgeFrac(ret, maxAbs), down = F.isNum(ret) && ret < 0;
+    return '<span class="hp"><i' + (down ? ' class="down"' : '') + ' style="width:' + (50 + (down ? -50 : 50) * f).toFixed(1) + '%"></i></span>';
+  }
+  /** Edge bar: grows right (ahead of control) or left (behind), scaled to the biggest edge shown. */
+  function edgeBar(v, maxAbs) {
+    const f = edgeFrac(v, maxAbs);
+    return '<span class="edge">' + (f ? '<i class="' + (v < 0 ? 'l' : 'r') + '" style="width:' + (50 * f).toFixed(1) + '%"></i>' : '') + '</span>';
+  }
+  const rankBadge = (n) => (n ? '<span class="rank r' + n + '">#' + n + '</span>' : '<span class="rank none" aria-hidden="true">#0</span>');
   const signedPp = (v) => (F.isNum(v) ? (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v * 100).toFixed(2) + ' pp' : '—');
 
   // ---------- theme & chart colours ----------
@@ -245,12 +297,12 @@
     const t = document.documentElement.getAttribute('data-theme');
     if (t === 'dark') return true;
     if (t === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return !window.matchMedia('(prefers-color-scheme: light)').matches; // auto: dark unless the system asks for light
   }
   function colors() {
     return isDark()
-      ? { bg: '#0e0e0e', ink: '#f4f4f4', grey: '#8f8f8f', rule: 'rgba(244,244,244,0.11)', accent: '#e4002b' }
-      : { bg: '#ffffff', ink: '#000000', grey: '#6e6e6e', rule: 'rgba(0,0,0,0.09)', accent: '#e4002b' };
+      ? { bg: '#111824', ink: '#e8f0fa', grey: '#7d8ba1', rule: 'rgba(125,139,161,0.14)', accent: '#22e1ff', up: '#2ee59d', down: '#ff4d6d', short: '#ff8a3d' }
+      : { bg: '#ffffff', ink: '#0d1726', grey: '#5c6b80', rule: 'rgba(13,23,38,0.08)', accent: '#0098b8', up: '#0f9d63', down: '#d8324f', short: '#e0661a' };
   }
   // Line style per bot, within the palette: strategies cycle colour x dash (v1, the first, stays red);
   // a control copies its strategy's colour, thin and sparse-dotted; buy and hold is a thin long dash.
@@ -298,7 +350,7 @@
     const c = colors();
     const chart = LC.createChart(el, {
       autoSize: true,
-      layout: { background: { type: 'solid', color: c.bg }, textColor: c.ink, fontFamily: 'Archivo, Arial, sans-serif', fontSize: 13 },
+      layout: { background: { type: 'solid', color: c.bg }, textColor: c.ink, fontFamily: 'Inter, Segoe UI, sans-serif', fontSize: 12 },
       grid: { vertLines: { color: c.rule }, horzLines: { color: c.rule } },
       rightPriceScale: { borderColor: c.rule },
       timeScale: { borderColor: c.rule, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickFmt },
@@ -654,10 +706,14 @@
     const st = botStats(bots, eq, closes, null);
     const hold = holdOf(bots);
     let lb = '';
-    if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
-    strategiesOf(bots).forEach((b) => {
+    const strats = strategiesOf(bots);
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const maxRet = maxAbsOf([hold, ...strats].filter(Boolean).map((b) => st[b.id].ret));
+    const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
+    if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + rankBadge(0) + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret) + hpBar(st[hold.id].ret, maxRet), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
+    strats.forEach((b) => {
       const s = st[b.id];
-      lb += '<tr><td class="bn"><a href="#bots">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</a></td>' + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) + td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) + '</tr>';
+      lb += '<tr><td class="bn"><a href="#bots">' + rankBadge(ranks.get(b.id)) + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</a></td>' + td(F.signedPct(s.ret) + hpBar(s.ret, maxRet), 'num' + F.cls(s.ret)) + td(signedPp(s.vs) + edgeBar(s.vs, maxVs), 'num' + F.cls(s.vs)) + verdictCell(s) + '</tr>';
     });
     if (lb) h += '<div class="tw board"><table class="score"><thead><tr><th>Paper bots</th><th class="num">Return</th><th class="num">vs control</th><th>Verdict</th></tr></thead><tbody>' + lb + '</tbody></table></div>';
     h += '</section>';
@@ -669,10 +725,16 @@
       '<p>The badge is the regime: long gamma is calm and mean-reverting, short gamma volatile and trending. The grey line gives the 1-day expected move, at-the-money implied volatility, and how long ago the levels were collected (red when overdue). Open a market for the full picture.</p>');
     const card = (s) => {
       const lv = latest[s.symbol];
-      let c = '<a class="card" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
+      const rg = lv ? (lv.regime === 'long_gamma' ? ' rg-long' : lv.regime === 'short_gamma' ? ' rg-short' : '') : '';
+      let c = '<a class="card' + rg + '" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
       if (!lv) return c + '<div class="empty">' + F.esc(emptyText(s)) + '</div></a>';
       const stale = isStale(lv, s);
       c += '<div class="card-spot"><span class="big">' + F.usdPrice(lv.spot) + '</span><span>' + F.regimeBadge(lv.regime) + '</span></div>';
+      const wp = wallPos(lv);
+      if (wp != null) {
+        c += '<div class="meter" title="Where spot sits between the put wall and the call wall"><div class="meter-bar"><i style="width:' + (wp * 100).toFixed(1) + '%"></i><b style="left:' + (wp * 100).toFixed(1) + '%"></b></div>' +
+          '<div class="meter-l"><span>Put wall</span><span>' + Math.round(wp * 100) + '% of range</span><span>Call wall</span></div></div>';
+      }
       c += ladder(lv);
       c += '<p class="card-meta">±' + F.price(lv.expected_move) + ' expected move · IV ' + F.pct(lv.atm_iv) + ' · ' +
         '<span class="' + (stale ? 'stale' : '') + '" title="' + F.esc(F.time(lv.ts) + ' · ' + F.nyFull(lv.ts)) + '">' + F.age(lv.ts) + '</span></p>';
@@ -903,7 +965,7 @@
     let main, mainData;
     if (hasBars) {
       main = chart.addCandlestickSeries({
-        upColor: c.bg, downColor: c.ink, borderUpColor: c.ink, borderDownColor: c.ink, wickUpColor: c.ink, wickDownColor: c.ink,
+        upColor: c.up, downColor: c.down, borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
         priceLineVisible: false, lastValueVisible: true,
         // Like TradingView: fit the candles in view plus any GEX box (entry, TP, SL) that overlaps the view.
         autoscaleInfoProvider: (orig) => {
@@ -1121,12 +1183,15 @@
 
     h += '<h2>Scoreboard</h2><p class="note">Each strategy must beat its own control to show an edge.</p>';
     h += '<p class="small"><a href="#signals">Faster evidence: see Signal scores →</a></p>';
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const maxRet = maxAbsOf(bots.map((b) => st[b.id].ret));
+    const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
     const row = (b, cls) => {
       const s = st[b.id];
       const isStrat = b.role === 'strategy';
-      return '<tr class="' + cls + '"><td class="bn">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</td>' +
-        td('<b>' + F.usd(s.equity) + '</b>', 'num') + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) +
-        (isStrat ? td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) : td(b.role === 'hold' ? '<span class="muted small">benchmark</span>' : '', 'num') + td('')) +
+      return '<tr class="' + cls + '"><td class="bn">' + (b.role === 'control' ? '' : rankBadge(isStrat ? ranks.get(b.id) : 0)) + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</td>' +
+        td('<b>' + F.usd(s.equity) + '</b>' + hpBar(s.ret, maxRet), 'num') + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) +
+        (isStrat ? td(signedPp(s.vs) + edgeBar(s.vs, maxVs), 'num' + F.cls(s.vs)) + verdictCell(s) : td(b.role === 'hold' ? '<span class="muted small">benchmark</span>' : '', 'num') + td('')) +
         td(F.signedUsd(s.realized), 'num' + F.cls(s.realized)) + td(F.usd(s.fees), 'num') +
         td(F.int(s.closes), 'num') + td(s.closes ? F.pct(s.wins / s.closes, 0) : '—', 'num') +
         td(F.int(s.open), 'num') + timeCell(b.started_at) + '</tr>';
@@ -1487,7 +1552,7 @@
         (keyFail ? 'A collector run in the last hour failed with “ALPACA_KEY_ID / ALPACA_SECRET_KEY not set”. ' : 'The latest bot run reports no Alpaca keys. ') +
         'Add <code>ALPACA_KEY_ID</code> and <code>ALPACA_SECRET_KEY</code> as secrets for the Supabase Edge Functions; until then only BTC and ETH collect.</div>';
     }
-    h += '<p class="summary">' + (recentFails ? recentFails + ' failed run' + (recentFails === 1 ? '' : 's') + ' in the last hour' : 'No failed runs in the last hour') +
+    h += '<p class="summary"><i class="light ' + (recentFails ? 'warn' : 'ok') + '"></i>' + (recentFails ? recentFails + ' failed run' + (recentFails === 1 ? '' : 's') + ' in the last hour' : 'No failed runs in the last hour') +
       (lastBot[0] ? ' · last bot run ' + F.age(lastBot[0].ts) : '') + '</p></section>';
 
     h += '<h2>Last successful collection per market</h2>';
@@ -1522,6 +1587,26 @@
   }
   let seq = 0;
   let lastRouteKey = '';
+  // Top-bar status light: red if the bot's latest run failed or is over 5 minutes old, yellow if any run failed in the last hour.
+  async function updateHud() {
+    const light = $('#hud-light'), text = $('#hud-text');
+    if (!light || !text) return;
+    let cls = 'bad', label = 'Offline';
+    try {
+      const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+      const [bot, fails] = await Promise.all([
+        rows(db().from('runs').select('ts,ok').eq('job', 'bot').order('ts', { ascending: false }).limit(1)),
+        q(db().from('runs').select('id', { count: 'exact', head: true }).eq('ok', false).gte('ts', hourAgo)),
+      ]);
+      const b = bot[0];
+      if (!b || !b.ok || Date.now() - F.ms(b.ts) > 5 * 60e3) { cls = 'bad'; label = b && b.ok ? 'Bot idle' : 'Bot down'; }
+      else if (fails.count) { cls = 'warn'; label = fails.count + ' issue' + (fails.count === 1 ? '' : 's'); }
+      else { cls = 'ok'; label = 'Live'; }
+    } catch (e) { /* stays Offline */ }
+    light.className = 'light ' + cls;
+    text.textContent = label;
+  }
+
   async function render(refresh) {
     const my = ++seq;
     const r = route();
@@ -1548,8 +1633,15 @@
       try { post(); } catch (e) { main.insertAdjacentHTML('beforeend', errorBox(e, 'A chart')); }
     }
     if (refresh && sameRoute) window.scrollTo(0, y);
-    else window.scrollTo(0, 0);
+    else {
+      window.scrollTo(0, 0);
+      main.classList.remove('view-in');
+      void main.offsetWidth; // restart the entry animation
+      main.classList.add('view-in');
+      countUp(main);
+    }
     $('#stamp').textContent = 'Last refreshed ' + F.clock(new Date()) + '.';
+    updateHud();
   }
 
   // ---------- events ----------

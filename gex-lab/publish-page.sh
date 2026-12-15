@@ -20,6 +20,10 @@ fi
 find "$WORK" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp "$SRC/index.html" "$SRC/style.css" "$SRC/app.js" "$WORK/"
 touch "$WORK/.nojekyll"
+# Browsers keep Pages files for 10 minutes: stamp a version on the asset links so a publish shows at once.
+V="$(date -u +%Y%m%d%H%M%S)"
+sed -i -e "s|href=\"style.css\"|href=\"style.css?v=$V\"|" -e "s|src=\"app.js\"|src=\"app.js?v=$V\"|" "$WORK/index.html"
+grep -q "app.js?v=$V" "$WORK/index.html" || { echo "version stamp failed"; exit 1; }
 
 git -C "$WORK" add -A
 if git -C "$WORK" diff --cached --quiet; then echo "No changes to publish."; exit 0; fi

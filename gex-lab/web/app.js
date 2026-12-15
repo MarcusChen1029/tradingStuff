@@ -1174,7 +1174,7 @@
   // ---------- 3b. Signals ----------
   const SIG_H = { '15m': { col: 'ret_15m', min: 15, label: '15 min' }, '1h': { col: 'ret_1h', min: 60, label: '1 hour' }, '4h': { col: 'ret_4h', min: 240, label: '4 hours' } };
   const SIG_LEVELS = { all: 'Full chain', near30: '≤30 days' };
-  const SIG_MIN = 30; // scored signals before a verdict
+  const SIG_MIN = 30; // independent moments before a verdict
   const CRYPTO_FEE = 0.005; // about 0.50% per round trip on crypto; US spread not included
   // Overlap rule: within each (variant, levels, symbol), walk scored signals in time order and keep one only if it
   // starts at least one horizon after the last kept one, so no two kept signals share a price window.
@@ -1191,24 +1191,43 @@
     });
     return kept;
   }
-  // One (variant, levels) row: n, mean raw/net move, right-way share, target-first share, one-sample t on net values.
+  // Moments: signals in different markets that fire close together ride the same market move (SPY, QQQ and
+  // the big stocks move together), so they are not independent. Walk the kept signals in time order and start a
+  // new moment whenever one fires at least max(1 hour, horizon) after the current moment began.
+  function sigMoments(kept, minutes) {
+    const win = Math.max(60, minutes) * 60000;
+    const out = [];
+    let start = -Infinity, cur = null;
+    kept.slice().sort((a, b) => F.ms(a.ts) - F.ms(b.ts) || a.id - b.id).forEach((x) => {
+      const t = F.ms(x.ts);
+      if (!cur || t - start >= win) { cur = []; out.push(cur); start = t; }
+      cur.push(x);
+    });
+    return out;
+  }
+  // One (variant, levels) row: n, mean raw/net move, right-way share, target-first share, and a one-sample t
+  // over moments: each moment's average net move is one observation.
   function sigStats(list, h, isCrypto) {
     const H = SIG_H[h];
     const kept = sigKeep(list, H.col, H.min);
+    const netOf = (x) => +x[H.col] - (isCrypto(x.symbol) ? CRYPTO_FEE : 0);
     const raw = kept.map((x) => +x[H.col]);
-    const net = kept.map((x) => +x[H.col] - (isCrypto(x.symbol) ? CRYPTO_FEE : 0));
+    const net = kept.map(netOf);
     const n = kept.length;
     const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
     const avg = n ? mean(raw) : null, avgNet = n ? mean(net) : null;
+    const obs = sigMoments(kept, H.min).map((g) => mean(g.map(netOf)));
+    const m = obs.length;
     let t = NaN;
-    if (n >= 2) {
-      const sd = Math.sqrt(net.reduce((s, v) => s + (v - avgNet) * (v - avgNet), 0) / (n - 1));
-      t = sd > 0 ? avgNet / (sd / Math.sqrt(n)) : avgNet === 0 ? 0 : avgNet > 0 ? Infinity : -Infinity;
+    if (m >= 2) {
+      const mu = mean(obs);
+      const sd = Math.sqrt(obs.reduce((s, v) => s + (v - mu) * (v - mu), 0) / (m - 1));
+      t = sd > 0 ? mu / (sd / Math.sqrt(m)) : mu === 0 ? 0 : mu > 0 ? Infinity : -Infinity;
     }
     const hits = kept.filter((x) => x.first_hit);
-    const verdict = n < SIG_MIN ? 'early' : t >= 2 ? 'beats' : t <= -2 ? 'worse' : 'none';
+    const verdict = m < SIG_MIN ? 'early' : t >= 2 ? 'beats' : t <= -2 ? 'worse' : 'none';
     return {
-      total: list.length, n, avg, avgNet, t, verdict,
+      total: list.length, n, m, avg, avgNet, t, verdict,
       right: n ? raw.filter((v) => v > 0).length / n : null,
       tgt: hits.length ? hits.filter((x) => x.first_hit === 'target').length / hits.length : null,
     };
@@ -1263,7 +1282,8 @@
       'A coin flip would average 0 over many signals, so a positive average move means better than chance. <b>Target first</b> is the share that reached the take-profit before the stop-loss within 4 hours.</p>' +
       '<p><b>Fees:</b> crypto pays about 0.50% (50 bp) per round trip, so <b>Net of fees</b> subtracts 50 bp from each crypto signal. US signals are unchanged; their bid-ask spread is not included.</p>' +
       '<p><b>Overlap rule:</b> signals close together see the same price move, which would count one move twice. For the chosen horizon, within each strategy, level set and market, a signal is used only if it starts at least one horizon after the last one used. <b>Scored</b> shows how many are used.</p>' +
-      '<p><b>The test:</b> t = average net move ÷ (its standard deviation ÷ √n) over the signals used. With fewer than ' + SIG_MIN + ' scored signals the verdict is “too early”. ' +
+      '<p><b>Moments:</b> signals in different markets that fire close together ride the same market move (SPY, QQQ and the big stocks move together), so they are not independent evidence. Scored signals that start within 1 hour of each other (or within the horizon, if longer) form one <b>moment</b>, and each moment counts once in the test, at its average net move.</p>' +
+      '<p><b>The test:</b> t = average net move per moment ÷ (its standard deviation ÷ √moments). With fewer than ' + SIG_MIN + ' moments the verdict is “too early”. ' +
       'A t of 2 or more means “beats chance” (about 95% confidence the true average net move is above 0); −2 or less means “worse than chance”; anything between is “no clear edge”.</p>');
     h += '</section>';
 
@@ -1292,23 +1312,23 @@
         const vd = SIG_VERDICT[r.verdict];
         body += '<tr class="' + (i === 0 ? 'strat' : 'ctl sig2') + '" data-v="' + F.esc(v) + '" data-l="' + lvl + '">' +
           '<td class="bn">' + (i === 0 ? F.esc(names[v] || v) : '') + '</td>' + td(SIG_LEVELS[lvl], 'nowrap') +
-          td(F.int(r.total), 'num') + td(F.int(r.n), 'num') +
+          td(F.int(r.total), 'num') + td(F.int(r.n), 'num') + td(F.int(r.m), 'num') +
           td(bp(r.avg, true), 'num' + F.cls(r.avg)) + td(bp(r.avgNet, true), 'num' + F.cls(r.avgNet)) +
           td(r.right == null ? '—' : F.pct(r.right, 0), 'num') + td(r.tgt == null ? '—' : F.pct(r.tgt, 0), 'num') +
           td(fmtT(r.t), 'num') +
-          td('<span class="vd ' + vd[1] + '">' + vd[0] + '</span>' + (r.verdict === 'early' ? ' <span class="muted small">' + Math.min(r.n, SIG_MIN) + ' / ' + SIG_MIN + '</span>' : ''), 'nowrap') + '</tr>';
+          td('<span class="vd ' + vd[1] + '">' + vd[0] + '</span>' + (r.verdict === 'early' ? ' <span class="muted small">' + Math.min(r.m, SIG_MIN) + ' / ' + SIG_MIN + '</span>' : ''), 'nowrap') + '</tr>';
       });
     });
     h += '<h2>Scores at ' + H.label + '</h2>';
-    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto signals. Signals within ' + H.label + ' of each other in one market are counted once.</p>';
-    h += '<div class="tw"><table class="score sig"><thead><tr><th>Variant</th><th>Levels</th><th class="num">Signals</th><th class="num">Scored</th><th class="num">Avg move (bp)</th><th class="num">Net of fees (bp)</th><th class="num">Right way</th><th class="num">Target first</th><th class="num">t</th><th>Verdict</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto signals. Signals within ' + H.label + ' of each other in one market are counted once; signals that fire close together across markets count as one moment in the test.</p>';
+    h += '<div class="tw"><table class="score sig"><thead><tr><th>Variant</th><th>Levels</th><th class="num">Signals</th><th class="num">Scored</th><th class="num">Moments</th><th class="num">Avg move (bp)</th><th class="num">Net of fees (bp)</th><th class="num">Right way</th><th class="num">Target first</th><th class="num">t</th><th>Verdict</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 
     if (state.sigLv === 'both') {
       h += '<h3 class="group-h">Full chain vs ≤30 days</h3><ul class="gloss cmp">';
       order.forEach((v) => {
         const a = res[v].all, b = res[v].near30;
         let txt;
-        if (a.n < SIG_MIN || b.n < SIG_MIN) txt = 'not enough data (' + a.n + ' and ' + b.n + ' scored; ' + SIG_MIN + ' each needed)';
+        if (a.m < SIG_MIN || b.m < SIG_MIN) txt = 'not enough data (' + a.m + ' and ' + b.m + ' moments; ' + SIG_MIN + ' each needed)';
         else if (a.avgNet === b.avgNet) txt = 'both level sets have the same net average';
         else {
           const win = a.avgNet > b.avgNet ? 'Full chain' : '≤30 days';

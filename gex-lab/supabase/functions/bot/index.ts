@@ -111,8 +111,12 @@ Deno.serve(async (req) => {
 
     async function open(bot: string, s: any, dir: 1 | -1, q: Quote, mode: string, target: number | null, stop: number | null, reason: string) {
       const price = dir > 0 ? q.ask : q.bid;
-      const notional = alloc[bot];
-      const fee = s.asset_class === "crypto" ? notional * CRYPTO_FEE : 0;
+      // Buy-and-hold spends its last slice on whatever cash is left: the crypto fees on earlier buys
+      // would otherwise leave it a few dollars short of the 15th market forever.
+      const rate = s.asset_class === "crypto" ? CRYPTO_FEE : 0;
+      const notional = bot === holdId && dir > 0 ? Math.min(alloc[bot], (cash[bot] - 0.01) / (1 + rate)) : alloc[bot];
+      const fee = notional * rate;
+      if (!(notional > 0)) { notes.push(`${bot} ${s.symbol}: no cash left`); return false; }
       if (dir > 0 && cash[bot] < notional + fee) { notes.push(`${bot} ${s.symbol}: not enough cash`); return false; }
       const qty = (dir * notional) / price;
       const p = { bot_id: bot, symbol: s.symbol, qty, avg_price: price, opened_at: new Date().toISOString(), mode, target, stop };

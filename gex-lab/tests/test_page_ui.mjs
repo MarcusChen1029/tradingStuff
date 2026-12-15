@@ -9,9 +9,10 @@ const code = [
   grab(/function edgeFrac\([\s\S]*?\n  \}\n/, "edgeFrac"),
   grab(/function rankOrder\([\s\S]*?\n  \}\n/, "rankOrder"),
   grab(/function splitNum\([\s\S]*?\n  \}\n/, "splitNum"),
+  grab(/function hpBar\([\s\S]*?\n  \}\n/, "hpBar"),
 ].join("\n");
 const F = { isNum: (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(+v) };
-const { wallPos, edgeFrac, rankOrder, splitNum } = new Function("F", code + "\nreturn { wallPos, edgeFrac, rankOrder, splitNum };")(F);
+const { wallPos, edgeFrac, rankOrder, splitNum, hpBar } = new Function("F", code + "\nreturn { wallPos, edgeFrac, rankOrder, splitNum, hpBar };")(F);
 
 let pass = 0, fail = 0;
 const ok = (name, cond, got) => { cond ? pass++ : fail++; console.log(`${cond ? "PASS" : "FAIL"} ${name}${cond ? "" : ` got ${JSON.stringify(got)}`}`); };
@@ -32,8 +33,13 @@ ok("max 0 -> 0", edgeFrac(1, 0) === 0);
 ok("null edge -> 0", edgeFrac(null, 1) === 0);
 
 {
-  const r = rankOrder([{ id: "a", r: 1 }, { id: "b", r: 3 }, { id: "c", r: NaN }], "r");
-  ok("rank by value, highest first, non-numbers last", r.get("b") === 1 && r.get("a") === 2 && r.get("c") === 3, [...r]);
+  const r = rankOrder([{ id: "a", r: 1 }, { id: "b", r: 3 }, { id: "c", r: NaN }, { id: "d", r: null }], "r");
+  ok("rank by value, highest first", r.get("b") === 1 && r.get("a") === 2, [...r]);
+  ok("non-numbers get no rank", !r.has("c") && !r.has("d"), [...r]);
+  const t = rankOrder([{ id: "a", r: 0 }, { id: "b", r: 0.00004 }, { id: "c", r: -0.01 }], "r", 1e-4);
+  ok("values equal at the shown precision share a rank", t.get("a") === 1 && t.get("b") === 1 && t.get("c") === 3, [...t]);
+  const u = rankOrder([{ id: "a", r: 0.02 }, { id: "b", r: 0.01 }], "r", 1e-4);
+  ok("distinct values at the shown precision rank apart", u.get("a") === 1 && u.get("b") === 2, [...u]);
   const e = rankOrder([], "r");
   ok("empty list -> empty map", e.size === 0);
 }
@@ -48,6 +54,12 @@ ok("null edge -> 0", edgeFrac(null, 1) === 0);
   ok("splitNum no number -> null", splitNum("\u2014") === null);
   ok("splitNum format back", splitNum("$1,234.50").fmt(1234.5) === "$1,234.50", splitNum("$1,234.50").fmt(1234.5));
   ok("splitNum format negative with unicode minus", splitNum("\u22122.35%").fmt(-1.2) === "\u22121.20%", splitNum("\u22122.35%").fmt(-1.2));
+}
+
+{
+  ok("hp bar for a missing return is empty (no fill)", !hpBar(null, 0.02).includes("<i") && !hpBar(NaN, 0.02).includes("<i"), hpBar(null, 0.02));
+  ok("hp bar for zero return fills to the start mark", /width:50\.0%/.test(hpBar(0, 0.02)), hpBar(0, 0.02));
+  ok("hp bar for the biggest loss is empty and red", /class="down"[^>]*width:0\.0%/.test(hpBar(-0.02, 0.02)), hpBar(-0.02, 0.02));
 }
 
 console.log(`${pass}/${pass + fail} passed`);

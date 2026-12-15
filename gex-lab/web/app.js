@@ -249,10 +249,14 @@
     if (!F.isNum(v) || !F.isNum(maxAbs) || !(maxAbs > 0)) return 0;
     return Math.min(1, Math.abs(v) / maxAbs);
   }
-  /** 1-based rank by item[key], highest first; non-numbers rank last. Map of id -> rank. */
-  function rankOrder(list, key) {
-    const val = (x) => (F.isNum(x[key]) ? +x[key] : -Infinity);
-    return new Map(list.slice().sort((a, b) => val(b) - val(a)).map((x, i) => [x.id, i + 1]));
+  /** 1-based rank by item[key], highest first (Map id -> rank). Items without a number get no rank;
+   *  values equal once rounded to `step` (the precision shown) share a rank: 1, 1, 3. */
+  function rankOrder(list, key, step) {
+    const val = (x) => (step > 0 ? Math.round(+x[key] / step) : +x[key]);
+    const ranked = list.filter((x) => F.isNum(x[key])).sort((a, b) => val(b) - val(a));
+    const out = new Map();
+    ranked.forEach((x, i) => out.set(x.id, i > 0 && val(x) === val(ranked[i - 1]) ? out.get(ranked[i - 1].id) : i + 1));
+    return out;
   }
   /** Split "$97,650.57" / "−2.35%" into prefix, value, decimals and suffix, with fmt(v) to write it back; null if no number. */
   function splitNum(text) {
@@ -281,7 +285,8 @@
   const maxAbsOf = (vals) => vals.reduce((m, v) => (F.isNum(v) ? Math.max(m, Math.abs(+v)) : m), 0);
   /** Health bar: 50% = start; fills right of centre on a gain, short of it on a loss, scaled to the biggest shown. */
   function hpBar(ret, maxAbs) {
-    const f = edgeFrac(ret, maxAbs), down = F.isNum(ret) && ret < 0;
+    if (!F.isNum(ret)) return '<span class="hp" title="No return yet"></span>';
+    const f = edgeFrac(ret, maxAbs), down = ret < 0;
     return '<span class="hp"><i' + (down ? ' class="down"' : '') + ' style="width:' + (50 + (down ? -50 : 50) * f).toFixed(1) + '%"></i></span>';
   }
   /** Edge bar: grows right (ahead of control) or left (behind), scaled to the biggest edge shown. */
@@ -707,7 +712,7 @@
     const hold = holdOf(bots);
     let lb = '';
     const strats = strategiesOf(bots);
-    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret', 1e-4); // ties at the 0.01% shown share a rank
     const maxRet = maxAbsOf([hold, ...strats].filter(Boolean).map((b) => st[b.id].ret));
     const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
     if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + rankBadge(0) + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret) + hpBar(st[hold.id].ret, maxRet), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
@@ -1183,7 +1188,7 @@
 
     h += '<h2>Scoreboard</h2><p class="note">Each strategy must beat its own control to show an edge.</p>';
     h += '<p class="small"><a href="#signals">Faster evidence: see Signal scores →</a></p>';
-    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret', 1e-4); // ties at the 0.01% shown share a rank
     const maxRet = maxAbsOf(bots.map((b) => st[b.id].ret));
     const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
     const row = (b, cls) => {

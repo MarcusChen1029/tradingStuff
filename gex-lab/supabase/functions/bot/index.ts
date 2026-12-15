@@ -5,14 +5,17 @@
 //              direction better than chance
 //   hold     - equal-weight buy of every market on its first tradable quote, never sells
 // Fills: buys at the ask, sells at the bid. Crypto pays a 0.25% fee per side; US shares 0.
+// Crypto shorts are simulated perpetual-futures shorts (Alpaca spot cannot short): 0.05% per side, priced off the
+// same spot quotes, plus the Deribit perpetual's funding over the hold, settled when the position closes.
 // No orders are ever sent to a broker.
 import { decide, RULES, type Lvl, type Pos, type Variant } from "../_shared/strategy.ts";
 import { HORIZONS, SIGNAL_SPACING_MIN, scoreSignal, type SBar } from "../_shared/signals.ts";
 import {
-  admin, alpacaKeys, authorized, type Bar, cryptoBars, cryptoQuotes, json, logRun, type Quote, stockBars, stockQuotes, usMarketOpen,
+  admin, alpacaKeys, authorized, type Bar, cryptoBars, cryptoQuotes, deribitFunding, json, logRun, type Quote, stockBars, stockQuotes, usMarketOpen,
 } from "../_shared/util.ts";
 
 const CRYPTO_FEE = 0.0025;
+const PERP_FEE = 0.0005; // per side, simulated crypto perpetual shorts (Deribit taker fee)
 const QUOTE_MAX_AGE_MS = 10 * 60e3;
 const BAR_BACKFILL_MS = 7 * 24 * 3600e3;
 
@@ -113,7 +116,7 @@ Deno.serve(async (req) => {
       const price = dir > 0 ? q.ask : q.bid;
       // Buy-and-hold spends its last slice on whatever cash is left: the crypto fees on earlier buys
       // would otherwise leave it a few dollars short of the 15th market forever.
-      const rate = s.asset_class === "crypto" ? CRYPTO_FEE : 0;
+      const rate = s.asset_class === "crypto" ? (dir < 0 ? PERP_FEE : CRYPTO_FEE) : 0;
       const notional = bot === holdId && dir > 0 ? Math.min(alloc[bot], (cash[bot] - 0.01) / (1 + rate)) : alloc[bot];
       const fee = notional * rate;
       if (!(notional > 0)) { notes.push(`${bot} ${s.symbol}: no cash left`); return false; }
@@ -138,13 +141,21 @@ Deno.serve(async (req) => {
       const p = pos.get(posKey(bot, s.symbol));
       if (!p) return;
       const price = p.qty > 0 ? q.bid : q.ask;
-      const fee = s.asset_class === "crypto" ? Math.abs(p.qty) * price * CRYPTO_FEE : 0;
+      const perp = s.asset_class === "crypto" && p.qty < 0;
+      const fee = s.asset_class === "crypto" ? Math.abs(p.qty) * price * (perp ? PERP_FEE : CRYPTO_FEE) : 0;
+      // Funding as a cost to us: a positive rate means longs pay shorts, so the short receives it.
+      let funding: number | null = null;
+      if (perp) {
+        try {
+          funding = -Math.abs(p.qty) * price * (await deribitFunding(`${s.symbol}-PERPETUAL`, Date.parse(p.opened_at), Date.now()));
+        } catch (e) { notes.push(`${bot} ${s.symbol}: funding unknown (${(e as Error).message})`); }
+      }
       const e1 = (await sb.from("positions").delete().eq("bot_id", bot).eq("symbol", s.symbol)).error;
       if (e1) throw new Error(`close ${bot} ${s.symbol}: ${e1.message}`);
-      cash[bot] += p.qty * price - fee;
+      cash[bot] += p.qty * price - fee - (funding ?? 0);
       await sb.from("trades").insert({
-        bot_id: bot, symbol: s.symbol, side: p.qty > 0 ? "sell" : "buy", qty: Math.abs(p.qty), price, fee,
-        action: "close", reason, realized_pnl: p.qty * (price - p.avg_price) - fee, ...snapshotCols(lvlBy.get(s.symbol)),
+        bot_id: bot, symbol: s.symbol, side: p.qty > 0 ? "sell" : "buy", qty: Math.abs(p.qty), price, fee, funding,
+        action: "close", reason, realized_pnl: p.qty * (price - p.avg_price) - fee - (funding ?? 0), ...snapshotCols(lvlBy.get(s.symbol)),
       });
       pos.delete(posKey(bot, s.symbol));
       closed++;

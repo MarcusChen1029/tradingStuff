@@ -96,7 +96,7 @@
       const cls = r === 'long_gamma' ? 'long' : 'short';
       return '<span class="regime ' + cls + '" title="' + F.regimeMeaning(r) + '">' + F.regimeName(r) + '</span>';
     },
-    cls(v) { return F.isNum(v) && v < 0 ? ' neg' : ''; },
+    cls(v) { return F.isNum(v) && v < 0 ? ' neg' : F.isNum(v) && v > 0 ? ' pos' : ''; },
   };
 
   // ---------- time helpers ----------
@@ -261,12 +261,12 @@
     const t = document.documentElement.getAttribute('data-theme');
     if (t === 'dark') return true;
     if (t === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return !window.matchMedia('(prefers-color-scheme: light)').matches; // auto: dark unless the system asks for light
   }
   function colors() {
     return isDark()
-      ? { bg: '#0e0e0e', ink: '#f4f4f4', grey: '#8f8f8f', rule: 'rgba(244,244,244,0.11)', accent: '#e4002b' }
-      : { bg: '#ffffff', ink: '#000000', grey: '#6e6e6e', rule: 'rgba(0,0,0,0.09)', accent: '#e4002b' };
+      ? { bg: '#111824', ink: '#e8f0fa', grey: '#7d8ba1', rule: 'rgba(125,139,161,0.14)', accent: '#22e1ff', up: '#2ee59d', down: '#ff4d6d', short: '#ff8a3d' }
+      : { bg: '#ffffff', ink: '#0d1726', grey: '#5c6b80', rule: 'rgba(13,23,38,0.08)', accent: '#0098b8', up: '#0f9d63', down: '#d8324f', short: '#e0661a' };
   }
   // Line style per bot, within the palette: strategies cycle colour x dash (v1, the first, stays red);
   // a control copies its strategy's colour, thin and sparse-dotted; buy and hold is a thin long dash.
@@ -314,7 +314,7 @@
     const c = colors();
     const chart = LC.createChart(el, {
       autoSize: true,
-      layout: { background: { type: 'solid', color: c.bg }, textColor: c.ink, fontFamily: 'Archivo, Arial, sans-serif', fontSize: 13 },
+      layout: { background: { type: 'solid', color: c.bg }, textColor: c.ink, fontFamily: 'Inter, Segoe UI, sans-serif', fontSize: 12 },
       grid: { vertLines: { color: c.rule }, horzLines: { color: c.rule } },
       rightPriceScale: { borderColor: c.rule },
       timeScale: { borderColor: c.rule, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickFmt },
@@ -919,7 +919,7 @@
     let main, mainData;
     if (hasBars) {
       main = chart.addCandlestickSeries({
-        upColor: c.bg, downColor: c.ink, borderUpColor: c.ink, borderDownColor: c.ink, wickUpColor: c.ink, wickDownColor: c.ink,
+        upColor: c.up, downColor: c.down, borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
         priceLineVisible: false, lastValueVisible: true,
         // Like TradingView: fit the candles in view plus any GEX box (entry, TP, SL) that overlaps the view.
         autoscaleInfoProvider: (orig) => {

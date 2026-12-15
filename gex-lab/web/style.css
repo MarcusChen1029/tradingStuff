@@ -140,6 +140,17 @@ a:hover { color: var(--accent); }
 }
 .theme:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 
+@media (max-width: 640px) {
+  .top { position: relative; }
+  .top-row { gap: 6px 12px; padding-top: 10px; padding-bottom: 8px; }
+  .brand { font-size: 21px; }
+  .nav { order: 3; width: 100%; gap: 2px; }
+  .nav a { font-size: 14px; padding: 4px 8px; }
+  .nav a:first-child { padding-left: 0; }
+  .nav a.on::after { bottom: -3px; left: 8px; right: 8px; }
+  .nav a:first-child.on::after { left: 0; }
+}
+
 main.wrap { min-height: 60vh; padding-bottom: 56px; }
 .loading { color: var(--grey); padding: 40px 0; font-family: var(--display); letter-spacing: 0.1em; text-transform: uppercase; }
 .loading::after { content: ''; display: inline-block; width: 40px; height: 2px; margin-left: 12px; vertical-align: middle; background: var(--accent); animation: scan 1s ease-in-out infinite alternate; }
@@ -436,7 +447,7 @@ select:hover, input[type="date"]:hover { border-color: var(--accent); }
 .note { font-size: 13px; color: var(--grey); margin-top: 6px; }
 
 /* ---------- motion ---------- */
-.view-in { animation: viewIn 0.22s ease-out both; }
+.view-in { animation: viewIn 0.22s ease-out; } /* no fill: if animations are paused, content still shows */
 @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

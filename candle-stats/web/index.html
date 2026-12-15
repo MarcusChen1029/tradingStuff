@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K 線機率即時判斷</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1c,#eef1fb);--soft:light-dark(#4a5268,#a9b2cc);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#c9d2ee,#2c3555);--strip:light-dark(#1240e0,#1a3fc4);--up:light-dark(#0a8f5b,#2fc48a);--dn:light-dark(#d4304a,#ff6b80);--mark:light-dark(#1240e0,#8ea6ff);--cell:light-dark(#eef2ff,#171e34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:clamp(23px,3vw,32px)}h3{font-size:17px;margin:0 0 8px}
+p{margin:0;max-width:44em}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+.strip{background:var(--strip);color:#fff}.strip p{margin-top:12px;color:#e3e9ff}
+.strip>*{margin-inline:auto}.strip p{max-width:1240px}.strip p span{display:block;max-width:44em}
+.zone{background:var(--zone)}
+.lead{margin:10px auto 22px!important;color:var(--soft)}.lead>span{display:block;max-width:44em}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px max(5vw,16px)}
+nav>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:6px 22px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+button{font:600 15px/1 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:0 13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:var(--strip);border-color:var(--strip);color:#fff}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+.row{display:grid;grid-template-columns:6.2em minmax(0,1fr) 7.6em;gap:10px;align-items:center;padding:4px 0;font-variant-numeric:tabular-nums}
+.row small{color:var(--soft);font-size:13px;white-space:nowrap;display:inline-block}
+.track{position:relative;height:24px;background:light-dark(#e3e8f7,#1e2640)}
+.zone .track{background:light-dark(#dbe2f8,#232c4a)}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--up)}.track i.r{background:var(--dn)}.track i.b{background:var(--strip)}
+.track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.track u{position:absolute;top:11px;height:2px;background:var(--ink);opacity:.75}
+.thin{opacity:.42}
+.panel{background:var(--bg);border:1px solid var(--line);padding:18px}
+.big{font-size:44px;font-variant-numeric:tabular-nums}
+.panel p+p{margin-top:8px}.note{color:var(--soft);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--soft);font-size:13px}
+.heat{border-collapse:separate;border-spacing:2px;min-width:600px;table-layout:fixed}.heat th,.heat td{border:0;padding:0;text-align:center}
+.heat th:first-child{width:92px;text-align:left;white-space:normal;line-height:1.25}
+.heat button{width:100%;min-height:48px;padding:0;border-radius:0;border-color:transparent;font-size:15px;line-height:1.2;color:var(--ink)}
+.heat button small{display:block;font-weight:400;font-size:13px}.heat button[aria-pressed=true]{outline:3px solid var(--mark);outline-offset:-1px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:18px!important}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:center;height:180px;position:relative}
+.hours div{position:relative;height:100%}.hours i{position:absolute;left:0;right:0}.hours span{position:absolute;bottom:-24px;left:0;right:0;text-align:center;font-size:13px;color:var(--soft)}
+ul{margin:0;padding-left:1.2em;max-width:46em}li+li{margin-top:8px}
+.board{border-collapse:separate;border-spacing:3px;table-layout:fixed}
+.board th,.board td{border:0;padding:0}.board th{text-align:center;padding:4px 2px;font-size:14px}
+.board th:first-child{width:22%;text-align:left;color:var(--ink);font-size:15px;white-space:normal;line-height:1.25}
+.board small{display:block;color:var(--soft);font-weight:400;font-size:13px;margin-top:3px}
+.board button{width:100%;min-height:54px;padding:4px 8px;border-radius:0;border-color:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:10px;font-variant-numeric:tabular-nums;font-size:17px}
+.board button small{color:var(--ink)}
+.board button[aria-pressed=true]{color:var(--ink);outline:3px solid var(--mark);outline-offset:-1px}
+svg{display:block;max-width:100%}svg .g{fill:var(--up);stroke:var(--up)}svg .r{fill:var(--dn);stroke:var(--dn)}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.duo>div{background:var(--zone);padding:14px}
+select{font:600 16px/1 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px}
+.gl{display:flex;align-items:center;gap:10px}.gl svg{flex:none}
+.pick{cursor:pointer}.pick td:first-child{padding-block:2px}.pick button{border:0;background:none;padding:0;text-align:left;min-height:44px;color:var(--ink)}
+.pick[aria-selected=true]{background:light-dark(#d5deff,#24305c)}
+.links{display:flex;gap:20px;overflow-x:auto;padding-top:16px}.links a{color:#fff;flex:none;line-height:32px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){html{scroll-padding-top:74px}nav>div{flex-wrap:nowrap;overflow-x:auto}nav .seg,nav button,nav select{flex:none;flex-wrap:nowrap}.board .w{display:none}.board button{flex-direction:column;gap:3px;font-size:15px;min-height:76px;padding:5px 2px}.duo .big{font-size:32px}.row{grid-template-columns:4.9em minmax(0,1fr) 6.4em;gap:8px;font-size:15px}table{font-size:13px}th,td{padding:8px 5px}nav button{padding:0 9px;font-size:14px}.hours span:nth-child(1){font-size:13px}.hours div:nth-child(3n+2) span,.hours div:nth-child(3n) span{display:none}}
+</style></head><body>
+<header class="band strip"><h1>K 線機率即時判斷</h1>
+<p><span>10 個標的、4 個時間軸，拿現在的 K 線比對過去的統計。綠 K 是收盤高於開盤，紅 K 是收盤低於開盤。</span></p>
+<p><span><strong>目前的發現：</strong>只有 BTC 的 15 分、1 小時、4 小時有通過驗證的訊號，方向是漲多偏紅、跌多偏綠，幅度小於手續費。其他 9 個標的的下一根都接近五五波，長針也沒有可靠的預測力。</span></p>
+<div class="links"><a href="#live">即時</a><a href="#shape">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">還沒收的 K</a><a href="#trust">可信度</a><a href="#notes">說明</a></div></header>
+<main>
+<section class="band" id="live"><h2>現在這根和下一根</h2>
+<p class="lead"><span>大字是目前這根 K 最後收綠的機率，小字是再下一根收綠的機率（假設目前這根以現價收盤）。點一格看細節。<span id="stat" role="status">正在連線 OKX…</span></span></p>
+<table class="board" id="board"></table>
+<div class="two" style="margin-top:28px"><div id="chart"></div><aside id="detail"></aside></div>
+<div style="margin-top:28px"><h3>和現在一樣的情況，過去怎麼走</h3><div class="scroll"><table id="match"></table></div></div></section>
+
+<nav><div><select id="mk" aria-label="標的"></select><div class="seg" id="tf" role="group" aria-label="時間軸"></div><div class="seg" id="win" role="group" aria-label="期間"></div></div></nav>
+
+<section class="band zone" id="shape"><h2>每種 K 線型態的下一根</h2>
+<p class="lead"><span id="scope"></span></p>
+<div class="two"><div class="scroll"><table id="shapes"></table></div><aside class="panel" id="ctx"></aside></div>
+<div style="margin-top:30px"><h3>兩三根組成的型態和突破</h3><div class="scroll"><table id="pats"></table></div></div></section>
+
+<section class="band" id="streaks"><h2>連續幾根之後，下一根收綠的機率</h2>
+<p class="lead"><span>長條是下一根收綠的比例，直線是平常的綠 K 比例，橫線是 95% 誤差範圍。橫線碰到直線，代表和平常差不多。樣本少於 30 次的用淡色。</span></p>
+<div class="two"><div id="streak"></div><div><h3>上一根的大小</h3><p class="note" style="margin-bottom:8px">高低差和前 20 根的中位數相比。</p><div id="size"></div></div></div></section>
+
+<section class="band zone" id="combos"><h2>兩個時間軸一起看</h2>
+<p class="lead"><span>直的是大時間軸已收完的連續 K，橫的是小時間軸已收完的連續 K，格子裡是小時間軸下一根收綠的機率和樣本數。點一格看六個期間。</span></p>
+<div class="ctl"><div class="seg" id="pair" role="group" aria-label="時間軸組合"></div></div>
+<div class="two"><div class="scroll"><table class="heat" id="heat"></table></div><aside class="panel" id="combo"></aside></div>
+<div style="margin-top:30px"><h3 id="alt"></h3><div id="align"></div></div></section>
+
+<section class="band" id="forming"><h2>「80% 收綠」通常是這樣來的</h2>
+<p class="lead"><span>大 K 還沒收，但前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。要看的是從這一刻進場到大 K 收盤，平均還剩多少。</span></p>
+<div class="scroll"><table id="inside"></table></div>
+<p class="note" style="margin-top:12px">「剩下的平均漲跌」順著小 K 的方向計算，正數表示順勢進場有賺，還沒扣手續費。1 bp 是 0.01%。</p>
+<div style="margin-top:30px"><h3>一天中的時段，1 小時 K（台灣時間）</h3><p class="note">中線是 50%，上下緣是 35% 和 65%。</p><div class="hours" id="hours"></div><p class="note" id="hn" style="margin-top:38px"></p></div></section>
+
+<section class="band strip" id="trust"><h2>照著 70% 的格子下單，接下來會怎樣</h2>
+<p><span>每 30 天做一次：從過去一段時間挑出命中率 70% 以上的條件，再看它們在後面 30 天的表現。10 個標的合計。</span></p>
+<div id="walk" style="margin-top:22px"></div></section>
+
+<section class="band"><div class="two"><div><h2>即時機率準不準</h2>
+<p class="lead"><span>「下一根」的模型用舊資料訓練，再拿它沒看過的最新一段驗證。BTC 和其他標的分開。</span></p><div class="scroll"><table id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></div>
+<div><h2>多少是運氣</h2><p class="lead"><span>把 K 線隨機打亂 100 次，再數有幾格達到 70%。</span></p><div class="scroll"><table id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></div></section>
+
+<section class="band zone"><h2>檢定後還站得住的規律</h2>
+<p class="lead"><span>10 個標的合起來檢定，用較新的一半資料找，再用較舊的一半確認。報酬是順著規律方向的平均，OKX 市價進出一趟手續費約 10 bp。</span></p>
+<div class="scroll"><table id="rules"></table></div><p class="note" id="rn" style="margin-top:12px"></p></section>
+
+<section class="band" id="notes"><h2>標的和資料</h2><div class="scroll" style="margin-top:16px"><table id="mkts"></table></div>
+<div style="margin-top:30px"><h3>怎麼讀這些數字</h3><ul>
+<li>15 分 K 來自 OKX 永續合約，從上市日算起，所以有些標的沒有一年。1 小時以上來自 Yahoo 的期貨或股票，約兩年。BTC 全部用 OKX，約三年。</li>
+<li>商品和指數用芝加哥期貨時段，日線在台灣早上 6 點或 7 點換日。美股只算正常盤，1 小時 K 從開盤那刻起算。BTC 日線在台灣早上 8 點換日。OKX 圖上的換日時間不同，顏色可能不一樣。</li>
+<li>休市時段 OKX 還會跳動，但這裡不算，因為沒有對應的統計。</li>
+<li>「連續 3 根」是剛好 3 根。最後一級包含更多根。收平的 K 會中斷連續，也不算進比例。</li>
+<li>一週和半個月的日線、4 小時樣本非常少，出現 80% 或 100% 沒有參考價值。</li>
+<li>報酬沒有扣手續費、滑價和資金費率。這是過去的統計，不是投資建議。</li></ul></div></section>
+</main>
+<script src="stats.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>

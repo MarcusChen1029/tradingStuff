@@ -12,6 +12,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5180", "--directory", "gex-lab/web"],
       "port": 5180
+    },
+    {
+      "name": "candle-stats",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5181", "--directory", "candle-stats/web"],
+      "port": 5181
     }
   ]
 }

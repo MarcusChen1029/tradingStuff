@@ -1,0 +1,12 @@
+[
+ {"id":"BTC","name":"比特幣","okx":"BTC-USDT-SWAP","yahoo":null,"session":"utc"},
+ {"id":"XAU","name":"黃金","okx":"XAU-USDT-SWAP","yahoo":"GC=F","session":"cme"},
+ {"id":"XCU","name":"銅","okx":"XCU-USDT-SWAP","yahoo":"HG=F","session":"cme"},
+ {"id":"CL","name":"原油","okx":"CL-USDT-SWAP","yahoo":"CL=F","session":"cme"},
+ {"id":"NG","name":"天然氣","okx":"NG-USDT-SWAP","yahoo":"NG=F","session":"cme"},
+ {"id":"US500","name":"美股 500","okx":"US500-USDT-SWAP","yahoo":"ES=F","session":"cme"},
+ {"id":"JP225","name":"日經 225","okx":"JP225-USDT-SWAP","yahoo":"NKD=F","session":"cme"},
+ {"id":"NVDA","name":"輝達","okx":"NVDA-USDT-SWAP","yahoo":"NVDA","session":"us"},
+ {"id":"TSLA","name":"特斯拉","okx":"TSLA-USDT-SWAP","yahoo":"TSLA","session":"us"},
+ {"id":"TLT","name":"美國長債","okx":"TLT-USDT-SWAP","yahoo":"TLT","session":"us"}
+]

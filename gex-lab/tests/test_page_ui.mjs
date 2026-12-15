@@ -8,9 +8,10 @@ const code = [
   grab(/function wallPos\([\s\S]*?\n  \}\n/, "wallPos"),
   grab(/function edgeFrac\([\s\S]*?\n  \}\n/, "edgeFrac"),
   grab(/function rankOrder\([\s\S]*?\n  \}\n/, "rankOrder"),
+  grab(/function splitNum\([\s\S]*?\n  \}\n/, "splitNum"),
 ].join("\n");
 const F = { isNum: (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(+v) };
-const { wallPos, edgeFrac, rankOrder } = new Function("F", code + "\nreturn { wallPos, edgeFrac, rankOrder };")(F);
+const { wallPos, edgeFrac, rankOrder, splitNum } = new Function("F", code + "\nreturn { wallPos, edgeFrac, rankOrder, splitNum };")(F);
 
 let pass = 0, fail = 0;
 const ok = (name, cond, got) => { cond ? pass++ : fail++; console.log(`${cond ? "PASS" : "FAIL"} ${name}${cond ? "" : ` got ${JSON.stringify(got)}`}`); };
@@ -35,6 +36,18 @@ ok("null edge -> 0", edgeFrac(null, 1) === 0);
   ok("rank by value, highest first, non-numbers last", r.get("b") === 1 && r.get("a") === 2 && r.get("c") === 3, [...r]);
   const e = rankOrder([], "r");
   ok("empty list -> empty map", e.size === 0);
+}
+
+{
+  const a = splitNum("$97,650.57");
+  ok("splitNum dollars", a && a.pre === "$" && a.n === 97650.57 && a.dec === 2 && a.post === "", a);
+  const b = splitNum("\u22122.35%");
+  ok("splitNum unicode minus percent", b && b.n === -2.35 && b.dec === 2 && b.post === "%" && b.pre === "", b);
+  const c = splitNum("+0.61 pp");
+  ok("splitNum plus sign kept as prefix", c && c.pre === "+" && c.n === 0.61 && c.post === " pp", c);
+  ok("splitNum no number -> null", splitNum("\u2014") === null);
+  ok("splitNum format back", splitNum("$1,234.50").fmt(1234.5) === "$1,234.50", splitNum("$1,234.50").fmt(1234.5));
+  ok("splitNum format negative with unicode minus", splitNum("\u22122.35%").fmt(-1.2) === "\u22121.20%", splitNum("\u22122.35%").fmt(-1.2));
 }
 
 console.log(`${pass}/${pass + fail} passed`);

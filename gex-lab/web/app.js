@@ -254,6 +254,30 @@
     const val = (x) => (F.isNum(x[key]) ? +x[key] : -Infinity);
     return new Map(list.slice().sort((a, b) => val(b) - val(a)).map((x, i) => [x.id, i + 1]));
   }
+  /** Split "$97,650.57" / "−2.35%" into prefix, value, decimals and suffix, with fmt(v) to write it back; null if no number. */
+  function splitNum(text) {
+    const m = /^([^\d\u2212-]*?)([\u2212-]?)([\d,]*\.?\d+)(.*)$/s.exec(String(text).trim());
+    if (!m) return null;
+    const dec = (m[3].split('.')[1] || '').length, comma = m[3].includes(',');
+    const n = (m[2] ? -1 : 1) * parseFloat(m[3].replace(/,/g, ''));
+    const fmt = (v) => m[1] + (v < 0 ? '\u2212' : '') +
+      Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: comma }) + m[4];
+    return { pre: m[1], n, dec, post: m[4], fmt };
+  }
+  /** Count the big numbers in root up from zero (on entering a view only; skipped under reduced motion). */
+  function countUp(root) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = Array.from(root.querySelectorAll('.big, table.score td.num > b, .botstrip .eq, .figs dd')).slice(0, 60);
+    const jobs = els.map((el) => (el.children.length ? null : { el, final: el.textContent, p: splitNum(el.textContent) })).filter((j) => j && j.p);
+    if (!jobs.length) return;
+    const t0 = performance.now(), dur = 650;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      jobs.forEach((j) => { j.el.textContent = k < 1 ? j.p.fmt(j.p.n * e) : j.final; });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   const maxAbsOf = (vals) => vals.reduce((m, v) => (F.isNum(v) ? Math.max(m, Math.abs(+v)) : m), 0);
   /** Health bar: 50% = start; fills right of centre on a gain, short of it on a loss, scaled to the biggest shown. */
   function hpBar(ret, maxAbs) {
@@ -1609,7 +1633,13 @@
       try { post(); } catch (e) { main.insertAdjacentHTML('beforeend', errorBox(e, 'A chart')); }
     }
     if (refresh && sameRoute) window.scrollTo(0, y);
-    else window.scrollTo(0, 0);
+    else {
+      window.scrollTo(0, 0);
+      main.classList.remove('view-in');
+      void main.offsetWidth; // restart the entry animation
+      main.classList.add('view-in');
+      countUp(main);
+    }
     $('#stamp').textContent = 'Last refreshed ' + F.clock(new Date()) + '.';
     updateHud();
   }

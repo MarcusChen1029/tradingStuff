@@ -254,6 +254,18 @@
     const val = (x) => (F.isNum(x[key]) ? +x[key] : -Infinity);
     return new Map(list.slice().sort((a, b) => val(b) - val(a)).map((x, i) => [x.id, i + 1]));
   }
+  const maxAbsOf = (vals) => vals.reduce((m, v) => (F.isNum(v) ? Math.max(m, Math.abs(+v)) : m), 0);
+  /** Health bar: 50% = start; fills right of centre on a gain, short of it on a loss, scaled to the biggest shown. */
+  function hpBar(ret, maxAbs) {
+    const f = edgeFrac(ret, maxAbs), down = F.isNum(ret) && ret < 0;
+    return '<span class="hp"><i' + (down ? ' class="down"' : '') + ' style="width:' + (50 + (down ? -50 : 50) * f).toFixed(1) + '%"></i></span>';
+  }
+  /** Edge bar: grows right (ahead of control) or left (behind), scaled to the biggest edge shown. */
+  function edgeBar(v, maxAbs) {
+    const f = edgeFrac(v, maxAbs);
+    return '<span class="edge">' + (f ? '<i class="' + (v < 0 ? 'l' : 'r') + '" style="width:' + (50 * f).toFixed(1) + '%"></i>' : '') + '</span>';
+  }
+  const rankBadge = (n) => (n ? '<span class="rank r' + n + '">#' + n + '</span>' : '<span class="rank none" aria-hidden="true">#0</span>');
   const signedPp = (v) => (F.isNum(v) ? (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v * 100).toFixed(2) + ' pp' : '—');
 
   // ---------- theme & chart colours ----------
@@ -670,10 +682,14 @@
     const st = botStats(bots, eq, closes, null);
     const hold = holdOf(bots);
     let lb = '';
-    if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
-    strategiesOf(bots).forEach((b) => {
+    const strats = strategiesOf(bots);
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const maxRet = maxAbsOf([hold, ...strats].filter(Boolean).map((b) => st[b.id].ret));
+    const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
+    if (hold) lb += '<tr class="bench"><td class="bn"><a href="#bots">' + rankBadge(0) + F.esc(hold.name) + '</a></td>' + td(F.signedPct(st[hold.id].ret) + hpBar(st[hold.id].ret, maxRet), 'num' + F.cls(st[hold.id].ret)) + td('<span class="muted small">benchmark</span>', 'num') + td('') + '</tr>';
+    strats.forEach((b) => {
       const s = st[b.id];
-      lb += '<tr><td class="bn"><a href="#bots">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</a></td>' + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) + td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) + '</tr>';
+      lb += '<tr><td class="bn"><a href="#bots">' + rankBadge(ranks.get(b.id)) + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</a></td>' + td(F.signedPct(s.ret) + hpBar(s.ret, maxRet), 'num' + F.cls(s.ret)) + td(signedPp(s.vs) + edgeBar(s.vs, maxVs), 'num' + F.cls(s.vs)) + verdictCell(s) + '</tr>';
     });
     if (lb) h += '<div class="tw board"><table class="score"><thead><tr><th>Paper bots</th><th class="num">Return</th><th class="num">vs control</th><th>Verdict</th></tr></thead><tbody>' + lb + '</tbody></table></div>';
     h += '</section>';
@@ -1137,12 +1153,15 @@
 
     h += '<h2>Scoreboard</h2><p class="note">Each strategy must beat its own control to show an edge.</p>';
     h += '<p class="small"><a href="#signals">Faster evidence: see Signal scores →</a></p>';
+    const ranks = rankOrder(strats.map((b) => ({ id: b.id, ret: st[b.id].ret })), 'ret');
+    const maxRet = maxAbsOf(bots.map((b) => st[b.id].ret));
+    const maxVs = maxAbsOf(strats.map((b) => st[b.id].vs));
     const row = (b, cls) => {
       const s = st[b.id];
       const isStrat = b.role === 'strategy';
-      return '<tr class="' + cls + '"><td class="bn">' + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</td>' +
-        td('<b>' + F.usd(s.equity) + '</b>', 'num') + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) +
-        (isStrat ? td(signedPp(s.vs), 'num' + F.cls(s.vs)) + verdictCell(s) : td(b.role === 'hold' ? '<span class="muted small">benchmark</span>' : '', 'num') + td('')) +
+      return '<tr class="' + cls + '"><td class="bn">' + (b.role === 'control' ? '' : rankBadge(isStrat ? ranks.get(b.id) : 0)) + botSwatch(bots, b.id) + ' ' + F.esc(b.name) + '</td>' +
+        td('<b>' + F.usd(s.equity) + '</b>' + hpBar(s.ret, maxRet), 'num') + td(F.signedPct(s.ret), 'num' + F.cls(s.ret)) +
+        (isStrat ? td(signedPp(s.vs) + edgeBar(s.vs, maxVs), 'num' + F.cls(s.vs)) + verdictCell(s) : td(b.role === 'hold' ? '<span class="muted small">benchmark</span>' : '', 'num') + td('')) +
         td(F.signedUsd(s.realized), 'num' + F.cls(s.realized)) + td(F.usd(s.fees), 'num') +
         td(F.int(s.closes), 'num') + td(s.closes ? F.pct(s.wins / s.closes, 0) : '—', 'num') +
         td(F.int(s.open), 'num') + timeCell(b.started_at) + '</tr>';

@@ -9,6 +9,7 @@
   const REFRESH_MS = 60000;
   const STALE_MIN = 40;
   const LEVEL_COLS = 'id,symbol,ts,spot,net_gex,call_gex,put_gex,gamma_flip,call_wall,put_wall,regime,atm_iv,expected_move,contracts,total_oi,source';
+  const NEAR_COLS = LEVEL_COLS.replace(',source', ''); // near_levels has no source column
   const US_EMPTY = 'Waiting for first collection — US markets collect 9:30–16:00 New York time once Alpaca keys are set.';
   const CRYPTO_EMPTY = 'Waiting for first collection — crypto markets collect every 15 minutes, around the clock.';
   const VERDICT_MIN = 50; // closed trades each side before the strategy/control comparison counts
@@ -587,6 +588,8 @@
     rec: { sym: '', from: '', to: '', page: 0 },
     csv: null, // { key, url, rows }
     tradesBot: '', // bots page: All trades filtered to one bot ('' = all)
+    sigH: (() => { try { return localStorage.getItem('gexlab-sig-h') || '1h'; } catch (e) { return '1h'; } })(), // signals: horizon
+    sigLv: 'both', // signals: level set shown ('both' | 'all' | 'near30')
     showControls: false, // bots page: control lines in the equity chart
     mktBot: (() => { try { return localStorage.getItem('gexlab-mktbot') || ''; } catch (e) { return ''; } })(), // market chart: whose trades
     showControl: false, // market chart: that strategy's control markers
@@ -712,7 +715,7 @@
       return null;
     }
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const [lvArr, profArr, hist, trades, positions, bots, latest, bars] = await Promise.all([
+    const [lvArr, profArr, hist, trades, positions, bots, latest, bars, nearArr, recentSigs] = await Promise.all([
       rows(db().from('latest_levels').select(LEVEL_COLS).eq('symbol', s.symbol)),
       rows(db().from('latest_profiles').select('symbol,ts,spot,gamma_flip,call_wall,put_wall,profile').eq('symbol', s.symbol)),
       fetchAll(() => db().from('level_snapshots').select('ts,spot,gamma_flip,call_wall,put_wall,regime').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true })),
@@ -721,6 +724,8 @@
       loadBots(),
       loadLatest(),
       fetchAll(() => db().from('bars').select('ts,o,h,l,c').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true }), 10000),
+      rows(db().from('near_levels').select(NEAR_COLS).eq('symbol', s.symbol).order('ts', { ascending: false }).limit(1)),
+      rows(db().from('signals').select(SIG_COLS).eq('symbol', s.symbol).order('ts', { ascending: false }).limit(5)),
     ]);
     const lv = lvArr[0];
     const prof = profArr[0];
@@ -751,7 +756,7 @@
         fig('ATM IV', F.pct(lv.atm_iv)) +
         fig('Contracts', F.int(lv.contracts)) +
         fig('Total open interest', F.int(lv.total_oi)) +
-        '</dl>');
+        '</dl>' + nearCompare(lv, nearArr[0]) + recentSignals(s, recentSigs, bots));
       h += '</section>';
     }
     h += fold('m-glossary', 'How to read this', 'walls, flip, regimes, trade boxes', glossary());
@@ -808,6 +813,28 @@
         try { drawMarketChart(chEl, { sym: s.symbol, bars, hist, trades, lv, botId: sel ? sel.id : null, ctlId: ctl ? ctl.id : null, holdId: hold ? hold.id : null, ctlName: ctl ? ctl.name : 'Control' }); } catch (e) { chEl.outerHTML = errorBox(e, 'The price chart'); }
       }
     };
+  }
+  // "Full chain vs <=30 days": the latest full-chain levels beside the latest near-expiry levels.
+  function nearCompare(lv, nr) {
+    const cell = (r, f) => (r ? f(r) : '<span class="muted">not collected yet</span>');
+    const rowsDef = [
+      ['Regime', (r) => F.regimeBadge(r.regime)],
+      ['Gamma flip', (r) => F.usdPrice(r.gamma_flip)],
+      ['Put wall', (r) => F.usdPrice(r.put_wall)],
+      ['Call wall', (r) => F.usdPrice(r.call_wall)],
+      ['Expected move', (r) => '±' + F.usdPrice(r.expected_move)],
+      ['Net GEX per 1%', (r) => F.signedGex(r.net_gex)],
+    ];
+    const body = rowsDef.map(([k, f]) => '<tr>' + td(k) + td(cell(lv, f), 'num') + td(cell(nr, f), 'num') + '</tr>');
+    return '<h3 class="sub-h">Full chain vs ≤30 days</h3>' +
+      table(['', ['Full chain', 'num'], ['≤30 days', 'num']], body, '') +
+      '<p class="note">Full chain: every listed expiry (' + (lv ? F.age(lv.ts) : '—') + '). ≤30 days: only options expiring within 30 days' + (nr ? ' (' + F.age(nr.ts) + ')' : '') + '.</p>';
+  }
+  function recentSignals(s, list, bots) {
+    const names = variantNames(bots);
+    let h = '<h3 class="sub-h">Recent signals in ' + F.esc(s.symbol) + '</h3>';
+    if (!list.length) return h + '<p class="muted">None yet. <a href="#signals">Signal scores →</a></p>';
+    return h + signalsTable(list, null, names, { hideSym: true }) + '<p class="note"><a href="#signals">All signal scores →</a></p>';
   }
   function fig(label, value, sub) {
     return '<div><dt>' + F.esc(label) + '</dt><dd>' + value + (sub ? '<small>' + F.esc(sub) + '</small>' : '') + '</dd></div>';
@@ -1067,6 +1094,7 @@
     h += '</section>';
 
     h += '<h2>Scoreboard</h2><p class="note">Each strategy must beat its own control to show an edge.</p>';
+    h += '<p class="small"><a href="#signals">Faster evidence: see Signal scores →</a></p>';
     const row = (b, cls) => {
       const s = st[b.id];
       const isStrat = b.role === 'strategy';
@@ -1142,6 +1170,161 @@
     };
   }
   const botIndex = (bots, id) => { const i = bots.findIndex((b) => b.id === id); return i < 0 ? 999 : i; };
+
+  // ---------- 3b. Signals ----------
+  const SIG_H = { '15m': { col: 'ret_15m', min: 15, label: '15 min' }, '1h': { col: 'ret_1h', min: 60, label: '1 hour' }, '4h': { col: 'ret_4h', min: 240, label: '4 hours' } };
+  const SIG_LEVELS = { all: 'Full chain', near30: '≤30 days' };
+  const SIG_MIN = 30; // scored signals before a verdict
+  const CRYPTO_FEE = 0.005; // about 0.50% per round trip on crypto; US spread not included
+  // Overlap rule: within each (variant, levels, symbol), walk scored signals in time order and keep one only if it
+  // starts at least one horizon after the last kept one, so no two kept signals share a price window.
+  function sigKeep(list, col, minutes) {
+    const bySym = {};
+    list.filter((x) => F.isNum(x[col])).forEach((x) => { (bySym[x.symbol] = bySym[x.symbol] || []).push(x); });
+    const kept = [];
+    Object.keys(bySym).forEach((sym) => {
+      let last = -Infinity;
+      bySym[sym].sort((a, b) => F.ms(a.ts) - F.ms(b.ts) || a.id - b.id).forEach((x) => {
+        const t = F.ms(x.ts);
+        if (t - last >= minutes * 60000) { kept.push(x); last = t; }
+      });
+    });
+    return kept;
+  }
+  // One (variant, levels) row: n, mean raw/net move, right-way share, target-first share, one-sample t on net values.
+  function sigStats(list, h, isCrypto) {
+    const H = SIG_H[h];
+    const kept = sigKeep(list, H.col, H.min);
+    const raw = kept.map((x) => +x[H.col]);
+    const net = kept.map((x) => +x[H.col] - (isCrypto(x.symbol) ? CRYPTO_FEE : 0));
+    const n = kept.length;
+    const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+    const avg = n ? mean(raw) : null, avgNet = n ? mean(net) : null;
+    let t = NaN;
+    if (n >= 2) {
+      const sd = Math.sqrt(net.reduce((s, v) => s + (v - avgNet) * (v - avgNet), 0) / (n - 1));
+      t = sd > 0 ? avgNet / (sd / Math.sqrt(n)) : avgNet === 0 ? 0 : avgNet > 0 ? Infinity : -Infinity;
+    }
+    const hits = kept.filter((x) => x.first_hit);
+    const verdict = n < SIG_MIN ? 'early' : t >= 2 ? 'beats' : t <= -2 ? 'worse' : 'none';
+    return {
+      total: list.length, n, avg, avgNet, t, verdict,
+      right: n ? raw.filter((v) => v > 0).length / n : null,
+      tgt: hits.length ? hits.filter((x) => x.first_hit === 'target').length / hits.length : null,
+    };
+  }
+  const SIG_VERDICT = { early: ['too early', 'vd-early'], beats: ['beats chance', 'vd-ahead'], worse: ['worse than chance', 'vd-behind'], none: ['no clear edge', 'vd-none'] };
+  const bp = (v, signed) => (F.isNum(v) ? (signed && v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 1e4).toFixed(1) : '—');
+  const fmtT = (t) => (Number.isFinite(t) ? (t < 0 ? '−' : '') + Math.abs(t).toFixed(2) : Number.isNaN(t) ? '—' : t > 0 ? '∞' : '−∞');
+  function retCell(v) { return F.isNum(v) ? td(bp(v, true), 'num' + F.cls(v)) : td('<span class="muted">pending</span>', 'num'); }
+  const SIG_COLS = 'id,ts,symbol,variant,levels,dir,mode,entry,target,stop,regime,reason,ret_15m,ret_1h,ret_4h,first_hit,scored_at';
+  const variantNames = (bots) => {
+    const m = {};
+    strategiesOf(bots).forEach((b) => { if (b.variant) m[b.variant] = b.name; });
+    return m;
+  };
+  function signalsTable(list, syms, names, opts) {
+    const o = opts || {};
+    const head = ['Time'];
+    if (!o.hideSym) head.push('Market');
+    head.push('Variant', 'Levels', 'Direction', ['Entry', 'num'], ['15 min (bp)', 'num'], ['1 hour (bp)', 'num'], ['4 hours (bp)', 'num'], 'First hit', 'Reason');
+    const body = list.map((x) => {
+      let r = '<tr>' + timeCell(x.ts);
+      if (!o.hideSym) r += td('<a href="#m-' + F.esc(x.symbol) + '">' + F.esc(x.symbol) + '</a>');
+      r += td(F.esc(names[x.variant] || x.variant), 'nowrap') + td(F.esc(SIG_LEVELS[x.levels] || x.levels), 'nowrap') +
+        td(+x.dir > 0 ? 'Long' : 'Short') + td(F.usdPrice(x.entry), 'num') +
+        retCell(x.ret_15m) + retCell(x.ret_1h) + retCell(x.ret_4h) +
+        td(x.first_hit ? F.esc(x.first_hit === 'target' ? 'Target' : x.first_hit === 'stop' ? 'Stop' : 'Neither') : '<span class="muted">pending</span>') +
+        td(F.esc(x.reason || ''), 'msg');
+      return r + '</tr>';
+    });
+    return table(head, body, 'No signals.');
+  }
+
+  async function viewSignals(el) {
+    const [syms, bots, sigs] = await Promise.all([
+      loadSymbols(),
+      loadBots(),
+      fetchAll(() => db().from('signals').select(SIG_COLS).order('ts', { ascending: true }).order('id', { ascending: true }), 200000),
+    ]);
+    sigs.sort((x, y) => F.ms(x.ts) - F.ms(y.ts) || x.id - y.id); // oldest first, whatever order the response came in
+    const crypto = new Set(syms.filter((x) => x.asset_class === 'crypto').map((x) => x.symbol));
+    const isCrypto = (sym) => crypto.has(sym);
+    const names = variantNames(bots);
+    const h0 = SIG_H[state.sigH] ? state.sigH : '1h';
+    const H = SIG_H[h0];
+
+    let h = '<section class="head"><h1>Signal scores</h1>';
+    h += '<p class="lede">Every moment a strategy would trade, scored by where price went next. Faster evidence than the paper bots.</p>';
+    h += fold('sig-how', 'How this works', 'level sets, chance, fees, overlap, the test',
+      '<p>Each strategy is run twice on every collection: once on levels from the <b>full option chain</b>, and once on levels from <b>only the options expiring within 30 days</b> (≤30 days). ' +
+      'Whenever its entry conditions are met it logs a signal, whether or not a paper bot could take the trade. Signals for the same strategy, level set and market are at least 60 minutes apart.</p>' +
+      '<p>Each signal is then scored by how far price moved after 15 minutes, 1 hour and 4 hours, counted in the direction the strategy predicted, in basis points (1 bp = 0.01%). ' +
+      'A coin flip would average 0 over many signals, so a positive average move means better than chance. <b>Target first</b> is the share that reached the take-profit before the stop-loss within 4 hours.</p>' +
+      '<p><b>Fees:</b> crypto pays about 0.50% (50 bp) per round trip, so <b>Net of fees</b> subtracts 50 bp from each crypto signal. US signals are unchanged; their bid-ask spread is not included.</p>' +
+      '<p><b>Overlap rule:</b> signals close together see the same price move, which would count one move twice. For the chosen horizon, within each strategy, level set and market, a signal is used only if it starts at least one horizon after the last one used. <b>Scored</b> shows how many are used.</p>' +
+      '<p><b>The test:</b> t = average net move ÷ (its standard deviation ÷ √n) over the signals used. With fewer than ' + SIG_MIN + ' scored signals the verdict is “too early”. ' +
+      'A t of 2 or more means “beats chance” (about 95% confidence the true average net move is above 0); −2 or less means “worse than chance”; anything between is “no clear edge”.</p>');
+    h += '</section>';
+
+    if (!sigs.length) {
+      h += '<div class="empty">No signals yet — strategies log one when their entry conditions are met. Crypto can trigger any time; US markets during market hours.</div>';
+      el.innerHTML = h;
+      return null;
+    }
+
+    h += '<div class="filters"><label>Horizon<select data-sel="sigH">' +
+      Object.keys(SIG_H).map((k) => '<option value="' + k + '"' + (k === h0 ? ' selected' : '') + '>' + SIG_H[k].label + '</option>').join('') + '</select></label>' +
+      '<label>Levels<select data-sel="sigLv">' +
+      [['both', 'Both'], ['all', 'Full chain'], ['near30', '≤30 days']].map((o) => '<option value="' + o[0] + '"' + (o[0] === state.sigLv ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
+
+    // Variants in bots sort order, then any variant seen in signals but not in bots.
+    const order = strategiesOf(bots).map((b) => b.variant).filter(Boolean);
+    sigs.forEach((x) => { if (x.variant && !order.includes(x.variant)) order.push(x.variant); });
+    const levelSets = state.sigLv === 'both' ? ['all', 'near30'] : [state.sigLv];
+    const res = {};
+    let body = '';
+    order.forEach((v) => {
+      res[v] = {};
+      levelSets.forEach((lvl, i) => {
+        const r = sigStats(sigs.filter((x) => x.variant === v && x.levels === lvl), h0, isCrypto);
+        res[v][lvl] = r;
+        const vd = SIG_VERDICT[r.verdict];
+        body += '<tr class="' + (i === 0 ? 'strat' : 'ctl sig2') + '" data-v="' + F.esc(v) + '" data-l="' + lvl + '">' +
+          '<td class="bn">' + (i === 0 ? F.esc(names[v] || v) : '') + '</td>' + td(SIG_LEVELS[lvl], 'nowrap') +
+          td(F.int(r.total), 'num') + td(F.int(r.n), 'num') +
+          td(bp(r.avg, true), 'num' + F.cls(r.avg)) + td(bp(r.avgNet, true), 'num' + F.cls(r.avgNet)) +
+          td(r.right == null ? '—' : F.pct(r.right, 0), 'num') + td(r.tgt == null ? '—' : F.pct(r.tgt, 0), 'num') +
+          td(fmtT(r.t), 'num') +
+          td('<span class="vd ' + vd[1] + '">' + vd[0] + '</span>' + (r.verdict === 'early' ? ' <span class="muted small">' + Math.min(r.n, SIG_MIN) + ' / ' + SIG_MIN + '</span>' : ''), 'nowrap') + '</tr>';
+      });
+    });
+    h += '<h2>Scores at ' + H.label + '</h2>';
+    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto signals. Signals within ' + H.label + ' of each other in one market are counted once.</p>';
+    h += '<div class="tw"><table class="score sig"><thead><tr><th>Variant</th><th>Levels</th><th class="num">Signals</th><th class="num">Scored</th><th class="num">Avg move (bp)</th><th class="num">Net of fees (bp)</th><th class="num">Right way</th><th class="num">Target first</th><th class="num">t</th><th>Verdict</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+
+    if (state.sigLv === 'both') {
+      h += '<h3 class="group-h">Full chain vs ≤30 days</h3><ul class="gloss cmp">';
+      order.forEach((v) => {
+        const a = res[v].all, b = res[v].near30;
+        let txt;
+        if (a.n < SIG_MIN || b.n < SIG_MIN) txt = 'not enough data (' + a.n + ' and ' + b.n + ' scored; ' + SIG_MIN + ' each needed)';
+        else if (a.avgNet === b.avgNet) txt = 'both level sets have the same net average';
+        else {
+          const win = a.avgNet > b.avgNet ? 'Full chain' : '≤30 days';
+          txt = win + ' has the higher net average (' + bp(Math.max(a.avgNet, b.avgNet), true) + ' vs ' + bp(Math.min(a.avgNet, b.avgNet), true) + ' bp)';
+        }
+        h += '<li data-v="' + F.esc(v) + '"><b>' + F.esc(names[v] || v) + '</b>: ' + F.esc(txt) + '</li>';
+      });
+      h += '</ul>';
+    }
+
+    const latest = sigs.slice(-100).reverse();
+    h += fold('sig-latest', 'Latest signals', F.int(latest.length) + (sigs.length > 100 ? ' of ' + F.int(sigs.length) : '') + ', newest first',
+      signalsTable(latest, syms, names, {}));
+    el.innerHTML = h;
+    return null;
+  }
 
   // ---------- 4. Records ----------
   function recQuery(cols, count) {
@@ -1284,13 +1467,13 @@
   }
 
   // ======================= ROUTER =======================
-  const VIEWS = { overview: viewOverview, market: viewMarket, bots: viewBots, records: viewRecords, health: viewHealth };
-  const TITLES = { overview: 'Overview', bots: 'Bots', records: 'Records', health: 'Health' };
+  const VIEWS = { overview: viewOverview, market: viewMarket, bots: viewBots, signals: viewSignals, records: viewRecords, health: viewHealth };
+  const TITLES = { overview: 'Overview', bots: 'Bots', signals: 'Signals', records: 'Records', health: 'Health' };
 
   function route() {
     const h = decodeURIComponent((location.hash || '').replace(/^#/, ''));
     if (/^m-[A-Za-z0-9]{1,12}$/.test(h)) return { view: 'market', sym: h.slice(2).toUpperCase() };
-    if (h === 'bots' || h === 'records' || h === 'health') return { view: h };
+    if (h === 'bots' || h === 'signals' || h === 'records' || h === 'health') return { view: h };
     return { view: 'overview' };
   }
   let seq = 0;
@@ -1342,6 +1525,8 @@
     if (t && t.matches && t.matches('select[data-sel]')) {
       const k = t.getAttribute('data-sel');
       if (k === 'tradesBot') { state.tradesBot = t.value; state.tradesPage = 0; }
+      if (k === 'sigH') { state.sigH = t.value; try { localStorage.setItem('gexlab-sig-h', t.value); } catch (e) { /* private mode */ } }
+      if (k === 'sigLv') state.sigLv = t.value;
       if (k === 'mktBot') { state.mktBot = t.value; try { localStorage.setItem('gexlab-mktbot', t.value); } catch (e) { /* private mode */ } }
       t.blur(); // let the 60 s refresh run again
       render(true);

@@ -7,6 +7,7 @@
 // Fills: buys at the ask, sells at the bid. Crypto pays a 0.25% fee per side; US shares 0.
 // No orders are ever sent to a broker.
 import { decide, RULES, type Lvl, type Pos, type Variant } from "../_shared/strategy.ts";
+import { HORIZONS, SIGNAL_SPACING_MIN, scoreSignal, type SBar } from "../_shared/signals.ts";
 import {
   admin, alpacaKeys, authorized, type Bar, cryptoBars, cryptoQuotes, json, logRun, type Quote, stockBars, stockQuotes, usMarketOpen,
 } from "../_shared/util.ts";
@@ -210,9 +211,93 @@ Deno.serve(async (req) => {
 
     await Promise.all(cashWrites);
 
+    // ---- signal log: every moment a variant would trade, on both level sets (never blocks trading) ----
+    try {
+      const toLvl = (l: any): Lvl => ({ ts: Date.parse(l.ts), spot: l.spot, regime: l.regime, gamma_flip: l.gamma_flip, call_wall: l.call_wall, put_wall: l.put_wall, expected_move: l.expected_move });
+      const [{ data: nearRows, error: e1 }, { data: sigRecent, error: e2 }] = await Promise.all([
+        sb.from("near_levels").select("symbol, ts, spot, regime, gamma_flip, call_wall, put_wall, expected_move")
+          .gte("ts", new Date(now - 80 * 60e3).toISOString()).order("ts", { ascending: false }),
+        sb.from("signals").select("variant, levels, symbol")
+          .gte("ts", new Date(now - SIGNAL_SPACING_MIN * 60e3).toISOString()),
+      ]);
+      if (e1 || e2) throw new Error((e1 ?? e2)!.message);
+      const nearBy = new Map<string, any[]>(); // newest first
+      for (const r of nearRows ?? []) {
+        if (!nearBy.has(r.symbol)) nearBy.set(r.symbol, []);
+        nearBy.get(r.symbol)!.push(r);
+      }
+      const seen = new Set<string>((sigRecent ?? []).map((r: any) => `${r.variant}|${r.levels}|${r.symbol}`));
+      const variants = [...new Set(strategies.map((b: any) => b.variant as Variant))];
+      const queue: any[] = [];
+      for (const s of symbols) {
+        const q = quotes[s.trade_symbol];
+        if (!(!!q && now - q.t <= QUOTE_MAX_AGE_MS && (s.asset_class === "crypto" || usOpen))) continue;
+        const mid = (q.bid + q.ask) / 2;
+        const rows = nearBy.get(s.symbol) ?? [];
+        const sets: [string, any | null, any[]][] = [
+          ["all", lvlBy.get(s.symbol) ?? null, recent.get(s.symbol) ?? []],
+          ["near30", rows[0] ?? null, rows.slice(1)],
+        ];
+        for (const [levels, row, hist] of sets) {
+          const lvl = row ? toLvl(row) : null;
+          const prevRegime = lvl ? hist.find((o) => { const t = Date.parse(o.ts); return t < lvl.ts && t >= lvl.ts - RULES.levelMaxAgeMin * 60e3; })?.regime ?? null : null;
+          for (const v of variants) {
+            const key = `${v}|${levels}|${s.symbol}`;
+            if (seen.has(key)) continue;
+            const d = decide(v, { lvl, prevSpot: prevSpot.get(s.symbol) ?? null, prevRegime, mid, pos: null, canShort: s.can_short, now, lastExit: null });
+            if (d.kind !== "open") continue;
+            seen.add(key);
+            queue.push({
+              ts: new Date(now).toISOString(), symbol: s.symbol, variant: v, levels, dir: d.dir, mode: d.mode, entry: mid,
+              target: d.target, stop: d.stop, em: lvl!.expected_move, regime: lvl!.regime, reason: d.reason, level_ts: new Date(lvl!.ts).toISOString(),
+            });
+          }
+        }
+      }
+      if (queue.length) {
+        const { error } = await sb.from("signals").insert(queue);
+        if (error) throw new Error(error.message);
+        notes.push(`signals +${queue.length}`);
+      }
+    } catch (e) { notes.push(`signal log failed: ${e instanceof Error ? e.message : e}`); }
+
     // ---- candles for the charts (never blocks trading) ----
     try { notes.push(await saveBars(sb, symbols, keys)); }
     catch (e) { notes.push(`bars failed: ${e instanceof Error ? e.message : e}`); }
+
+    // ---- score open signals against the stored candles (never blocks trading) ----
+    try {
+      const { data: todo, error } = await sb.from("signals").select("*").is("scored_at", null).order("ts", { ascending: true }).limit(200);
+      if (error) throw new Error(error.message);
+      const bySym = new Map<string, any[]>();
+      for (const g of todo ?? []) {
+        if (!bySym.has(g.symbol)) bySym.set(g.symbol, []);
+        bySym.get(g.symbol)!.push(g);
+      }
+      let scored = 0;
+      for (const [sym, sigs] of bySym) {
+        const t = sigs.map((g) => Date.parse(g.ts));
+        const from = new Date(Math.min(...t) - 5 * 60e3).toISOString();
+        const to = new Date(Math.max(...t) + (HORIZONS.ret_4h + 5) * 60e3).toISOString();
+        const bars: SBar[] = [];
+        // PostgREST caps a request at 1000 rows without an error, so page until a short page.
+        for (let i = 0; ; i += 1000) {
+          const { data, error: be } = await sb.from("bars").select("ts, o, h, l, c").eq("symbol", sym)
+            .gte("ts", from).lte("ts", to).order("ts", { ascending: true }).range(i, i + 999);
+          if (be) throw new Error(`bars: ${be.message}`);
+          for (const b of data ?? []) bars.push({ ts: Date.parse(b.ts), o: +b.o, h: +b.h, l: +b.l, c: +b.c });
+          if ((data?.length ?? 0) < 1000) break;
+        }
+        for (const g of sigs) {
+          const { scored_at, ...cols } = scoreSignal({ ...g, ts: Date.parse(g.ts) }, bars, now);
+          if (!Object.keys(cols).length && scored_at == null) continue;
+          const { error: ue } = await sb.from("signals").update({ ...cols, ...(scored_at != null ? { scored_at: new Date(scored_at).toISOString() } : {}) }).eq("id", g.id);
+          if (ue) throw new Error(`signal update: ${ue.message}`);
+          if (scored_at != null) scored++;
+        }
+      }
+      if (scored) notes.push(`scored ${scored}`);
+    } catch (e) { notes.push(`score failed: ${e instanceof Error ? e.message : e}`); }
 
     const msg = `opened ${opened}${opened ? ` (${tally(openedBy)})` : ""}, closed ${closed}${closed ? ` (${tally(closedBy)})` : ""}, US ${usOpen ? "open" : "closed"}${notes.length ? "; " + notes.join("; ") : ""}`;
     await logRun(sb, "bot", null, true, msg, t0);

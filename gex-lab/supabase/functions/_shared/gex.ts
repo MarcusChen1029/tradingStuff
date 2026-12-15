@@ -171,3 +171,8 @@ export function computeLevels(all: Contract[], spot: number, opt: LevelOptions):
     profile,
   };
 }
+
+/** Contracts that expire within `days` of `now` (and have not expired yet). */
+export function nearExpiry(cs: Contract[], now: number, days: number): Contract[] {
+  return cs.filter((c) => c.expiry > now && c.expiry - now <= days * 864e5);
+}

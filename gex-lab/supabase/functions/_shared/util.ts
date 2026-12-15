@@ -43,6 +43,19 @@ export async function usMarketOpen(keys: AlpacaKeys): Promise<boolean> {
   return c.is_open === true;
 }
 
+/** Total funding rate of a Deribit perpetual between two times, as a fraction of position value (public, no keys).
+ *  Positive: longs paid shorts. */
+export async function deribitFunding(instrument: string, startMs: number, endMs: number): Promise<number> {
+  if (!(endMs > startMs)) return 0;
+  const u = `https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=${instrument}` +
+    `&start_timestamp=${Math.floor(startMs)}&end_timestamp=${Math.floor(endMs)}`;
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`deribit funding ${r.status}`);
+  const v = (await r.json())?.result;
+  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("deribit funding: bad response");
+  return v;
+}
+
 export interface Quote { bid: number; ask: number; t: number }
 
 /** Crypto quotes need no keys. pairs like "BTC/USD". */

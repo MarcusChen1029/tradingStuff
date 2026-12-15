@@ -202,7 +202,7 @@
         ret: F.isNum(equity) && b.start_cash ? equity / b.start_cash - 1 : null,
         closes: closes.length,
         realized: closes.reduce((a, t) => a + (+t.realized_pnl || 0), 0),
-        fees: mine.reduce((a, t) => a + (+t.fee || 0), 0),
+        fees: mine.reduce((a, t) => a + (+t.fee || 0) + (+t.funding || 0), 0), // funding: simulated crypto perp shorts
         wins: closes.filter((t) => (+t.realized_pnl || 0) > 0).length,
         rets: size ? closes.map((t) => (+t.realized_pnl || 0) / size) : [],
         open: positions ? positions.filter((p) => p.bot_id === b.id).length : null,
@@ -372,7 +372,9 @@
       r += td(t.side === 'buy' ? 'Buy' : 'Sell') + td(F.esc(t.action));
       r += td(F.qty(t.qty), 'num') + td(F.usdPrice(t.price), 'num');
       if (o.tpsl) r += td(F.isNum(t.target) ? F.usdPrice(t.target) : '', 'num') + td(F.isNum(t.stop) ? F.usdPrice(t.stop) : '', 'num');
-      r += td(F.usd(t.fee), 'num');
+      r += F.isNum(t.funding)
+        ? '<td class="num" title="Fee ' + F.usd(t.fee) + ' + perpetual funding ' + F.signedUsd(t.funding) + ' (negative = received)">' + F.usd(+t.fee + +t.funding) + '*</td>'
+        : td(F.usd(t.fee), 'num');
       r += td(t.realized_pnl == null ? '' : F.signedUsd(t.realized_pnl), 'num' + F.cls(t.realized_pnl));
       r += td(F.esc(F.regimeName(t.regime))) + td(F.esc(t.reason), 'msg');
       return r + '</tr>';
@@ -626,7 +628,7 @@
   // ---------- 1. Overview ----------
   async function viewOverview(el) {
     const [syms, latest, bots, eq, closes] = await Promise.all([loadSymbols(), loadLatest(), loadBots(), loadLatestEquity(),
-      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').eq('action', 'close').order('id', { ascending: true }), 200000)]);
+      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee,funding').eq('action', 'close').order('id', { ascending: true }), 200000)]);
     const active = syms.filter((s) => s.active);
     const withData = active.filter((s) => latest[s.symbol]);
     const reporting = withData.filter((s) => !isStale(latest[s.symbol], s)); // US levels stay current while the market is closed
@@ -719,7 +721,7 @@
       rows(db().from('latest_levels').select(LEVEL_COLS).eq('symbol', s.symbol)),
       rows(db().from('latest_profiles').select('symbol,ts,spot,gamma_flip,call_wall,put_wall,profile').eq('symbol', s.symbol)),
       fetchAll(() => db().from('level_snapshots').select('ts,spot,gamma_flip,call_wall,put_wall,regime').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true })),
-      rows(db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime,target,stop').eq('symbol', s.symbol).order('ts', { ascending: false }).limit(500)),
+      rows(db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,funding,action,reason,realized_pnl,regime,target,stop').eq('symbol', s.symbol).order('ts', { ascending: false }).limit(500)),
       rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop').eq('symbol', s.symbol)),
       loadBots(),
       loadLatest(),
@@ -1071,9 +1073,9 @@
       fetchAll(() => db().from('equity_snapshots').select('bot_id,ts,equity').order('ts', { ascending: true }), 100000),
       rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop')),
       loadLatest(),
-      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee').order('id', { ascending: true }), 200000),
+      fetchAll(() => db().from('trades').select('id,bot_id,action,realized_pnl,fee,funding').order('id', { ascending: true }), 200000),
       q((() => {
-        let b = db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,action,reason,realized_pnl,regime', { count: 'exact' });
+        let b = db().from('trades').select('id,bot_id,symbol,ts,side,qty,price,fee,funding,action,reason,realized_pnl,regime', { count: 'exact' });
         if (fBot) b = b.eq('bot_id', fBot);
         return b.order('ts', { ascending: false }).order('id', { ascending: false }).range(page * TRADES_PAGE, page * TRADES_PAGE + TRADES_PAGE - 1);
       })()),
@@ -1175,7 +1177,8 @@
   const SIG_H = { '15m': { col: 'ret_15m', min: 15, label: '15 min' }, '1h': { col: 'ret_1h', min: 60, label: '1 hour' }, '4h': { col: 'ret_4h', min: 240, label: '4 hours' } };
   const SIG_LEVELS = { all: 'Full chain', near30: '≤30 days' };
   const SIG_MIN = 30; // independent moments before a verdict
-  const CRYPTO_FEE = 0.005; // about 0.50% per round trip on crypto; US spread not included
+  const CRYPTO_FEE = 0.005; // about 0.50% per round trip on crypto spot (longs); US spread not included
+  const PERP_FEE = 0.001; // 0.10% per round trip on simulated crypto perpetual shorts; funding not included
   // Overlap rule: within each (variant, levels, symbol), walk scored signals in time order and keep one only if it
   // starts at least one horizon after the last kept one, so no two kept signals share a price window.
   function sigKeep(list, col, minutes) {
@@ -1210,7 +1213,7 @@
   function sigStats(list, h, isCrypto) {
     const H = SIG_H[h];
     const kept = sigKeep(list, H.col, H.min);
-    const netOf = (x) => +x[H.col] - (isCrypto(x.symbol) ? CRYPTO_FEE : 0);
+    const netOf = (x) => +x[H.col] - (isCrypto(x.symbol) ? (+x.dir < 0 ? PERP_FEE : CRYPTO_FEE) : 0);
     const raw = kept.map((x) => +x[H.col]);
     const net = kept.map(netOf);
     const n = kept.length;
@@ -1280,7 +1283,7 @@
       'Whenever its entry conditions are met it logs a signal, whether or not a paper bot could take the trade. Signals for the same strategy, level set and market are at least 60 minutes apart.</p>' +
       '<p>Each signal is then scored by how far price moved after 15 minutes, 1 hour and 4 hours, counted in the direction the strategy predicted, in basis points (1 bp = 0.01%). ' +
       'A coin flip would average 0 over many signals, so a positive average move means better than chance. <b>Target first</b> is the share that reached the take-profit before the stop-loss within 4 hours.</p>' +
-      '<p><b>Fees:</b> crypto pays about 0.50% (50 bp) per round trip, so <b>Net of fees</b> subtracts 50 bp from each crypto signal. US signals are unchanged; their bid-ask spread is not included.</p>' +
+      '<p><b>Fees:</b> crypto longs are spot buys at about 0.50% (50 bp) per round trip. Crypto shorts are simulated perpetual-futures shorts (spot crypto cannot be shorted) at about 0.10% (10 bp) per round trip. <b>Net of fees</b> subtracts those from each crypto signal; perpetual funding is left out here (the paper bots do pay or receive it). US signals are unchanged; their bid-ask spread and short borrow cost are not included.</p>' +
       '<p><b>Overlap rule:</b> signals close together see the same price move, which would count one move twice. For the chosen horizon, within each strategy, level set and market, a signal is used only if it starts at least one horizon after the last one used. <b>Scored</b> shows how many are used.</p>' +
       '<p><b>Moments:</b> signals in different markets that fire close together ride the same market move (SPY, QQQ and the big stocks move together), so they are not independent evidence. Scored signals that start within 1 hour of each other (or within the horizon, if longer) form one <b>moment</b>, and each moment counts once in the test, at its average net move.</p>' +
       '<p><b>The test:</b> t = average net move per moment ÷ (its standard deviation ÷ √moments). With fewer than ' + SIG_MIN + ' moments the verdict is “too early”. ' +
@@ -1320,7 +1323,7 @@
       });
     });
     h += '<h2>Scores at ' + H.label + '</h2>';
-    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto signals. Signals within ' + H.label + ' of each other in one market are counted once; signals that fire close together across markets count as one moment in the test.</p>';
+    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto longs and 10 bp from crypto shorts. Signals within ' + H.label + ' of each other in one market are counted once; signals that fire close together across markets count as one moment in the test.</p>';
     h += '<div class="tw"><table class="score sig"><thead><tr><th>Variant</th><th>Levels</th><th class="num">Signals</th><th class="num">Scored</th><th class="num">Moments</th><th class="num">Avg move (bp)</th><th class="num">Net of fees (bp)</th><th class="num">Right way</th><th class="num">Target first</th><th class="num">t</th><th>Verdict</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 
     if (state.sigLv === 'both') {

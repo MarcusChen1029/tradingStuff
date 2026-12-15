@@ -8,6 +8,7 @@ const code = [
   grab(/const SIG_H = \{[^\n]*\n/, "SIG_H"),
   grab(/const SIG_MIN = \d+;/, "SIG_MIN"),
   grab(/const CRYPTO_FEE = [\d.]+;/, "CRYPTO_FEE"),
+  grab(/const PERP_FEE = [\d.]+;/, "PERP_FEE"),
   grab(/function sigKeep\([\s\S]*?\n  \}\n/, "sigKeep"),
   grab(/function sigMoments\([\s\S]*?\n  \}\n/, "sigMoments"),
   grab(/function sigStats\([\s\S]*?\n  \}\n/, "sigStats"),
@@ -75,6 +76,17 @@ const US = () => false;
   const r = sigStats(list, "1h", isC);
   // each moment: (0.006-0.005 + 0.002)/2 = 0.0015, identical -> sd 0 -> t = +Infinity
   ok("crypto fee applied inside the moment", r.m === 2 && near(r.avgNet, 0.0015) && r.t === Infinity, { m: r.m, net: r.avgNet, t: r.t });
+}
+
+// Crypto shorts are simulated perp shorts: 10 bp round trip, not the 50 bp spot fee.
+{
+  const isC = (s) => s === "BTC";
+  const list = [sig("BTC", 0, 0.003, { dir: -1 }), sig("BTC", 120, 0.003, { dir: 1 })];
+  const r = sigStats(list, "1h", isC);
+  // short: 0.003-0.001 = 0.002; long: 0.003-0.005 = -0.002 -> mean 0
+  ok("crypto short pays perp fee, long pays spot fee", r.m === 2 && near(r.avgNet, 0), { m: r.m, net: r.avgNet });
+  const us = sigStats([sig("SPY", 0, 0.003, { dir: -1 })], "1h", isC);
+  ok("US short still pays nothing", near(us.avgNet, 0.003), us.avgNet);
 }
 
 // Per-market overlap rule still applies before grouping.

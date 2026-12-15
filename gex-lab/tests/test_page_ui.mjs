@@ -1,0 +1,41 @@
+// Checks the page's game-UI helpers (wallPos, edgeFrac, rankOrder) taken straight from web/app.js.
+// Run: node tests/test_page_ui.mjs
+import { readFileSync } from "node:fs";
+
+const src = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error(`could not find ${what} in app.js`); return m[0]; };
+const code = [
+  grab(/function wallPos\([\s\S]*?\n  \}\n/, "wallPos"),
+  grab(/function edgeFrac\([\s\S]*?\n  \}\n/, "edgeFrac"),
+  grab(/function rankOrder\([\s\S]*?\n  \}\n/, "rankOrder"),
+].join("\n");
+const F = { isNum: (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(+v) };
+const { wallPos, edgeFrac, rankOrder } = new Function("F", code + "\nreturn { wallPos, edgeFrac, rankOrder };")(F);
+
+let pass = 0, fail = 0;
+const ok = (name, cond, got) => { cond ? pass++ : fail++; console.log(`${cond ? "PASS" : "FAIL"} ${name}${cond ? "" : ` got ${JSON.stringify(got)}`}`); };
+
+ok("spot halfway between walls -> 0.5", wallPos({ spot: 105, put_wall: 100, call_wall: 110 }) === 0.5, wallPos({ spot: 105, put_wall: 100, call_wall: 110 }));
+ok("above the call wall clamps to 1", wallPos({ spot: 120, put_wall: 100, call_wall: 110 }) === 1);
+ok("below the put wall clamps to 0", wallPos({ spot: 90, put_wall: 100, call_wall: 110 }) === 0);
+ok("missing put wall -> null", wallPos({ spot: 1, put_wall: null, call_wall: 5 }) === null);
+ok("call == put -> null", wallPos({ spot: 5, put_wall: 5, call_wall: 5 }) === null);
+ok("call < put -> null", wallPos({ spot: 5, put_wall: 6, call_wall: 4 }) === null);
+ok("no levels -> null", wallPos(null) === null);
+
+ok("edge 0.02 of max 0.04 -> 0.5", edgeFrac(0.02, 0.04) === 0.5, edgeFrac(0.02, 0.04));
+ok("negative edge uses its size", edgeFrac(-0.02, 0.04) === 0.5);
+ok("edge over max clamps to 1", edgeFrac(0.1, 0.04) === 1);
+ok("NaN edge -> 0", edgeFrac(NaN, 1) === 0);
+ok("max 0 -> 0", edgeFrac(1, 0) === 0);
+ok("null edge -> 0", edgeFrac(null, 1) === 0);
+
+{
+  const r = rankOrder([{ id: "a", r: 1 }, { id: "b", r: 3 }, { id: "c", r: NaN }], "r");
+  ok("rank by value, highest first, non-numbers last", r.get("b") === 1 && r.get("a") === 2 && r.get("c") === 3, [...r]);
+  const e = rankOrder([], "r");
+  ok("empty list -> empty map", e.size === 0);
+}
+
+console.log(`${pass}/${pass + fail} passed`);
+if (fail) process.exit(1);

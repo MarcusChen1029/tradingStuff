@@ -238,6 +238,22 @@
     const prog = v.key === 'early' ? ' <span class="muted small">' + Math.min(v.n, VERDICT_MIN) + ' / ' + VERDICT_MIN + ' closed</span>' : ' <span class="muted small">t ' + (Number.isFinite(v.t) ? v.t.toFixed(1) : (v.t > 0 ? '∞' : '−∞')) + '</span>';
     return td('<span class="vd vd-' + v.key + '" title="' + F.esc(VERDICT_TIP) + '">' + F.esc(v.text) + '</span>' + prog, 'nowrap');
   }
+  // ---------- game-UI helpers (tests/test_page_ui.mjs) ----------
+  /** Where spot sits between the put wall (0) and the call wall (1), clamped; null without a valid range. */
+  function wallPos(lv) {
+    if (!lv || !F.isNum(lv.spot) || !F.isNum(lv.put_wall) || !F.isNum(lv.call_wall) || !(+lv.call_wall > +lv.put_wall)) return null;
+    return Math.min(1, Math.max(0, (lv.spot - lv.put_wall) / (lv.call_wall - lv.put_wall)));
+  }
+  /** Size of v relative to the largest one shown, 0..1 (0 when either is unusable). */
+  function edgeFrac(v, maxAbs) {
+    if (!F.isNum(v) || !F.isNum(maxAbs) || !(maxAbs > 0)) return 0;
+    return Math.min(1, Math.abs(v) / maxAbs);
+  }
+  /** 1-based rank by item[key], highest first; non-numbers rank last. Map of id -> rank. */
+  function rankOrder(list, key) {
+    const val = (x) => (F.isNum(x[key]) ? +x[key] : -Infinity);
+    return new Map(list.slice().sort((a, b) => val(b) - val(a)).map((x, i) => [x.id, i + 1]));
+  }
   const signedPp = (v) => (F.isNum(v) ? (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v * 100).toFixed(2) + ' pp' : '—');
 
   // ---------- theme & chart colours ----------

@@ -2,7 +2,7 @@
 // Run: node tests/test_page_signals.mjs
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+const src = readFileSync(new URL("../web/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // checkouts may use CRLF
 const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error(`could not find ${what} in app.js`); return m[0]; };
 const code = [
   grab(/const SIG_H = \{[^\n]*\n/, "SIG_H"),

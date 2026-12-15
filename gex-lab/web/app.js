@@ -1591,7 +1591,7 @@
     return { view: 'overview' };
   }
   let seq = 0;
-  let lastRouteKey = '';
+  let shownRouteKey = ''; // route of the last render that finished: a refresh only counts as one if it matches
   // Top-bar status light: red if the bot's latest run failed or is over 5 minutes old, yellow if any run failed in the last hour.
   async function updateHud() {
     const light = $('#hud-light'), text = $('#hud-text');
@@ -1616,8 +1616,7 @@
     const my = ++seq;
     const r = route();
     const key = r.view + ':' + (r.sym || '');
-    const sameRoute = key === lastRouteKey;
-    lastRouteKey = key;
+    const sameRoute = key === shownRouteKey; // a refresh that overlaps a navigation finishes as that navigation
     document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.getAttribute('data-nav') === r.view));
     document.title = (r.view === 'market' ? r.sym : TITLES[r.view]) + ' · GEX Lab';
     const main = $('#view');
@@ -1631,6 +1630,7 @@
       holder.innerHTML = errorBox(e, (TITLES[r.view] || 'Market') + ' view');
     }
     if (my !== seq) return; // a newer render started while we were fetching
+    shownRouteKey = key;
     const y = window.scrollY;
     disposeCharts();
     main.replaceChildren(...Array.from(holder.childNodes));
@@ -1700,7 +1700,7 @@
       label();
       render(true); // charts read colours at creation
     });
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (current() === 'auto') render(true); });
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (current() === 'auto') render(true); });
   }
 
   function start() {

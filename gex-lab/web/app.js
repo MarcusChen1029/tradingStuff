@@ -701,10 +701,16 @@
       '<p>The badge is the regime: long gamma is calm and mean-reverting, short gamma volatile and trending. The grey line gives the 1-day expected move, at-the-money implied volatility, and how long ago the levels were collected (red when overdue). Open a market for the full picture.</p>');
     const card = (s) => {
       const lv = latest[s.symbol];
-      let c = '<a class="card" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
+      const rg = lv ? (lv.regime === 'long_gamma' ? ' rg-long' : lv.regime === 'short_gamma' ? ' rg-short' : '') : '';
+      let c = '<a class="card' + rg + '" href="#m-' + F.esc(s.symbol) + '"><div class="card-h"><span class="card-sym">' + F.esc(s.symbol) + '</span><span class="card-name">' + F.esc(s.name) + '</span></div>';
       if (!lv) return c + '<div class="empty">' + F.esc(emptyText(s)) + '</div></a>';
       const stale = isStale(lv, s);
       c += '<div class="card-spot"><span class="big">' + F.usdPrice(lv.spot) + '</span><span>' + F.regimeBadge(lv.regime) + '</span></div>';
+      const wp = wallPos(lv);
+      if (wp != null) {
+        c += '<div class="meter" title="Where spot sits between the put wall and the call wall"><div class="meter-bar"><i style="width:' + (wp * 100).toFixed(1) + '%"></i><b style="left:' + (wp * 100).toFixed(1) + '%"></b></div>' +
+          '<div class="meter-l"><span>Put wall</span><span>' + Math.round(wp * 100) + '% of range</span><span>Call wall</span></div></div>';
+      }
       c += ladder(lv);
       c += '<p class="card-meta">±' + F.price(lv.expected_move) + ' expected move · IV ' + F.pct(lv.atm_iv) + ' · ' +
         '<span class="' + (stale ? 'stale' : '') + '" title="' + F.esc(F.time(lv.ts) + ' · ' + F.nyFull(lv.ts)) + '">' + F.age(lv.ts) + '</span></p>';
@@ -1522,7 +1528,7 @@
         (keyFail ? 'A collector run in the last hour failed with “ALPACA_KEY_ID / ALPACA_SECRET_KEY not set”. ' : 'The latest bot run reports no Alpaca keys. ') +
         'Add <code>ALPACA_KEY_ID</code> and <code>ALPACA_SECRET_KEY</code> as secrets for the Supabase Edge Functions; until then only BTC and ETH collect.</div>';
     }
-    h += '<p class="summary">' + (recentFails ? recentFails + ' failed run' + (recentFails === 1 ? '' : 's') + ' in the last hour' : 'No failed runs in the last hour') +
+    h += '<p class="summary"><i class="light ' + (recentFails ? 'warn' : 'ok') + '"></i>' + (recentFails ? recentFails + ' failed run' + (recentFails === 1 ? '' : 's') + ' in the last hour' : 'No failed runs in the last hour') +
       (lastBot[0] ? ' · last bot run ' + F.age(lastBot[0].ts) : '') + '</p></section>';
 
     h += '<h2>Last successful collection per market</h2>';
@@ -1557,6 +1563,26 @@
   }
   let seq = 0;
   let lastRouteKey = '';
+  // Top-bar status light: red if the bot's latest run failed or is over 5 minutes old, yellow if any run failed in the last hour.
+  async function updateHud() {
+    const light = $('#hud-light'), text = $('#hud-text');
+    if (!light || !text) return;
+    let cls = 'bad', label = 'Offline';
+    try {
+      const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+      const [bot, fails] = await Promise.all([
+        rows(db().from('runs').select('ts,ok').eq('job', 'bot').order('ts', { ascending: false }).limit(1)),
+        q(db().from('runs').select('id', { count: 'exact', head: true }).eq('ok', false).gte('ts', hourAgo)),
+      ]);
+      const b = bot[0];
+      if (!b || !b.ok || Date.now() - F.ms(b.ts) > 5 * 60e3) { cls = 'bad'; label = b && b.ok ? 'Bot idle' : 'Bot down'; }
+      else if (fails.count) { cls = 'warn'; label = fails.count + ' issue' + (fails.count === 1 ? '' : 's'); }
+      else { cls = 'ok'; label = 'Live'; }
+    } catch (e) { /* stays Offline */ }
+    light.className = 'light ' + cls;
+    text.textContent = label;
+  }
+
   async function render(refresh) {
     const my = ++seq;
     const r = route();
@@ -1585,6 +1611,7 @@
     if (refresh && sameRoute) window.scrollTo(0, y);
     else window.scrollTo(0, 0);
     $('#stamp').textContent = 'Last refreshed ' + F.clock(new Date()) + '.';
+    updateHud();
   }
 
   // ---------- events ----------

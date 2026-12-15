@@ -148,9 +148,16 @@
     return out;
   }
   const db = () => client();
-  const loadSymbols = () => rows(db().from('symbols').select('symbol,name,asset_class,options_source,trade_symbol,can_short,sort,active').order('sort'));
+  const loadSymbols = () => rows(db().from('symbols').select('symbol,name,asset_class,options_source,trade_symbol,can_short,okx_inst,okx_ratio,okx_since,sort,active').order('sort'));
   async function loadLatest() {
     const d = await rows(db().from('latest_levels').select(LEVEL_COLS));
+    const m = {};
+    d.forEach((r) => { m[r.symbol] = r; });
+    return m;
+  }
+  // Latest OKX 5-minute close per market: what open positions are marked at.
+  async function loadMarks() {
+    const d = await rows(db().from('latest_bars').select('symbol,ts,c'));
     const m = {};
     d.forEach((r) => { m[r.symbol] = r; });
     return m;
@@ -344,8 +351,8 @@
     if (!o.hideSym) head.push('Market');
     head.push('Side', ['Qty', 'num'], ['Avg price', 'num'], ['Mark', 'num'], ['Value', 'num'], ['Mark P&L', 'num'], 'Mode', ['Target', 'num'], ['Stop', 'num'], 'Opened');
     const body = positions.map((p) => {
-      const lv = latest[p.symbol];
-      const mark = lv ? lv.spot : null;
+      const lv = latest[p.symbol], bar = o.marks ? o.marks[p.symbol] : null;
+      const mark = bar && F.isNum(bar.c) ? +bar.c : lv ? lv.spot : null;
       const pnl = F.isNum(mark) ? (mark - p.avg_price) * p.qty : null;
       const val = F.isNum(mark) ? mark * p.qty : null;
       let r = '<tr>';
@@ -717,7 +724,7 @@
       return null;
     }
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const [lvArr, profArr, hist, trades, positions, bots, latest, bars, nearArr, recentSigs] = await Promise.all([
+    const [lvArr, profArr, histRaw, tradesAll, positions, bots, latest, bars, nearArr, recentSigs, marks] = await Promise.all([
       rows(db().from('latest_levels').select(LEVEL_COLS).eq('symbol', s.symbol)),
       rows(db().from('latest_profiles').select('symbol,ts,spot,gamma_flip,call_wall,put_wall,profile').eq('symbol', s.symbol)),
       fetchAll(() => db().from('level_snapshots').select('ts,spot,gamma_flip,call_wall,put_wall,regime').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true })),
@@ -728,7 +735,17 @@
       fetchAll(() => db().from('bars').select('ts,o,h,l,c').eq('symbol', s.symbol).gte('ts', since).order('ts', { ascending: true }), 10000),
       rows(db().from('near_levels').select(NEAR_COLS).eq('symbol', s.symbol).order('ts', { ascending: false }).limit(1)),
       rows(db().from('signals').select(SIG_COLS).eq('symbol', s.symbol).order('ts', { ascending: false }).limit(5)),
+      loadMarks(),
     ]);
+    // Venue: an OKX perpetual. For GLD / SLV that is gold / silver, so levels (in ETF prices) are converted into
+    // OKX prices for the chart, and trades from before the switch (in ETF prices) are left off it.
+    const proxy = !!s.okx_inst && !String(s.okx_inst).startsWith(s.symbol + '-');
+    const ratio = F.isNum(s.okx_ratio) && +s.okx_ratio > 0 ? +s.okx_ratio : null; // level price = OKX price x ratio
+    const toOkx = (v) => (F.isNum(v) && ratio ? v / ratio : v);
+    const hist = !proxy ? histRaw : ratio
+      ? histRaw.map((x) => Object.assign({}, x, { spot: toOkx(x.spot), gamma_flip: toOkx(x.gamma_flip), call_wall: toOkx(x.call_wall), put_wall: toOkx(x.put_wall) }))
+      : [];
+    const trades = proxy && s.okx_since ? tradesAll.filter((t) => F.ms(t.ts) >= F.ms(s.okx_since)) : tradesAll;
     const lv = lvArr[0];
     const prof = profArr[0];
     const strats = strategiesOf(bots);
@@ -738,6 +755,12 @@
 
     let h = '<section class="head"><p class="muted"><a href="#overview">Overview</a> / ' + F.esc(s.asset_class === 'crypto' ? 'Crypto' : s.asset_class === 'etf' ? 'ETF' : 'Stock') + ' · options from ' + F.esc(s.options_source === 'deribit' ? 'Deribit' : 'Alpaca') + '</p>';
     h += '<h1>' + F.esc(s.symbol) + '</h1><p class="lede">' + F.esc(s.name) + '</p>';
+    if (s.okx_inst) {
+      h += '<p class="note">Paper-traded as the OKX perpetual <b>' + F.esc(s.okx_inst) + '</b>' + (proxy
+        ? (ratio ? '. Levels below are in ' + F.esc(s.symbol) + ' prices; the chart converts them at 1 ' + F.esc(s.okx_inst.split('-')[0]) + ' = ' + F.price(ratio) + ' ' + F.esc(s.symbol) + ', measured while the US market is open.'
+          : '. The ' + F.esc(s.symbol) + '-to-' + F.esc(s.okx_inst.split('-')[0]) + ' price ratio is measured once the US market opens; until then the strategies do not trade it and the chart shows no levels.')
+        : '.') + '</p>';
+    }
     if (!lv) {
       h += '<div class="empty">' + F.esc(emptyText(s)) + '</div></section>';
     } else {
@@ -775,7 +798,7 @@
       h += '<div class="toggles">' + (ctl ? '<label><input type="checkbox" data-toggle="showControl"' + (state.showControl ? ' checked' : '') + '> Show its control</label>' : '') +
         (hold ? '<label><input type="checkbox" data-toggle="showHold"' + (state.showHold ? ' checked' : '') + '> Show buy-and-hold</label>' : '') + '</div>';
       h += '<div class="chart tall" id="lvchart"></div>';
-      h += '<p class="note">' + (bars.length ? F.int(bars.length) + ' five-minute candles and ' : 'No candles yet; showing the collected spot price. ') +
+      h += '<p class="note">' + (bars.length ? F.int(bars.length) + ' OKX five-minute candles and ' : 'No candles yet; showing the collected spot price. ') +
         hist.length + ' level snapshots since ' + F.esc(F.time(since)) + '. Drag to pan, scroll or pinch to zoom.</p>';
     } else {
       h += '<div class="empty">' + F.esc(lv ? 'No snapshots in the last 7 days.' : emptyText(s)) + '</div>';
@@ -796,10 +819,10 @@
     }
 
     h += '<h2>Positions and trades in ' + F.esc(s.symbol) + '</h2>';
-    h += positions.length ? positionsTable(positions, latest, bots, { hideSym: true }) : '<p class="muted">No open positions.</p>';
-    if (trades.length) {
-      h += fold('m-trades', 'Trades', F.int(trades.length) + (trades.length === 500 ? ' newest' : '') + ', newest first',
-        tradesTable(trades, bots, { hideSym: true, tpsl: true }));
+    h += positions.length ? positionsTable(positions, latest, bots, { hideSym: true, marks }) : '<p class="muted">No open positions.</p>';
+    if (tradesAll.length) {
+      h += fold('m-trades', 'Trades', F.int(tradesAll.length) + (tradesAll.length === 500 ? ' newest' : '') + ', newest first',
+        tradesTable(tradesAll, bots, { hideSym: true, tpsl: true }));
     } else {
       h += '<p class="muted">No trades yet.</p>';
     }
@@ -1068,7 +1091,7 @@
   async function viewBots(el) {
     const page = state.tradesPage;
     const fBot = state.tradesBot;
-    const [bots, eqAll, positions, latest, allTrades, pageRes] = await Promise.all([
+    const [bots, eqAll, positions, latest, allTrades, pageRes, marks] = await Promise.all([
       loadBots(),
       fetchAll(() => db().from('equity_snapshots').select('bot_id,ts,equity').order('ts', { ascending: true }), 100000),
       rows(db().from('positions').select('bot_id,symbol,qty,avg_price,opened_at,mode,target,stop')),
@@ -1079,6 +1102,7 @@
         if (fBot) b = b.eq('bot_id', fBot);
         return b.order('ts', { ascending: false }).order('id', { ascending: false }).range(page * TRADES_PAGE, page * TRADES_PAGE + TRADES_PAGE - 1);
       })()),
+      loadMarks(),
     ]);
     const lastEq = {};
     eqAll.forEach((e) => { lastEq[e.bot_id] = e; });
@@ -1131,7 +1155,7 @@
 
     h += '<h2>Open positions</h2>';
     h += positions.length
-      ? '<p class="note">Marked at the latest collected spot price of each market.</p>' + positionsTable(positions.slice().sort((a, b) => botIndex(bots, a.bot_id) - botIndex(bots, b.bot_id)), latest, bots, {})
+      ? '<p class="note">Marked at the latest OKX five-minute close of each market.</p>' + positionsTable(positions.slice().sort((a, b) => botIndex(bots, a.bot_id) - botIndex(bots, b.bot_id)), latest, bots, { marks })
       : '<p class="muted">No open positions.</p>';
 
     const total = pageRes.count || 0;
@@ -1177,8 +1201,7 @@
   const SIG_H = { '15m': { col: 'ret_15m', min: 15, label: '15 min' }, '1h': { col: 'ret_1h', min: 60, label: '1 hour' }, '4h': { col: 'ret_4h', min: 240, label: '4 hours' } };
   const SIG_LEVELS = { all: 'Full chain', near30: '≤30 days' };
   const SIG_MIN = 30; // independent moments before a verdict
-  const CRYPTO_FEE = 0.005; // about 0.50% per round trip on crypto spot (longs); US spread not included
-  const PERP_FEE = 0.001; // 0.10% per round trip on simulated crypto perpetual shorts; funding not included
+  const OKX_RT = 0.001; // 0.05% OKX perpetual taker fee per side, both sides; funding not included
   // Overlap rule: within each (variant, levels, symbol), walk scored signals in time order and keep one only if it
   // starts at least one horizon after the last kept one, so no two kept signals share a price window.
   function sigKeep(list, col, minutes) {
@@ -1210,10 +1233,10 @@
   }
   // One (variant, levels) row: n, mean raw/net move, right-way share, target-first share, and a one-sample t
   // over moments: each moment's average net move is one observation.
-  function sigStats(list, h, isCrypto) {
+  function sigStats(list, h) {
     const H = SIG_H[h];
     const kept = sigKeep(list, H.col, H.min);
-    const netOf = (x) => +x[H.col] - (isCrypto(x.symbol) ? (+x.dir < 0 ? PERP_FEE : CRYPTO_FEE) : 0);
+    const netOf = (x) => +x[H.col] - OKX_RT;
     const raw = kept.map((x) => +x[H.col]);
     const net = kept.map(netOf);
     const n = kept.length;
@@ -1270,8 +1293,6 @@
       fetchAll(() => db().from('signals').select(SIG_COLS).order('ts', { ascending: true }).order('id', { ascending: true }), 200000),
     ]);
     sigs.sort((x, y) => F.ms(x.ts) - F.ms(y.ts) || x.id - y.id); // oldest first, whatever order the response came in
-    const crypto = new Set(syms.filter((x) => x.asset_class === 'crypto').map((x) => x.symbol));
-    const isCrypto = (sym) => crypto.has(sym);
     const names = variantNames(bots);
     const h0 = SIG_H[state.sigH] ? state.sigH : '1h';
     const H = SIG_H[h0];
@@ -1283,7 +1304,7 @@
       'Whenever its entry conditions are met it logs a signal, whether or not a paper bot could take the trade. Signals for the same strategy, level set and market are at least 60 minutes apart.</p>' +
       '<p>Each signal is then scored by how far price moved after 15 minutes, 1 hour and 4 hours, counted in the direction the strategy predicted, in basis points (1 bp = 0.01%). ' +
       'A coin flip would average 0 over many signals, so a positive average move means better than chance. <b>Target first</b> is the share that reached the take-profit before the stop-loss within 4 hours.</p>' +
-      '<p><b>Fees:</b> crypto longs are spot buys at about 0.50% (50 bp) per round trip. Crypto shorts are simulated perpetual-futures shorts (spot crypto cannot be shorted) at about 0.10% (10 bp) per round trip. <b>Net of fees</b> subtracts those from each crypto signal; perpetual funding is left out here (the paper bots do pay or receive it). US signals are unchanged; their bid-ask spread and short borrow cost are not included.</p>' +
+      '<p><b>Fees:</b> every market is paper-traded as an OKX perpetual, which pays the 0.05% taker fee on entry and on exit, so <b>Net of fees</b> subtracts 10 bp from each signal. Funding (paid or received every few hours on OKX) is left out here; the paper bots do settle it. From 15 Dec 2026, moves are measured on OKX prices; before that, on Alpaca prices.</p>' +
       '<p><b>Overlap rule:</b> signals close together see the same price move, which would count one move twice. For the chosen horizon, within each strategy, level set and market, a signal is used only if it starts at least one horizon after the last one used. <b>Scored</b> shows how many are used.</p>' +
       '<p><b>Moments:</b> signals in different markets that fire close together ride the same market move (SPY, QQQ and the big stocks move together), so they are not independent evidence. Scored signals that start within 1 hour of each other (or within the horizon, if longer) form one <b>moment</b>, and each moment counts once in the test, at its average net move.</p>' +
       '<p><b>The test:</b> t = average net move per moment ÷ (its standard deviation ÷ √moments). With fewer than ' + SIG_MIN + ' moments the verdict is “too early”. ' +
@@ -1310,7 +1331,7 @@
     order.forEach((v) => {
       res[v] = {};
       levelSets.forEach((lvl, i) => {
-        const r = sigStats(sigs.filter((x) => x.variant === v && x.levels === lvl), h0, isCrypto);
+        const r = sigStats(sigs.filter((x) => x.variant === v && x.levels === lvl), h0);
         res[v][lvl] = r;
         const vd = SIG_VERDICT[r.verdict];
         body += '<tr class="' + (i === 0 ? 'strat' : 'ctl sig2') + '" data-v="' + F.esc(v) + '" data-l="' + lvl + '">' +
@@ -1323,7 +1344,7 @@
       });
     });
     h += '<h2>Scores at ' + H.label + '</h2>';
-    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts 50 bp from crypto longs and 10 bp from crypto shorts. Signals within ' + H.label + ' of each other in one market are counted once; signals that fire close together across markets count as one moment in the test.</p>';
+    h += '<p class="note">Moves in basis points, signed so that + is the direction the strategy predicted. Net subtracts the 10 bp OKX fee. Signals within ' + H.label + ' of each other in one market are counted once; signals that fire close together across markets count as one moment in the test.</p>';
     h += '<div class="tw"><table class="score sig"><thead><tr><th>Variant</th><th>Levels</th><th class="num">Signals</th><th class="num">Scored</th><th class="num">Moments</th><th class="num">Avg move (bp)</th><th class="num">Net of fees (bp)</th><th class="num">Right way</th><th class="num">Target first</th><th class="num">t</th><th>Verdict</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 
     if (state.sigLv === 'both') {

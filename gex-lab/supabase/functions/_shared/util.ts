@@ -43,20 +43,62 @@ export async function usMarketOpen(keys: AlpacaKeys): Promise<boolean> {
   return c.is_open === true;
 }
 
-/** Total funding rate of a Deribit perpetual between two times, as a fraction of position value (public, no keys).
- *  Positive: longs paid shorts. */
-export async function deribitFunding(instrument: string, startMs: number, endMs: number): Promise<number> {
-  if (!(endMs > startMs)) return 0;
-  const u = `https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=${instrument}` +
-    `&start_timestamp=${Math.floor(startMs)}&end_timestamp=${Math.floor(endMs)}`;
-  const r = await fetch(u);
-  if (!r.ok) throw new Error(`deribit funding ${r.status}`);
-  const v = (await r.json())?.result;
-  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("deribit funding: bad response");
-  return v;
+export interface Quote { bid: number; ask: number; t: number }
+
+// ---- OKX public market data (no keys; the paper bot trades OKX USDT-margined perpetuals) ----
+const OKX = "https://www.okx.com";
+
+async function okxGet(path: string): Promise<any[]> {
+  let r = await fetch(OKX + path, { headers: { "User-Agent": "gex-lab-paper-bot" } });
+  for (let i = 0; r.status === 429 && i < 3; i++) { // rate limited: back off and retry
+    await r.body?.cancel();
+    await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
+    r = await fetch(OKX + path, { headers: { "User-Agent": "gex-lab-paper-bot" } });
+  }
+  if (!r.ok) throw new Error(`okx ${r.status} ${path.split("?")[0]}`);
+  const d = await r.json();
+  if (d?.code !== "0" || !Array.isArray(d.data)) throw new Error(`okx ${d?.code} ${path.split("?")[0]}: ${d?.msg ?? "bad response"}`);
+  return d.data;
 }
 
-export interface Quote { bid: number; ask: number; t: number }
+/** Best bid / ask of every OKX perpetual, keyed by instId (e.g. "SPY-USDT-SWAP"). One request. */
+export async function okxQuotes(): Promise<Record<string, Quote>> {
+  const out: Record<string, Quote> = {};
+  for (const i of await okxGet("/api/v5/market/tickers?instType=SWAP")) {
+    const bid = +i.bidPx, ask = +i.askPx;
+    if (bid > 0 && ask >= bid) out[i.instId] = { bid, ask, t: +i.ts };
+  }
+  return out;
+}
+
+export interface Funding { t: number; rate: number } // rate > 0: longs pay shorts
+
+/** The newest funding settlements of one perpetual (up to 20), newest first. */
+export async function okxFunding(inst: string): Promise<Funding[]> {
+  const d = await okxGet(`/api/v5/public/funding-rate-history?instId=${encodeURIComponent(inst)}&limit=20`);
+  return d.map((x) => ({ t: +x.fundingTime, rate: +(x.realizedRate ?? x.fundingRate) }))
+    .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.rate));
+}
+
+/** 5-minute candles from sinceMs (bar start) to now, oldest first; includes the bar still forming. */
+export async function okxBars(inst: string, sinceMs: number): Promise<Bar[]> {
+  const out: Bar[] = [];
+  let after = "";
+  for (let page = 0; page < 25; page++) {
+    // The recent endpoint first; older pages come from the history endpoint.
+    const ep = page === 0 ? "candles" : "history-candles";
+    const d = await okxGet(`/api/v5/market/${ep}?instId=${encodeURIComponent(inst)}&bar=5m&limit=100${after ? `&after=${after}` : ""}`);
+    if (!d.length) break;
+    for (const k of d) {
+      const t = +k[0];
+      if (t >= sinceMs) out.push({ ts: new Date(t).toISOString(), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] || 0 });
+    }
+    const oldest = +d[d.length - 1][0];
+    if (oldest <= sinceMs) break;
+    after = String(oldest);
+  }
+  return out.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+}
 
 /** Crypto quotes need no keys. pairs like "BTC/USD". */
 export async function cryptoQuotes(pairs: string[]): Promise<Record<string, Quote>> {

@@ -3,8 +3,11 @@
 name: candle-cloud
 
 on:
-  schedule:
-    - cron: '10,25,40,55 * * * *'   # 5 minutes before each quarter hour; update.py waits for it
+  schedule:                         # 5 minutes before each quarter hour; update.py waits for it
+    - cron: '10 * * * *'            # one line per slot, so github.event.schedule names the slot's minute
+    - cron: '25 * * * *'
+    - cron: '40 * * * *'
+    - cron: '55 * * * *'
   workflow_dispatch:
   push:                             # TEST ONLY: remove before the pull request is merged
     branches: [feat/cloud-24h]      # TEST ONLY
@@ -41,10 +44,12 @@ jobs:
           set -euo pipefail
           now=$(date -u +%s)
           echo "at=$now" >> "$GITHUB_OUTPUT"
-          # the slot: the latest cron minute at or before now (default = the cron line above)
-          mins="${CRON:-10,25,40,55 * * * *}"; mins="${mins%% *}"; hour=$(( now / 3600 * 3600 ))
-          slot=""; for m in ${mins//,/ }; do slot=$(( hour - 3600 + 10#$m * 60 )); done
-          for m in ${mins//,/ }; do s=$(( hour + 10#$m * 60 )); if [ "$s" -le "$now" ]; then slot=$s; fi; done
+          # the slot: the latest time at or before now with the cron line's minute; none unless scheduled
+          slot=""
+          if [ -n "${CRON:-}" ]; then
+            m="${CRON%% *}"; slot=$(( now / 3600 * 3600 + 10#$m * 60 ))
+            if [ "$slot" -gt "$now" ]; then slot=$(( slot - 3600 )); fi
+          fi
           echo "slot=$slot" >> "$GITHUB_OUTPUT"
           if [ "$MODE" != live ] && [ "$LOG_BRANCH" = cloud-data ]; then
             echo "A test run may not write cloud-data."; exit 1
@@ -181,7 +186,7 @@ jobs:
           t() { if [ -n "$1" ]; then date -u -d "@$1" '+%Y-%m-%d %H:%M:%S UTC'; else echo '-'; fi; }
           late='-'
           if [ -n "$AT" ] && [ -n "$SLOT" ]; then late="$(( AT - SLOT )) s after the slot"; fi
-          if [ "$EVENT" != schedule ]; then late="$late (started by $EVENT, not by the cron)"; fi
+          if [ "$EVENT" != schedule ]; then late="started by $EVENT, not by the cron"; fi
           {
             echo "### candle-cloud: $MODE run, log branch \`$LOG_BRANCH\`"
             echo ""

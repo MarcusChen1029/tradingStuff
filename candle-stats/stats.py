@@ -440,6 +440,18 @@ def features(frames, tf):
 # Numeric inputs added to the one-hot ones, by timeframe of the model.
 BLOCKS = {"15m": ("mag", "shape", "reg", "rsign", "rm1", "rs4", "par"),
           "1h": ("mag", "shape", "reg", "rsign", "rm1", "rs4", "chi"), "4h": (), "1d": ()}
+SPANS = (4, 16, 64)  # candles behind the longer moves of "mag"
+VR = 100             # candles behind the median range that "shape" compares the usual range with
+
+
+def history(blocks):
+    """Finished candles of the model's timeframe a row of numeric(blocks) needs, its own included."""
+    need = [0]                                 # both blocks also divide by the usual range (LOOK before)
+    if "mag" in blocks:
+        need += [LOOK, SPANS[-1] - 1]
+    if "shape" in blocks:
+        need += [LOOK, VR]
+    return max(need) + 1
 
 
 def lagged(x, k):
@@ -479,7 +491,7 @@ def _numeric(frames, tf, kind, blocks, after):
     out = []
     if "mag" in blocks:
         out += [m1] + [cap(lagged(ret, k) / usual) for k in (1, 2, 3)]
-        out += [cap((c / lagged(o, k - 1) - 1) / usual / np.sqrt(k)) for k in (4, 16, 64)] + [np.abs(m1), m1 * np.abs(m1)]
+        out += [cap((c / lagged(o, k - 1) - 1) / usual / np.sqrt(k)) for k in SPANS] + [np.abs(m1), m1 * np.abs(m1)]
     if "shape" in blocks:
         safe = np.where(h > l, h - l, np.nan)
         top, bot = np.fmax(rolling(h, LOOK, np.max), h), np.fmin(rolling(l, LOOK, np.min), l)
@@ -487,7 +499,7 @@ def _numeric(frames, tf, kind, blocks, after):
                 np.nan_to_num((h - np.maximum(o, c)) / safe, nan=0.0), np.nan_to_num((np.minimum(o, c) - l) / safe, nan=0.0),
                 np.nan_to_num((c - l) / safe, nan=0.5) - 0.5,
                 np.where(top > bot, (c - bot) / np.where(top > bot, top - bot, 1), 0.5) - 0.5,
-                np.clip(np.log(usual / rolling(h / l - 1, 100, np.median)), -2, 2)]
+                np.clip(np.log(usual / rolling(h / l - 1, VR, np.median)), -2, 2)]
     if tf in ("15m", "1h"):
         r = np.eye(len(REGIONS))[candle_region(tn, tf, kind)]
         terms = dict(reg=np.ones(len(o)), rsign=np.sign(c - o), rm1=np.nan_to_num(m1), rs4=np.nan_to_num(s4))

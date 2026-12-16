@@ -165,6 +165,18 @@ def test_numeric_inputs_use_only_the_past(kind):
             assert np.array_equal(x[:n], y, equal_nan=True), (kind, tf, cut)
 
 
+def test_history_is_where_the_candle_inputs_are_first_known():
+    rng = np.random.default_rng(8)
+    ts = np.arange(400) * S.M15
+    c = 100 * np.exp(np.cumsum(rng.normal(0, .002, len(ts))))
+    o = np.r_[100, c[:-1]]
+    f = S.build(ts, o, np.maximum(o, c) * 1.001, np.minimum(o, c) * .999, c, "utc", ["15m"])
+    for blocks in (("mag",), ("shape",), ("mag", "shape"), ()):
+        x = S.numeric(f, "15m", "utc", blocks + ("reg",), after=int(ts[-1]) + S.M15)
+        assert np.flatnonzero(np.isfinite(x).all(1))[0] == S.history(blocks) - 1, blocks
+    assert S.history(S.BLOCKS["15m"]) == S.VR + 1
+
+
 def test_engulfing_and_breakout():
     ts, o, h, l, c = (x.copy() for x in bars([1, -1] * 15 + [1]))
     assert c[-2] < o[-2]                       # the candle before is red

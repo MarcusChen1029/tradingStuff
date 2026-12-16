@@ -107,3 +107,40 @@ def test_same_chance(mid):
     r = subprocess.run(["node", "-e", CHANCE], input=data, capture_output=True, text=True, cwd=HERE, check=True)
     got = np.array(json.loads(r.stdout), float)
     assert np.abs(got - np.array(want)).max() < 1e-9
+
+
+WINDOW = """
+const K=require('./web/core.js'),j=JSON.parse(require('fs').readFileSync(0));
+const [h,q0]=j.bars,q=[...q0].sort((a,b)=>a[0]-b[0]);while(q.length&&q[0][0]%K.TF['1h'])q.shift();   // as evaluate() in app.js
+const all=h.filter(b=>b[0]<q[0][0]).concat(q),fr=Object.fromEntries(K.TFS.map(t=>[t,K.candles(t=='15m'?q:all,j.kind,t)]));
+console.log(JSON.stringify(['15m','1h'].map(tf=>{const a=fr[tf],md=j.md[tf];let i=a.length-1;while(a[i].end>j.T)i--;
+ const open=K.nextOpen(a[i].end,j.kind),f=K.features(K.state(fr,a[i].end),tf),x=K.numeric(fr,tf,a[i].end,open,j.kind,md.blocks);
+ return [open,x.every(Number.isFinite)?K.predict(md,f,x):null]})));
+"""
+
+
+@pytest.mark.parametrize("stop", ["2026-11-27T15:00", "2026-11-30T15:00"])
+def test_the_page_window_after_a_holiday(stop):
+    """On the first session days after Thanksgiving the bars shipped to the page (bars.js) still hold
+    enough 15m candles for every numeric input, so the page shows the chance the log writes down."""
+    import analyze as A
+    import record
+    from test_record import result
+    m = next(x for x in MARKETS if x["id"] == "NVDA")
+    if not (HERE / "data" / "NVDA_15m.csv").exists():
+        pytest.skip("no data")
+    T = int(np.datetime64(stop, "ms").astype(np.int64))
+    x = dict(m=m, srcs=load(m, T))
+    res = result()
+    md, closed = res["model"]["rest"], record.holidays()["us"]
+    fr = record.frames(x["srcs"][0][1], "us", closed, x["srcs"][0][5])
+    mine = [r for r in record.predictions(m, fr, md, res["win"]["NVDA"]["all"], closed) if r[0] in ("15m", "1h")]
+    shipped = A.recent([x], T)["NVDA"]
+    q = np.array(shipped[1])[:, 0].astype(np.int64)
+    day, _, ok = S.sessions(q, "us")
+    assert (ok & ~np.isin(day, closed)).sum() >= S.history(S.BLOCKS["15m"])
+    data = json.dumps(dict(bars=shipped, kind="us", md=md, T=T))
+    r = subprocess.run(["node", "-e", WINDOW], input=data, capture_output=True, text=True, cwd=HERE, check=True)
+    for (tf, o, *_, p, _), (open_, q) in zip(mine, json.loads(r.stdout)):
+        assert o == open_ and p is not None, (tf, o, open_, p)
+        assert q is not None and q == pytest.approx(p, abs=1e-9), (tf, p, q)

@@ -114,7 +114,7 @@ def test_half_hours_are_paired_by_time(monkeypatch):
     ts = ts[keep]
     v = ts / Q
     bars = (ts, v, v + .5, v - .5, v + .25)
-    got = A.recent([dict(m=dict(id="X"), srcs=[("all", bars)])], end)["X"][0]
+    got = A.recent([dict(m=dict(id="X", session="utc"), srcs=[("all", bars)])], end)["X"][0]
     assert all(r[0] % (2 * Q) == 0 for r in got)
     assert 20 * S.DAY + 10 * Q not in [r[0] for r in got] and len(got) == 39 * 48 - 1
     for t, o, h, l, c in got:

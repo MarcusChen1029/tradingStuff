@@ -31,6 +31,9 @@ GRID = (.0003, .001, .003, .01, .03, .1)   # ridge strengths C tried by the walk
 STEP, WARM = 30, 180                       # days between refits; days of history before the first one
 TOO_FEW = 2000     # a period model learning from fewer rows is never trusted
 THIN = .1          # share of 15m bars without a trade (high == low) that makes a market too thin to model
+# 15m candles in trading hours shipped to the page: what the 15m model's numeric inputs need, plus a
+# spare (the 1h model's 15m inputs need only LOOK + 1)
+SHIP = S.history(S.BLOCKS["15m"]) + S.LOOK
 CODE = hashlib.md5(b"".join((HERE / f).read_text(encoding="utf-8").encode()
                             for f in ("analyze.py", "stats.py", "strategy.py", "markets.json"))).hexdigest()
 PICK = ("streak", "combo", "shapectx", "shapeup", "pattern")
@@ -571,12 +574,19 @@ def corr(daily, end):
 
 
 def recent(ms, end):
-    """Bars the live page starts from: 30-minute ones for 45 days, 15-minute ones for the last 6."""
+    """Bars the live page starts from: 30-minute ones for 45 days, 15-minute ones for the last 6
+    days and for at least SHIP 15-minute candles inside trading hours. The page builds its 15m
+    candles from these alone, so after a holiday or a weekend every numeric input still has the
+    candles it needs and the page shows the chance the log writes down."""
     out = {}
-    cut = end // S.DAY * S.DAY - 6 * S.DAY
+    week = end // S.DAY * S.DAY - 6 * S.DAY
+    closed = record.holidays()
     for x in ms:
         b = np.column_stack(x["srcs"][0][1])
-        a = b[(b[:, 0] >= cut - 39 * S.DAY) & (b[:, 0] < cut)]
+        day, _, ok = S.sessions(b[:, 0].astype(np.int64), x["m"]["session"])
+        t = b[ok & ~np.isin(day, closed[x["m"]["session"]]), 0]
+        cut = min(week, int(t[max(len(t) - SHIP, 0)]) // S.HOUR * S.HOUR) if len(t) else week   # on the hour, as the page joins
+        a = b[(b[:, 0] >= week - 39 * S.DAY) & (b[:, 0] < cut)]
         # by time: a half hour whose two quarter hours are not both there is left out
         _, i, n = np.unique(a[:, 0].astype(np.int64) // (2 * S.M15), return_index=True, return_counts=True)
         i = i[n == 2]

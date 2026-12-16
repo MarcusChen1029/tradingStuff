@@ -285,7 +285,7 @@ function markHist(id, t, reg) {
   const R = window.KRECORD, mine = (R?.groups || []).filter(g => g[0] == id && g[1] == t && g[4] == 1 && (reg == null ? g[2] < 0 : g[2] == reg));
   const n = mine.reduce((a, g) => a + g[5], 0), right = mine.reduce((a, g) => a + g[6], 0);
   return [
-    h?.n && h.right != null ? `這個時段的訊號歷史命中 ${pc(h.right)}（${num(h.n)} 次）` : '',
+    h?.n && h.right != null ? `這個時段的訊號過去猜對 ${pc(h.right)}（${num(h.n)} 次）` : '',
     n ? `實際紀錄 ${num(right)} / ${num(n)} 筆猜對` : '',
   ].filter(Boolean).join('・');
 }
@@ -307,21 +307,88 @@ function nextValidated(pairs, now) {
   return best ? `下一根算在通過驗證時段的 K：${M[best.id].name} ${TFN[best.t]}，台灣 ${clock(best.x)} 開盤（${left(best.x - now)}後），中間落在${RG[best.g]}。` : '';
 }
 function drawStrip() {
+  /* One row per pair that can give a signal: its kind, then three pieces (a: 這根開盤預測, b: 下一根, m: the last line).
+     The kinds are tested in this order; KIND is also the order of the rows. */
+  const KIND = ['sig', 'near', 'none', 'plain', 'out', 'thin', 'wait', 'shut'];
+  function stripRow(id, t, now) {
+    const l = L[id], s = rowState(l), name = `${M[id].name} ${TFN[t]}`;
+    if (s != 'ok') return { id, t, name, k: 'wait', a: '', b: '', m: s == 'loading' ? '讀取中…' : s == 'gap' ? '資料不完整，正在向 OKX 補齊' : '讀不到報價（表格那一列可以重試）' };
+    if (!l.open) return { id, t, name, k: 'shut', a: '', b: '', m: closedText(id, now) };
+    if (t == '15m' && M[id].thin) return { id, t, name, k: 'thin', a: '', b: '', m: '成交太少，不顯示 15 分的機率' };
+    const r = l.tf?.[t], o = r?.open, x = r?.next;
+    const ink = p => `<span class="ink">${pc(p)}</span>`, grey = p => `<span class="soft">${pc(p)}</span>`;
+    const cd = r?.span ? `這根還有 ${left(r.span.end - now)}收盤` : '', end = why => [cd, why].filter(Boolean).join('・');
+    let k, a, m;
+    if (o && isMark(o)) {
+      k = 'sig';
+      a = `<mark class="${cls(o.p > .5)}">偏${gr(o.p > .5)} ${pc(o.p)}</mark>`;
+      m = [cd, o.reg != null ? `${RG[o.reg]}通過驗證` : '', markHist(id, t, o.reg)].filter(Boolean).join('・');
+    } else if (o?.useful && o.p != null) {
+      k = 'near';
+      a = `${SQ}${ink(o.p)}<span class="w">沒有訊號</span>`;
+      m = end('開盤預測離 50% 不到 5 個百分點，等於沒有看法');
+    } else if (!o || o.p == null) {
+      k = 'none';
+      a = '<span class="soft">算不出來</span>';
+      m = end(nullWhy(l, o));
+    } else {
+      const rg = model(id, t).regions;
+      a = `${grey(o.p)}<span class="w">只是歷史</span>`;
+      if (!rg?.length || o.reg == null || rg[o.reg]?.[4]) {
+        k = 'plain';
+        m = end('這根模型輸入還不齊，先顯示平常的比例');
+      } else {
+        k = 'out';
+        m = end(`${o.reg == null ? '這個時段' : RG[o.reg]}沒有通過驗證，這個數字只是平常的比例。${nextValidated([[id, t]], now)}`);
+      }
+    }
+    const b = x?.p == null ? '—' : x.useful ? `${SQ}${ink(x.p)}${x.firm ? '' : '<i class="tag">暫</i>'}` : grey(x.p);
+    return { id, t, name, k, o, m, a: `<small><span class="wide">這根</span>開盤預測</small>${a}`, b: `<small>下一根</small>${b}` };
+  }
   const now = clockNow(), sts = IDS.map(i => rowState(L[i])), ok = IDS.filter((i, k) => sts[k] == 'ok');
-  const rows = ok.flatMap(id => TFS.map(t => [id, t, L[id].tf[t]])).filter(([, , r]) => r?.open && isMark(r.open));
-  let html;
-  if (rows.length) {
-    html = rows.map(([id, t, r]) => {
-      const o = r.open, hist = markHist(id, t, o.reg);
-      return `<button type="button" class="hit" data-m="${id}" data-t="${t}"><span class="who">${M[id].name} ${TFN[t]}</span>` +
-        `<span class="fig ${cls(o.p > .5)}">偏${gr(o.p > .5)} ${pc(o.p)}</span>` +
-        `<span class="meta">這根開盤預測・還有 ${left(r.span.end - now)}收盤${o.reg == null ? '' : `・${RG[o.reg]}通過驗證`}${hist ? '・' + hist : ''}</span></button>`;
-    }).join('');
-  } else html = `<p class="say">${noMark(now, sts)}</p>`;
-  put($('nowrows'), html);
-  const soon = ok.flatMap(id => TFS.map(t => [id, t, L[id].tf[t]])).filter(([, , r]) =>
-    r?.forming && r.next && !r.next.firm && (now - r.cur.from) / (r.cur.end - r.cur.from) >= .8 && isMark(r.next));
-  put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '即將定案：目前沒有快收盤、又會變成訊號的暫估。');
+  try {
+    // built once; after that only #nowhead, #nowlist and the spans inside the rows are written
+    if (!$('nowhead')) $('nowrows').innerHTML = '<p class="nhead" id="nowhead" aria-live="polite"></p><div class="nlist" id="nowlist"></div>';
+    const cands = IDS.flatMap(id => TFS.filter(t => candidate(id, t)).map(t => [id, t]));
+    if (!cands.some(([id]) => rowState(L[id]) == 'ok' && L[id].open)) {
+      put($('nowhead'), noMark(now, sts));
+      put($('nowlist'), '');
+    } else {
+      const all = cands.map(([id, t]) => stripRow(id, t, now)), rank = x => KIND.indexOf(x.k);
+      const rows = all.map((x, i) => [x, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map(p => p[0]);
+      const sig = rows.filter(x => x.k == 'sig'), shown = rows.slice(0, Math.max(4, sig.length)), more = rows.length - shown.length;
+      let head;
+      if (sig.length) {
+        let tail = '';
+        try {
+          const N = st.win == 'all' ? sigAll().in100 : null;
+          if (typeof N == 'number') tail = `過去這類訊號 100 次大約猜對 ${N} 次，${coinWord(N)}。`;
+        } catch (e) {
+          console.warn('sigAll', e);
+        }
+        head = `現在有 ${sig.length} 個訊號：${sig.map(x => `${x.name}的這根開盤預測偏${gr(x.o.p > .5)}（收綠的機率 ${pc(x.o.p)}）`).join('、')}。${tail}`;
+      } else head = rows.some(x => x.k == 'near') ? '現在沒有訊號。這很常見：通過驗證的開盤預測要離 50% 至少 5 個百分點才算；下一根暫估要等這根收盤、變成下一根的開盤預測才算數。' : '現在沒有訊號。原因寫在下面每一列。';
+      put($('nowhead'), head);
+      put($('nowlist'), shown.map(x => `<button type="button" class="hit nrow" data-m="${x.id}" data-t="${x.t}"><span class="who">${x.name}</span>` +
+        `<span class="c" id="nr-${x.id}-${x.t}-a"></span><span class="c" id="nr-${x.id}-${x.t}-b"></span><span class="meta" id="nr-${x.id}-${x.t}-m"></span></button>`).join('') +
+        (more > 0 ? `<p class="nmore">另外 ${more} 個通過驗證的組合現在沒有訊號。</p>` : ''));
+      for (const x of shown) {
+        const p = `nr-${x.id}-${x.t}-`;
+        put($(p + 'a'), x.a);
+        put($(p + 'b'), x.b);
+        put($(p + 'm'), x.m);
+      }
+    }
+  } catch (e) {
+    console.warn('strip', e);
+  }
+  try {
+    const soon = ok.flatMap(id => TFS.map(t => [id, t, L[id].tf[t]])).filter(([, , r]) =>
+      r?.forming && r.next && !r.next.firm && (now - r.cur.from) / (r.cur.end - r.cur.from) >= .8 && isMark(r.next));
+    put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '');
+  } catch (e) {
+    console.warn('soon', e);
+  }
 }
 function noMark(now, sts) {
   const failed = sts.filter(x => x == 'failed' || x == 'bad').length, loading = sts.filter(x => x == 'loading').length;
@@ -353,7 +420,7 @@ function noMark(now, sts) {
   const parts = [];
   if (near.length) parts.push(`${near.map(x => `${name(x)} ${pc(o(x).p)}`).join('、')} 離 50% 不到 5 個百分點`);
   if (none.length) parts.push(`${none.map(name).join('、')}這根算不出來`);
-  if (plain.length) parts.push(`${plain.map(name).join('、')}這根模型輸入還不齊，只有平常比例`);
+  if (plain.length) parts.push(`${plain.map(name).join('、')}這根模型輸入還不齊，只有平常的比例`);
   if (thin.length) parts.push(`${thin.map(name).join('、')}成交太少`);
   // one clause per session, so each pair is named with its own session
   const bySes = new Map();
@@ -372,7 +439,7 @@ function buildBoard() {
 }
 /* The coloured block belongs to the opening prediction of the candle open now (block = true) and to nothing else */
 const figure = (o, block = true) => o?.p == null ? '—' : block && isMark(o) ? `<mark class="${cls(o.p > .5)}">${pc(o.p)}</mark>` :
-  o.useful ? `<span class="ink">${pc(o.p)}</span>` : `<span class="soft">${pc(o.p)}</span>`;
+  o.useful ? `${SQ}<span class="ink">${pc(o.p)}</span>` : `<span class="soft">${pc(o.p)}</span>`;
 /* Why a cell has no figure, in a few characters (the detail card says it in full: nullWhy) */
 const shortWhy = (l, o) => l.flat ? '成交太少' : o?.s && Object.values(o.s).some(x => x) ? '樣本太少' : '歷史不足';
 function cellHtml(id, t, s, r, next) {
@@ -391,19 +458,21 @@ function cellHtml(id, t, s, r, next) {
     // both figures are the same plain rate: the second line stays empty (the note under the board says so once)
     if (r.open && !x.useful && !r.open.useful && r.open.p != null && pc(r.open.p) == pc(x.p)) small = '<small></small>';
     if (x.firm) return `${g}<b>${figure(x, false)}</b>${small}${tilt(x.p, .15, !x.useful)}`;
-    // the plain rate does not move with the price, so only a model figure carries 暫
-    return `${g}<b><span class="soft">${pc(x.p)}</span>${x.useful ? '<i class="tag">暫</i>' : ''}</b>${small}${tilt(x.p, .15, true)}`;
+    // the plain rate does not move with the price, so only a model figure carries 暫 (and the square)
+    return `${g}<b>${x.useful ? `${SQ}<span class="ink">${pc(x.p)}</span><i class="tag">暫</i>` : `<span class="soft">${pc(x.p)}</span>`}</b>${small}${tilt(x.p, .15, true)}`;
   }
   const p = r.now?.p;
   if (p == null) return `${g}${none(r.forming ? shortWhy(l, r.open) : r.fresh ? '等成交' : '休市')}${small}${tilt(null)}`;
-  return `${g}<b><span class="reg">${pc(p)}</span></b>${small}${tilt(p, .5, true)}`;
+  return `${g}<b><span class="soft">${pc(p)}</span></b>${small}${tilt(p, .5, true)}`;
 }
 function cellLabel(id, t, s, r) {
   const n = `${M[id].name} ${TFN[t]}`, l = L[id];
   if (s != 'ok' || !r) return `${n}：${{ loading: '讀取中', failed: '讀取失敗', bad: '讀取失敗', gap: '資料不完整' }[s] || '—'}`;
   if (t == '15m' && M[id].thin) return `${n}：成交太少，不顯示機率`;
-  const f = x => x?.p == null ? shortWhy(l, x) : pc(x.p);
-  return `${n}：這根開盤預測 ${r.open ? f(r.open) : '休市'}，這根現在 ${r.forming ? f(r.now) : '沒有進行中的 K'}，下一根${r.next?.firm ? '' : r.next?.useful ? '暫估' : '（平常比例）'} ${r.next ? f(r.next) : '等成交'}`;
+  // after every figure its own status: （通過驗證） or （只是歷史）; 這根現在 is always history
+  const f = x => x?.p == null ? shortWhy(l, x) : pc(x.p) + (x.useful ? '（通過驗證）' : '（只是歷史）');
+  const fNow = x => x?.p == null ? shortWhy(l, x) : pc(x.p) + '（只是歷史）';
+  return `${n}：這根開盤預測 ${r.open ? f(r.open) : '休市'}，這根現在 ${r.forming ? fNow(r.now) : '沒有進行中的 K'}，下一根${!r.next?.firm && r.next?.useful && r.next.p != null ? '暫估' : ''} ${r.next ? f(r.next) : '等成交'}`;
 }
 function drawRow(id) {
   const l = L[id], s = rowState(l), next = st.lv != 'now', now = clockNow(), px = $('px-' + id);
@@ -423,15 +492,71 @@ function drawView() {
   const next = st.lv != 'now';
   put($('lv'), [['next', '下一根'], ['now', '這根']].map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${next == (v == 'next')}">${n}</button>`).join(''));
   put($('btitle'), next ? '下一根收綠的機率' : '這根收綠的機率');
-  put($('how'), next ? '大字是下一根：帶「暫」的是模型暫估，收盤前會變；不帶「暫」的灰字是平常比例，不隨價格變。小字是這根開盤預測（整根不變），和大字是同一個平常比例時留空。色塊只標通過驗證、離 50% 5 個百分點以上的開盤預測。細條中間是 50%，兩端是 35% 和 65%。' :
-    '大字是這根最後收綠的機率，大多來自價格已經走掉的幅度；小字是這根開盤預測。細條中間是 50%，兩端是 0% 和 100%。');
+  // #how is not redrawn by the tick, so it may hold a term
+  put($('how'), next ? `每格的大字是${term('cur', '下一根')}收綠的機率；小字（前面寫「開盤」，手機上是「開」）是<b>這根</b>開盤時算好的預測。最左邊的小圖是這根 K 現在的樣子；底下的細條越長，離 50% 越遠。標題右邊的按鈕可以換成看「這根」。` :
+    `每格的大字是${term('cur', '這根')}最後收綠的機率，照它已經走的幅度估，全部只是歷史；小字（「開盤」或「開」）是這根開盤時算好的預測。標題右邊的按鈕可以換回「下一根」。`);
+  put($('howlong'), next ? '大字是下一根：前面有實心方塊、帶「暫」的是模型的暫時估計，這根收盤前會一直變；灰字是平常的比例，不隨價格變。小字是這根開盤預測（整根不變），和大字是同一個平常的比例時留空。色塊只標訊號：通過驗證、而且離 50% 至少 5 個百分點的開盤預測。細條中間是 50%，兩端是 35% 和 65%。' :
+    '大字是這根最後收綠的機率，大多來自價格已經走掉的幅度，只是歷史；小字是這根開盤預測。細條中間是 50%，兩端是 0% 和 100%。');
 }
+/* The first line of 可以信多少 (#livesub), its list (#trustl) and the one-column sentence (#whattrust).
+   Each part is drawn inside its own try/catch: on an error the static text of index.html stays. */
 function drawLiveSub() {
-  const sig = [['BTC', '比特幣'], ['XAU', '其他 9 個標的']].flatMap(([id, n]) => TFS.flatMap(t => {
-    const rs = RS.filter((_, i) => model(id, t).regions?.[i]?.[4]);
-    return candidate(id, t) ? [`${n} ${TFN[t]}${rs.length ? `（${rs.join('、')}）` : ''}`] : [];
-  }));
-  put($('livesub'), sig.length ? `通過驗證（${WN[st.win]}期間的模型）：${sig.join('、')}。其他是平常的比例。` : `${spanName(st.win)}的模型沒有一個通過驗證，表上都是平常的比例。`);
+  let pairs = [], N = null;
+  try {
+    pairs = [['BTC', '比特幣'], ['XAU', '其他 9 個標的']].flatMap(([id, n]) => TFS.filter(t => candidate(id, t)).map(t =>
+      ({ name: `${n} ${TFN[t]}`, ses: RS.filter((_, i) => model(id, t).regions?.[i]?.[4]) })));
+    put($('livesub'), pairs.length ? `${vt(true)}的只有：${pairs.map(p => p.name).join('、')}${st.win != 'all' ? `（${WN[st.win]}期間的模型）` : ''}。` :
+      `${spanName(st.win)}的模型沒有一個通過驗證，表上的數字都只是歷史。`);
+  } catch (e) {
+    console.warn('livesub', e);
+    return;     // which pairs pass is not known: every static sentence stays
+  }
+  try {
+    N =st.win == 'all' ? sigAll().in100 : null;
+  } catch (e) {
+    N = null;
+  }
+  const names = pairs.map(p => p.name).join('、'), hasN = st.win == 'all' && typeof N == 'number';
+  try {
+    put($('whattrust'), !pairs.length ? `可以信多少：${spanName(st.win)}的模型沒有一個通過驗證，表上的數字都${vt(false)}。` :
+      hasN ? `可以信多少：${vt(true)}的只有${names}；有訊號時 100 次大約猜對 ${N} 次，${coinWord(N)}。其他都${vt(false)}。` :
+      `可以信多少：${vt(true)}的只有${names}，也只有一點預測力；其他都${vt(false)}。`);
+  } catch (e) {
+    console.warn('whattrust', e);
+  }
+  const items = [], item = (f, or) => {
+    try {
+      const h = f();
+      if (h) items.push(h);
+    } catch (e) {
+      console.warn('trustl', e);
+      if (or) items.push(or);
+    }
+  };
+  const fallback = `${vt(true)} 的數字才有一點預測力；有多準，看「驗證」頁。`;
+  if (pairs.length) item(() => st.win != 'all' ? '這段期間的模型沒有分開算「猜對幾次」；改回「全部」才有。' :
+    hasN ? `${vt(true)} 有訊號時，100 次大約猜對 ${N} 次（拿模型沒看過的資料來考，只算通過驗證的時段），${coinWord(N)}。` : fallback, fallback);
+  item(() => {
+    const split = pairs.filter(p => p.ses.length);
+    if (!split.length) return '';
+    const one = split.length == pairs.length && split.every(p => p.ses.join() == split[0].ses.join());
+    return `只在這些 ${term('ses')} 才算：${one ? split[0].ses.join('、') : split.map(p => `${p.name}：${p.ses.join('、')}`).join('；')}。`;
+  });
+  item(() => {
+    const all = IDS.length * TFS.length, can = IDS.reduce((a, id) => a + TFS.filter(t => candidate(id, t)).length, 0);
+    return can ? `${vt(false)} 表上一共 ${all} 格，其他 ${all - can} 格只是歷史，大多接近一半一半。` : `${vt(false)} ${all} 格都只是歷史。`;
+  });
+  if (pairs.length) item(() => {
+    if (!D.strategy?.all || typeof KStrat == 'undefined') return '';
+    const A = KStrat.tally('all');
+    if (!A?.length) return '';
+    return A.some(r => r.F[1] > 0) ? '照訊號交易的回測結果，看「策略」頁。' : `照訊號交易，${A.length} 組回測扣掉手續費後沒有一組賺錢。`;
+  });
+  try {
+    if (items.length) put($('trustl'), items.map(h => `<li>${h}</li>`).join(''));
+  } catch (e) {
+    console.warn('trustl', e);
+  }
 }
 
 /* ---- the detail card ---- */
@@ -462,8 +587,8 @@ function nullWhy(l, o) {
   if (l.flat) return '這個合約最近幾乎沒有成交，算不出來';
   return o && o.s && Object.values(o.s).some(x => x) ? '這段期間樣本太少' : 'OKX 上的 K 線還不夠長，算不出來';
 }
-function line(label, fig, why, extra = '') {
-  return `<div class="three"><p class="lab">${label}</p><p class="fig">${fig}</p><p class="why">${why}</p>${extra}</div>`;
+function line(key, label, fig, why, extra = '') {
+  return `<div class="three" data-num="${key}"><p class="lab">${label}</p><p class="fig">${fig}</p><p class="why">${why}</p>${extra}</div>`;
 }
 function drawDetail() {
   if (!$('live') || $('live').hidden) return;
@@ -494,34 +619,39 @@ function drawDetail() {
     put($('match'), '');
     return;
   }
-  const rows = [];
-  // 這根開盤預測
-  if (r.open) {
-    rows.push(line('這根開盤預測', r.open.p == null ? '<span class="soft">—</span>' : figure(r.open),
-      r.open.p == null ? nullWhy(l, r.open) : `${statusOf(id, t, r.open)}。這根開盤時用已收完的 K 算好，整根不變；「驗證」頁的實際紀錄記的就是它${st.win == 'all' ? '' : '（只記「全部」期間）'}。`));
-  } else rows.push(line('這根開盤預測', '<span class="soft">—</span>', `${closedText(id, now)}，沒有進行中的 K。`));
-  // 這根現在
+  // three rows in time order: ① the opening prediction, ② now, ③ the next candle; each says its status (section F)
+  const rows = [], dash = '<span class="soft">—</span>', per = st.win == 'all' ? '' : '（只記「全部」期間）';
+  const ses = o => o.reg == null ? '' : RG[o.reg];
+  // ① 這根開盤預測
+  const o = r.open;
+  if (o) {
+    const q = '<b class="q">這根開盤時算好的機率，整根不變。</b>', rec = `「驗證」頁的實際紀錄記的就是這個數字${per}。`;
+    rows.push(line('open', `① 這根開盤預測${o.p == null ? '' : vt(o.useful)}`, o.p == null ? dash : figure(o),
+      o.p == null ? nullWhy(l, o) : isMark(o) ? `${q}${ses(o)}通過驗證，而且離 50% 至少 5 個百分點，所以是訊號。${rec}` :
+      o.useful ? `${q}${ses(o)}通過驗證，但離 50% 不到 5 個百分點，不算訊號。${rec}` : `${q}${statusOf(id, t, o)}。${rec}`));
+  } else rows.push(line('open', '① 這根開盤預測', dash, `${closedText(id, now)}，沒有進行中的 K。`));
+  // ② 這根現在: always 只是歷史
   if (r.forming) {
     const c = r.now, err = c?.n ? Math.max(1, Math.round(50 * (([a, b]) => b - a)(ci(c.p * c.n, c.n)))) : null;
     const months = Math.max(1, Math.round((D.end - FORMING_FROM()) / (30 * K.DAY)));
     const span15 = t == '15m' ? `15 分的這個機率只用 ${tpe(FORMING_FROM(), { month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K。` : '';
     const mv = moveLeft(l, t, r.cur, now);
-    rows.push(line('這根現在', c ? `<span class="reg">${pc(c.p)}</span>` : '<span class="soft">—</span>',
-      c ? `依這根到現在走的幅度；還有 ${left(r.cur.end - now)}收盤，收盤時定案。${err ? `參考約 ${num(c.n)} 根，誤差約 ±${err} 個百分點。` : ''}${span15}` : `這段期間樣本太少；還有 ${left(r.cur.end - now)}收盤。`,
-      mv ? `<p class="why">從這個時刻到收盤，最近 ${mv.n} 根同一時刻之後平均還走 ${mv.bp.toFixed(1)} bp（不分方向）。</p>` : ''));
-  } else rows.push(line('這根現在', '<span class="soft">—</span>', r.fresh ? '這根剛開始，還沒有成交。' : '沒有進行中的 K。'));
-  // 下一根
-  const x = r.next;
-  if (!x) rows.push(line('下一根暫估', '<span class="soft">—</span>', '等這根第一筆成交後才能估。'));
-  else if (x.firm) rows.push(line('開盤後第一根', x.p == null ? '<span class="soft">—</span>' : figure(x, false),
-    x.p == null ? nullWhy(l, x) : `${statusOf(id, t, x)}。用已收完的 K 算好，${left(x.at - now)}後開盤時就是那根的開盤預測。`));
-  else if (x.p != null && !x.useful) rows.push(line('下一根', `<span class="soft">${pc(x.p)}</span>`,
-    `下一根${x.reg == null ? '' : `在${RG[x.reg]}，`}沒有通過驗證，這是平常的比例，不隨價格變；這根收盤時定案，成為下一根的開盤預測。`));
-  else rows.push(line('下一根暫估 <i class="tag">暫</i>', x.p == null ? '<span class="soft">—</span>' : `<span class="soft">${pc(x.p)}</span>`,
-    x.p == null ? nullWhy(l, x) : `把這根當成現在就收盤來算，價格一動就變；這根收盤時定案，成為下一根的開盤預測。下一根${x.reg == null ? '' : `在${RG[x.reg]}，`}${x.useful ? '通過驗證' : '沒有通過驗證，這是平常的比例'}。`));
-  const what = desc ? `<p class="note">${r.forming ? '這根目前是' : '最後一根是'}${SH[desc.shape]}（${gr(desc.g)}），連續 ${run(desc.streak, 99)}，在${CT[desc.ctx]}，大小是平常的${SZ[desc.size]}。</p>` :
+    rows.push(line('now', `② 這根現在${c ? vt(false) : ''}`, c ? `<span class="soft">${pc(c.p)}</span>` : dash,
+      c ? `<b class="q">照這根已經走的幅度，過去同樣情況最後收綠的比例。</b>它不是預測：價格已經走了一段，所以它常常離 50% 很遠，不代表模型改變看法。還有 ${left(r.cur.end - now)}收盤，收盤時定案。${err ? `參考約 ${num(c.n)} 根，誤差約 ±${err} 個百分點。` : ''}${span15}` : `這段期間樣本太少；還有 ${left(r.cur.end - now)}收盤。`,
+      mv ? `<p class="why">從現在到收盤，最近 ${mv.n} 根同一時刻之後，價格平均還會再動 ${asPct(mv.bp)}（不分漲跌）。</p>` : ''));
+  } else rows.push(line('now', '② 這根現在', dash, r.fresh ? '這根剛開始，還沒有成交。' : '沒有進行中的 K。'));
+  // ③ 下一根
+  const x = r.next, inNext = x => `下一根${x.reg == null ? '' : `在${RG[x.reg]}，`}`;
+  if (!x) rows.push(line('next', '③ 下一根暫估', dash, '等這根第一筆成交後才能估。'));
+  else if (x.firm) rows.push(line('next', `③ 開盤後第一根${x.p == null ? '' : vt(x.useful)}`, x.p == null ? dash : figure(x, false),
+    x.p == null ? nullWhy(l, x) : `<b class="q">下一根開盤時就會用的機率。</b>${statusOf(id, t, x)}。用已收完的 K 算好，${left(x.at - now)}後開盤時就是那根的開盤預測。`));
+  else if (x.p != null && !x.useful) rows.push(line('next', `③ 下一根${vt(false)}`, `<span class="soft">${pc(x.p)}</span>`,
+    `<b class="q">下一根收綠的機率。</b>${inNext(x)}沒有通過驗證，這是平常的比例，不隨價格變。`));
+  else rows.push(line('next', `③ 下一根暫估 <i class="tag">暫</i>${x.p == null ? '' : vt(true)}`, x.p == null ? dash : `${SQ}<span class="ink">${pc(x.p)}</span>`,
+    x.p == null ? nullWhy(l, x) : `<b class="q">把這根當成現在就收盤，下一根收綠的機率。</b>價格一動就變；這根收盤時定案，變成下一根的開盤預測。${inNext(x)}通過驗證。`));
+  const what = desc ? `<p class="note">模型看到的這根：${SH[desc.shape]}（${gr(desc.g)}），連續 ${run(desc.streak, 99)}，在${CT[desc.ctx]}，大小是平常的${SZ[desc.size]}。</p>` :
     `<p class="note">${l.flat ? '這個合約最近幾乎沒有成交。' : 'OKX 上的歷史 K 線不足。'}</p>`;
-  put($('detail'), head + what + rows.join(''));
+  put($('detail'), head + '<p class="order">依時間先後：① 這根開盤時　② 現在　③ 這根收盤後</p>' + rows.join('') + what);
   drawMatch(m, r, t, desc);
 }
 /* Past cases that look like now, for this market, this market in this session and all ten */

@@ -36,7 +36,7 @@ function drawStats() {
   // no candle at all in this market, session and period (輝達 in 亞洲盤): no plain rate to give
   const none = sub != 'forming' && sub != 'sessions' && ![...Array(17).keys()].some(i => at(mk, win, 'streak|' + used, i, zs).n);
   const usual = sub == 'forming' || sub == 'sessions' || none ? '' : `，平常收綠 ${pc(base(mk, win, used, zs))}`;
-  put($('scope'), parts.join('・') + usual + '。' + (short.length && sub != 'forming' ? `15 分資料不滿${WN[win]}：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''));
+  put($('scope'), '你現在看的是：' + parts.join('・') + usual + '。' + (short.length && sub != 'forming' ? `15 分資料不滿${WN[win]}：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''));
   drawStreaks(b, z);
   drawShape(b, z);
   drawHeat();
@@ -101,7 +101,7 @@ function drawHeat() {
   put($('combo'), `<h3>${TFN[p]}連續 ${run(y - 4, 4)}，${TFN[c]}連續 ${run(x - 5, 5)}${z == 'all' ? '' : `，${RG[z]}`}</h3>` +
     `<p class="big">${share(q)}</p><p>下一根 ${TFN[c]}收綠。和平常的 ${pc(b)} 比：${vtag(sel ? sel.mk : 'few')}。</p>` +
     `<table class="rows mini">${grid([{ h: '期間', k: 1 }, { h: '收綠', k: 1, n: 1 }, { h: '次數', n: 1 }, { h: '每筆平均', n: 1 }], prow)}</table>`);
-  put($('heatnote'), FDR + (z == 'all' || bySession(c) ? '' : ''));
+  put($('heatnote'), '格子的底色只表示這個比例離平常的比例多遠（綠底比較常收綠、紅底比較常收紅），只是歷史，不是訊號。' + FDR);
   showPicked();
 }
 /* On a narrow screen the heat table scrolls sideways: bring the chosen cell into view (past the sticky row names) */
@@ -162,7 +162,7 @@ function drawSessions() {
     { h: '時段', k: 1 },
     { h: '和前一根同色', k: 1, n: 1 },
     { h: '判斷', k: 1 },
-    ...(mk == 'ALL' ? [] : [{ h: '驗證', k: 1 }]),
+    ...(mk == 'ALL' ? [] : [{ h: '即時頁模型的驗證', k: 1, l: '模型驗證' }]),
     { h: '一根的高低差', n: 1, l: '高低差' },
     { h: '連 3 根以上後再同色', n: 1, l: '連 3 根後' },
     { h: '次數', n: 1 },
@@ -236,7 +236,7 @@ function drawStrategy() {
   const hold = D.rules.rows.filter(r => r.hold), top = hold.slice(0, 20);
   put($('rules'), grid([
     { h: '條件', k: 1 },
-    { h: '下一根偏', k: 1 },
+    { h: '下一根明顯偏', k: 1 },
     { h: '較新資料', k: 1, n: 1 },
     { h: '較舊資料', n: 1 },
     { h: '同方向的標的', n: 1, l: '同方向' },
@@ -245,7 +245,7 @@ function drawStrategy() {
     const up = r.z > 0, f = p => pc(up ? p : 1 - p), all = r.each.filter(x => x[0] >= 20), same = all.filter(([n, g]) => up ? g * 2 > n : g * 2 < n).length;
     return [ruleName(r.key, r.i), `<strong class="${cls(up)}">${gr(up)}</strong>`, f(r.p[0]), f(r.p[1]), `${same} / ${all.length}`, bp((up ? 1 : -1) * (r.r[0] * r.n[0] + r.r[1] * r.n[1]) / (r.n[0] + r.n[1]))];
   }), '目前沒有在兩段資料都成立的規律。'));
-  put($('rn'), `檢定了 ${num(D.rules.tested)} 種條件，較新資料裡有 ${num(D.rules.found)} 種明顯偏離，其中 ${num(hold.length)} 種在較舊資料也成立；列出證據最強的 ${top.length} 種。每筆平均是順著規律方向，還沒扣手續費（OKX 市價進出一趟約 10 bp）。`);
+  put($('rn'), `檢定了 ${num(D.rules.tested)} 種條件，較新資料裡有 ${num(D.rules.found)} 種明顯偏離，其中 ${num(hold.length)} 種在較舊資料也成立；列出證據最強的 ${top.length} 種。「較新資料」「較舊資料」是下一根收成第二欄那個顏色的比例（寫「紅」的列是收紅的比例，不是收綠）；這裡是 10 個標的合起來算，統計頁可以只看一個標的，所以數字會不同。每筆平均是順著規律方向，還沒扣手續費（OKX 市價進出一趟約 10 bp）。`);
   drawHand();
 }
 function drawHand() {
@@ -278,26 +278,45 @@ function drawHand() {
 const list = a => a.length ? a.join('、') : '沒有';
 function drawCheck() {
   const good = TFS.filter(t => D.model.BTC[t].useful), more = TFS.filter(t => D.model.rest[t].useful);
-  put($('find'), `比特幣通過驗證的時間軸：${list(good.map(t => TFN[t]))}；方向是漲多偏紅、跌多偏綠，幅度小於手續費。` +
-    (more.length ? `其他 9 個標的通過驗證的：${list(more.map(t => TFN[t]))}。` : '其他 9 個標的的下一根都接近五五波。'));
+  // the passing models, in the order this table lists them; k of them, and the others are 只是歷史
+  const ok = [...good.map(t => ['BTC', t]), ...more.map(t => ['rest', t])], k = ok.length, others = TFS.length * 2 - k;
+  // #find: each part on its own, so one odd field leaves the other sentences in place
+  const parts = [];
+  const add = f => { try { const s = f(); if (s) parts.push(s); } catch (e) { console.warn('views.js: #find', e); } };
+  if (!k) add(() => `目前沒有模型通過驗證：表上所有數字都${vt(false)}。`);
+  else {
+    add(() => `${vt(true)}的只有：${ok.map(modelName).join('、')}。`);
+    add(() => {
+      const N = sigAll().in100;
+      return N == null ? '' : `有訊號時，100 次大約猜對 ${N} 次，${coinWord(N)}（${k > 1 ? `${k} 個模型合起來，` : ''}只算通過驗證的時段；每個模型各自的數字在下面「到底多準？」）。`;
+    });
+    add(() => good.length ? '訊號的方向多半是：漲多了之後偏紅、跌多了之後偏綠。' : '');
+    add(() => {
+      if (typeof KStrat == 'undefined') return '';
+      const A = KStrat.tally('all');
+      return !A.length ? '' : A.some(r => r.F[1] > 0) ? '照訊號交易的回測結果見「策略」。' : '照訊號交易的回測，扣掉手續費後沒有一組賺錢（見「策略」）。';
+    });
+    add(() => others > 0 ? `${vt(false)}：其他 ${others} 個模型沒有通過，它們的數字只是過去的比例。（模型一共 ${TFS.length * 2} 個：比特幣每個時間軸一個，其他 9 個標的每個時間軸合用一個；即時表的 40 格就是由它們算的。）` : '');
+  }
+  put($('find'), parts.join(''));
   put($('cal'), grid([
-    { h: '下一根', k: 1 },
-    { h: '猜對方向', k: 1, n: 1 },
+    { h: '模型', k: 1 },
     { h: '驗證', k: 1 },
+    { h: '每一根都猜，猜對', n: 1, l: '每根都猜' },
     { h: '驗證次數', n: 1 },
     { h: '最有把握的 10%', n: 1, l: '最有把握 10%' },
     { h: '其每筆平均', n: 1, l: '每筆平均' },
   ], ['BTC', 'rest'].flatMap(g => TFS.map(t => {
     const { check: c, useful } = D.model[g][t];
-    return [modelName([g, t]), pc(c.hit), useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', num(c.n), pc(c.top_hit), bp(c.top_bps)];
+    return [modelName([g, t]), useful ? vt(true) : '<span class="soft">沒有通過</span>', pc(c.hit), num(c.n), pc(c.top_hit), bp(c.top_bps)];
   }))));
   const bins = D.model.BTC['15m'].check.bins.filter(b => b[1] >= 100);
-  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。「通過驗證」的標準見上面「機率怎麼算」，每天重算；沒通過的不會在即時表標色塊。報酬還沒扣手續費。`);
+  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。「通過驗證」的標準見「機率是怎麼算的？」，每天重算；沒通過的在即時表只是歷史，不會有色塊。最後一欄的單位是 ${term('bp')}（1 bp = 0.01%），還沒扣手續費。`);
   put($('luck'), grid([
     { h: '期間', k: 1 },
-    { h: '達到 70% 的格子', k: 1, n: 1 },
-    { h: '隨機時的期望', n: 1 },
-    { h: '隨機時 90% 範圍', n: 1 },
+    { h: '達到 70% 的格子', n: 1, l: '達到 70%' },
+    { h: '沒有規律時碰巧會有', n: 1, l: '碰巧會有' },
+    { h: '碰巧的 90% 範圍', n: 1, l: '碰巧的範圍' },
   ], WS.filter(w => D.luck[w]).map(w => {
     const l = D.luck[w];
     return [WN[w], `<strong>${num(l.real)}</strong> / ${num(l.tested)}`, num(Math.round(l.sim)), `${num(l.lo)} 到 ${num(l.hi)}`];
@@ -311,6 +330,21 @@ function drawCheck() {
 function drawRecord() {
   const R = window.KRECORD, { mk, tf } = st;
   $('recbody').hidden = !R?.since;
+  for (const id of ['recsum', 'recpick']) if ($(id)) $(id).hidden = !R?.since;
+  // #recsum: the whole log, every market and timeframe; the two menus below do not change it
+  if (R?.since && $('recsum')) {
+    try {
+      const tot = f => R.groups.filter(f).reduce((z, g) => ({ n: z.n + g[5], g: z.g + g[6] }), { n: 0, g: 0 });
+      const a = tot(() => true), v = tot(g => g[3] == 1), s = tot(g => g[4] == 1), apart = Array.isArray(R.late);
+      put($('recsum'), `到目前為止，${apart ? '準時記下、而且' : ''}已經對完答案的預測共 <strong>${num(a.n)}</strong> 筆，猜對 ${num(a.g)} 筆（全部標的、全部時間軸）。` +
+        `其中${vt(true)}的 ${num(v.n)} 筆，猜對 ${num(v.g)} 筆；當中有訊號的 ${num(s.n)} 筆，猜對 ${num(s.g)} 筆。` +
+        (apart && R.late[0] > 0 ? `另外 ${num(R.late[0])} 筆是晚記下的，分開算，不在上面的數字裡。` : '') +
+        (v.n < 600 ? '通過驗證的還不到 600 筆，現在不能下結論。' : ''));
+    } catch (e) {
+      console.warn('views.js: #recsum', e);
+      put($('recsum'), '');
+    }
+  }
   if (!R?.since) {
     put($('recn'), CLOUD() ? '還沒有紀錄。雲端每 15 分鐘記一次，下一根 K 開始時會記下第一筆。' : '還沒有紀錄。關掉 start.bat 的視窗再重新開啟，下一次更新就會開始記。');
     return;
@@ -320,7 +354,7 @@ function drawRecord() {
   const sum = f => mine.filter(f).reduce((z, g) => ({ n: z.n + g[5], g: z.g + g[6], e: z.e + g[7], r: z.r + g[8] }), { n: 0, g: 0, e: 0, r: 0 });
   const done = sum(() => true);
   put($('recn'), `${when(R.since)} 起，${mname(mk)}已對完 <strong>${num(done.n)}</strong> 筆（「全部」期間的模型）。` +
-    (R.kept != null && R.kept < .995 ? `15 分 K 記到 ${Math.floor(R.kept * 100)}%，其餘是${CLOUD() ? ' GitHub 的排程晚了或漏跑時' : '更新器沒開時'}。` : ''));
+    (R.kept != null && R.kept < .995 ? `15 分 K 記到 ${Math.floor(R.kept * 100)}%，其餘是${CLOUD() ? ' GitHub 的排程晚了或漏跑時' : '自動更新沒開時'}。` : ''));
   const md = D.model[mk == 'BTC' ? 'BTC' : 'rest'][tf];
   const byRegion = s => {
     const items = bySession(tf) ? RG.map((t, i) => [t, sum(g => g[1] == tf && g[3] == s && g[2] == i)]).filter(x => x[1].n) : [];
@@ -330,9 +364,11 @@ function drawRecord() {
     return legend('照機率應該猜對的比例', '筆') + axis + items.map(row).join('') + (items.length ? '<div class="gap"></div>' : '') + row([bySession(tf) ? '全部時段' : '不分時段', all]);
   };
   const sig = byRegion(1), off = byRegion(0);
+  // the sentence about the line in the charts is not shown under two empty charts
+  if ($('recaxisnote')) $('recaxisnote').hidden = !sig && !off;
   const why = mk == 'ALL' ? '通過驗證的標的和時段才會有。' : md.useful ? '通過驗證的時段才會有。' : `${mname(mk)} ${TFN[tf]}目前沒有通過驗證，所以不會有。`;
   put($('recsig'), sig || `<p class="empty">${mname(mk)} ${TFN[tf]}還沒有對完的通過驗證預測。${why}</p>`);
-  put($('recoff'), off || `<p class="empty">${mname(mk)} ${TFN[tf]}還沒有對完的平常比例。</p>`);
+  put($('recoff'), off || `<p class="empty">${mname(mk)} ${TFN[tf]}這一類還沒有對完的紀錄。</p>`);
   const cells = c => c.n ? [`<span class="${few(c.n)}">${share(c)}</span>`, num(c.n)] : ['—', '0'];
   put($('rech'), `各時間軸合計（${mname(mk)}）`);
   const trows = TFS.map(t => {
@@ -347,8 +383,8 @@ function drawRecord() {
     { h: '順著猜每筆平均', n: 1, l: '每筆平均' },
     { h: '有訊號猜對', n: 1, l: '訊號' },
     { h: '筆數', n: 1, l: '訊號筆數' },
-    { h: '平常比例猜對', n: 1, l: '平常比例' },
-    { h: '筆數', n: 1, l: '平常筆數' },
+    { h: '只是歷史猜對', n: 1, l: '只是歷史' },
+    { h: '筆數', n: 1, l: '歷史筆數' },
   ], trows, `${mname(mk)}還沒有對完的紀錄。`));
   put($('recl'), `最近的預測（${mname(mk)}，${TFN[tf]}）`);
   const last = R.last.filter(x => (mk == 'ALL' || x[0] == mk) && x[1] == tf).slice(0, 24);
@@ -374,8 +410,8 @@ function drawData() {
   const bi = D.markets.findIndex(m => m.id == 'BTC');
   put($('mkts'), grid([
     { h: '標的', k: 1 },
-    { h: '15 分資料', k: 1, n: 1, l: '15 分' },
-    { h: '1 小時資料', n: 1, l: '1 小時' },
+    { h: '15 分資料', n: 1, l: '15 分資料' },
+    { h: '1 小時資料', n: 1, l: '1 小時資料' },
     { h: '過去一年漲跌', n: 1, l: '一年漲跌' },
     { h: '和比特幣日漲跌相關', n: 1, l: '和比特幣相關' },
     { h: 'OKX 與原市場 1 小時同色', n: 1, l: 'OKX 與原市場同色' },

@@ -1,0 +1,83 @@
+/* The newcomer layout: numbered tabs, marks, section furniture, folds, the first three blocks of 即時, terms.
+   Loaded after the inline style of index.html; uses its tokens only. Owner: stream F. */
+/* top bar */
+.views a{flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.25}
+.views .tn{display:flex;align-items:center;gap:6px}
+.views .tn i{font-style:normal;font-size:11px;line-height:15px;min-width:16px;text-align:center;border:1px solid var(--line);border-radius:3px;color:var(--soft)}
+.views a[aria-current] .tn i{border-color:var(--mark);color:var(--ink)}
+.views small{font-size:11px;white-space:nowrap}
+.views a.seen .tn::after{content:"";flex:none;width:4px;height:8px;margin:-2px 0 0 1px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+@media(max-width:900px){.long{display:none}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}
+ .side a,.side button{min-height:44px}.views{order:3;flex:0 0 100%;gap:0;justify-content:space-between}
+ .views a{min-height:44px;min-width:48px;align-items:center}}
+@media(max-width:760px){.views small{font-size:10px}}
+@media(max-width:380px){.side{gap:10px}}
+/* marks */
+.sq{display:inline-block;flex:none;width:7px;height:7px;margin-right:5px;border:1px solid var(--soft);vertical-align:1px}
+.sq.v{background:var(--ink);border-color:var(--ink)}
+.vt{display:inline-block;font-size:12px;line-height:18px;font-weight:400;color:var(--soft);white-space:nowrap}
+.vt::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border:1px solid var(--soft);vertical-align:1px}
+.vt.v{font-weight:600;color:var(--ink)}.vt.v::before{background:var(--ink);border-color:var(--ink)}
+/* section furniture */
+.read{margin-top:8px;font-size:13px;color:var(--soft)}
+.read .rk{display:inline-block;margin-right:8px;padding:0 5px;border:1px solid var(--line);border-radius:3px;font-size:11px;line-height:16px;font-weight:400}
+.next{max-width:none;margin-top:40px;padding-top:10px;border-top:1px solid var(--rule);text-align:right}
+.next a{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:600;text-decoration:none}
+.next a::after{content:"→";color:var(--mark)}.next a:hover{text-decoration:underline}
+.next small{font-size:12px;font-weight:400;color:var(--soft)}
+.closing+.next{margin-top:12px;border-top:0}
+.more{color:var(--soft);text-underline-offset:3px}.more:hover{color:var(--ink)}
+.btn{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:none;white-space:nowrap}.btn:hover{background:var(--raised)}
+.pickrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;max-width:none;margin-top:12px;font-size:13px;color:var(--soft)}
+.pickrow label{display:flex;align-items:center;gap:6px}
+.warn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-top:12px;padding:10px 14px;background:var(--surface);border:1px solid var(--mark);border-radius:6px}
+.warn p{max-width:none}
+.sumbox{max-width:900px;margin-top:14px;padding:14px 20px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.sumbox h2{font-size:15px}.sumbox ul{margin-top:8px}.sumbox .note{margin-top:8px}
+#fixnote{flex:1 1 100%;max-width:none;font-size:12px;color:var(--soft)}
+.gloss dt{scroll-margin-top:110px}
+@media(max-width:760px){#fixnote{grid-column:1/3}.btn,.pickrow select{min-height:44px}.sumbox{padding-inline:14px}}
+/* folds */
+details.fold>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;min-height:44px;padding:10px 0;cursor:pointer;list-style:none;border-top:1px solid var(--rule)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"";flex:none;align-self:center;width:0;height:0;border:5px solid transparent;border-left-color:var(--soft);margin-right:-4px}
+details.fold[open]>summary::before{border-left-color:transparent;border-top-color:var(--soft);margin:5px 1px 0 0}
+details.fold>summary:hover{background:var(--raised)}
+details.fold>summary h2,details.fold>summary h3{margin:0}
+details.fold>summary .sum{flex:1 1 22em;font-size:13px;font-weight:400;color:var(--soft)}
+details.fold.group:not([open]){border-bottom:1px solid var(--rule)}
+details.fold.group+details.fold.group{margin-top:0}
+.foot details.fold>summary{min-height:32px;padding:4px 0;border-top:0;color:var(--ink)}
+.foot details.fold+details.fold>summary{border-top:1px solid var(--rule)}
+.foot details.fold>p{margin:4px 0 8px}
+@media(max-width:760px){.foot details.fold>summary{min-height:44px}}
+/* the first three blocks, the day bar caption, the card heads */
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:14px}
+.intro>*{margin-top:0;padding:10px 20px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.intro h2{font-size:15px}
+details.what>summary{min-height:28px;padding:0;border-top:0}details.what>summary:hover{background:none}
+details.what>p{margin-top:6px}
+.trust .lead{margin-top:6px}.tl{list-style:none;padding:0;max-width:none;margin-top:8px}.tl li{font-size:13px}.tl li+li{margin-top:6px}
+.trust .note{margin-top:8px}.links{display:flex;flex-wrap:wrap;gap:2px 16px;max-width:none;margin-top:6px;font-size:13px}
+.state>span:last-child{text-align:right}#soon:empty{display:none}
+.daylab{margin-top:14px}.daylab+.day{margin-top:6px}
+.card>.key,.card>.read{max-width:none;padding:0 20px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:12px;color:var(--soft)}
+.key mark{font-size:11px;line-height:16px;padding:0 4px;margin-right:3px}.key .tag{margin:0 4px 0 0}
+.card>.read{margin:6px 0 4px}#sidelead{padding-top:12px}
+@media(max-width:1160px){.intro{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:760px){.intro>*{padding-inline:14px}details.what>summary{min-height:44px}details.what>summary::before{align-self:flex-start;margin-top:.6em}.card>.key,.card>.read{padding-inline:12px}}
+/* terms and their explanation */
+button.term{display:inline;padding:3px 0;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:inherit;cursor:help;text-decoration:underline dotted var(--soft);text-underline-offset:3px}
+button.term:hover,button.term[aria-expanded=true]{text-decoration-color:var(--mark)}
+.tip{position:absolute;z-index:20;width:min(340px,calc(100vw - 16px));padding:12px 14px;background:var(--raised);border:1px solid var(--mark);border-radius:6px;font-size:13px}
+.tip b{display:block;font-size:14px;margin-bottom:4px}.tip p{max-width:none}
+.tipfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+@media(max-width:760px){.tip{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto}}
+/* the first block's small lines: route memory, the one-column trust sentence, the hint */
+details.what>summary .sum{flex:0 0 auto;margin-left:auto;font-size:12px}
+.onecol{display:none}
+#routeline,details.what>.hint{font-size:13px;color:var(--soft)}
+#routeline a{color:var(--ink)}
+@media(max-width:1160px){.onecol{display:block}}
+@media(max-width:760px){.whatmore{display:none}}

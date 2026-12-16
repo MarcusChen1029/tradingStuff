@@ -79,7 +79,7 @@ function drawRecLate() {
   if (!Array.isArray(R.late)) parts.push('這份紀錄沒有分開晚記下的筆數。');
   else {
     const [n, done, right] = R.late;
-    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（更新器剛重開或漏跑，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
+    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（${CLOUD() ? 'GitHub 的排程晚了' : '更新器剛重開或漏跑'}，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
   }
   put(el, parts.join(''));
 }

@@ -32,6 +32,8 @@ const GN = { BTC: '比特幣', rest: '其他 9 個標的' };
 const modelName = ([g, t]) => GN[g] + (/^\d/.test(TFN[t]) ? ' ' : '') + TFN[t];
 // the 5-minute bars behind the 15m 「這根」 odds start here (analyze.py; a later stats file may say so itself)
 const FORMING_FROM = () => D.since15 ?? D.forming_from ?? Date.UTC(2026, 8, 16);
+// the copy on GitHub is kept up to date by a schedule there, not by start.bat (analyze.py marks its stats file)
+const CLOUD = () => !!D.cloud;
 const prior = t => '上一根' + TFN[t].replace(/^\d/, ' $&');
 const periods = () => ['all', ...WS];
 const spanName = w => w == 'all' ? '全部期間' : '過去' + WN[w];

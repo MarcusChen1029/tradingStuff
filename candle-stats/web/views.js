@@ -312,7 +312,7 @@ function drawRecord() {
   const R = window.KRECORD, { mk, tf } = st;
   $('recbody').hidden = !R?.since;
   if (!R?.since) {
-    put($('recn'), '還沒有紀錄。關掉 start.bat 的視窗再重新開啟，下一次更新就會開始記。');
+    put($('recn'), CLOUD() ? '還沒有紀錄。雲端每 15 分鐘記一次，下一根 K 開始時會記下第一筆。' : '還沒有紀錄。關掉 start.bat 的視窗再重新開啟，下一次更新就會開始記。');
     return;
   }
   // groups: [market, timeframe, session, signal, marked, candles, right, right if the odds are exact, return, flat]

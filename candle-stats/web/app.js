@@ -261,6 +261,11 @@ $('pair').onclick = e => {
 };
 
 /* ---- start ---- */
+// two fixed sentences of the page name start.bat; on the GitHub copy a schedule does that work
+if (CLOUD()) {
+  put($('recgap'), 'GitHub 的排程晚了或漏跑的那幾根不會記，也不會事後補。');
+  put($('runby'), '由 GitHub 上的排程每 15 分鐘跑一次，有時會晚幾分鐘');
+}
 loadState();
 fixState();
 save();
@@ -277,7 +282,7 @@ setInterval(retryDue, 1000);
 setInterval(() => {
   if (!pushed() && !document.hidden) syncAll(IDS.filter(i => L[i].ready));      // only while the push feed is down
 }, 15000);
-setInterval(refresh, 10000);
+setInterval(refresh, CLOUD() ? 60000 : 10000);      // the GitHub copy changes once per 15 minutes: ask its server less often
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   resync();

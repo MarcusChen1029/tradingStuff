@@ -65,7 +65,7 @@ session of BTC 15m and 1h.
 What simple trades along BTC's walk-forward predictions would have done (research only, not advice).
 A figure `F` is `[n, mean, ±]` (± = standard error with whole UTC days as units; null when too little).
 Returns are basis points of the traded amount; fees taker 5, maker 2 bps a side; a limit order fills only
-when the price trades through it. A "mark" is a chance at least 5 points from 50%. "quiet" = sessions none + weekend.
+when the price trades through it. A "mark" is a chance at least 5 points from 50% (the page calls it 訊號; the page's 標記 is the 10% false-discovery mark of the statistics tables). "quiet" = sessions none + weekend.
 
 | path | type | meaning |
 |---|---|---|
@@ -85,7 +85,7 @@ when the price trades through it. A "mark" is a chance at least 5 points from 50
 
 | field | type | meaning | example |
 |---|---|---|---|
-| `since15` | ms UTC or null | open of the oldest 15m candle behind the 15m forming tables (the 5-minute history is short); the 365/180/90-day and 全部 15m forming tables all start here | `1789620300000` (2026-09-17 04:45 UTC) |
+| `since15` | ms UTC or null | open of the oldest 15m candle behind the 15m forming tables (the 5-minute history is short), taken over all markets from the 365-day window. Only periods whose window starts on or before `since15` share the same 15m forming numbers (on 2026-12-16: 一年, 半年, 三個月, plus 全部); the page lists them under that table. The date moves forward with the 5-minute history (about 3 months), so the list shrinks as the history grows past a window | `1789676100000` (2026-09-17 20:15 UTC) |
 | `inside_block` | `{market: {"1h"/"4h"/"1d": string}}` | which part of the trading day the `inside` table of that parent covers: `全天` every block; `紐約 09:30–13:30` only that block; `不含紐約 15:30–16:00` every block but that one. New York times for us/cme markets, UTC for BTC | NVDA `{"1h": "不含紐約 15:30–16:00", "4h": "紐約 09:30–13:30", "1d": "全天"}` |
 | `luck[w].real, .tested` | int | 70% cells found / tested, counted on the session-split tables the page shows (15m and 1h split by the next candle's session) | 365: `1347`, `20946` |
 | `luck[w].sim` | float | expected number of 70% cells if the past said nothing: sum over cells of the exact binomial chance of reaching 70% (cell's cases, the green share of its timeframe and session in that window). Not a shuffle any more | 365: `1303.9` |
@@ -103,10 +103,10 @@ progress, checked, walk, rules, model, corr, code, built`.
 |---|---|---|---|
 | `since` | ms UTC | first row of the log | |
 | `written` | ms UTC | when record.step last wrote the log successfully. record.js is only rewritten after a successful write, so an old value means the log has stopped (warn if older than about 20 minutes) | `1797417933053` |
-| `groups` | array | counts only rows written at most 120 s after the open (a row may also be written up to 20 minutes before the open): [market, timeframe, session, signal, marked, candles, right, right if the odds are exact, return, flat]. Empty while nothing is scored | `[]` |
-| `late` | `[rows, scored candles that moved, right]` | rows written more than 120 s after their candle opened (after a restart or a missed cycle); not in `groups` | `[7, 0, 0]` |
-| `last` | array of 7-item rows | newest predictions, late rows included | `["BTC", "1d", open, close, -1, 0, 0.5055, null]` |
-| `kept` | as before | unchanged; null in the checked file | `null` |
+| `groups` | array | counts only rows written at most 120 s after the open (a row may also be written up to 20 minutes before the open): [market, timeframe, session, signal, marked, candles, right, right if the odds are exact, return, flat]. signal 1 = counted under 通過驗證 on the page; marked 1 = counted under 有訊號 (訊號). Empty while nothing is scored | `["BTC", "15m", 3, 0, 0, 1, 1, 0.5, 1.2, 0]` |
+| `late` | `[rows, scored candles that moved, right]` | rows written more than 120 s after their candle opened (after a restart or a missed cycle); not in `groups` | `[67, 28, 13]` |
+| `last` | array of 8-item rows: [market, timeframe, open, close, session (-1 = not split), signal, chance, colour (null = not closed yet, 0 = flat)] | newest predictions, late rows included | `["BTC", "15m", open, close, 3, 0, 0.4993, null]` |
+| `kept` | as before | unchanged | `1` |
 
 In `data/predictions.db` the `model` column is NULL (and `signal` 0) when a numeric input of the candle is still
 unknown; the page shows `usual` then, so `last[].p`, `groups` and `late` never carry a null chance. A row's

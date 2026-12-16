@@ -2,7 +2,7 @@
 
 How often is the next candle green, given what the candles look like now? Ten markets
 (BTC, gold, copper, oil, natural gas, US500, JP225, NVDA, TSLA, TLT), four timeframes
-(15m, 1h, 4h, 1d) and six periods (1 year down to 1 week), plus a live view of the
+(15m, 1h, 4h, 1d) and seven periods (all history, then 1 year down to 1 week), plus a live view of the
 current candles, a check of how far the odds can be trusted, and backtests of simple
 ways to trade them.
 
@@ -40,7 +40,7 @@ current one closes.
 |---|---|
 | `markets.json` | The ten markets, their OKX and Yahoo symbols, and trading hours |
 | `start.bat`, `update.py` | Open the page and keep the statistics current; one line per cycle in `data/update.log` |
-| `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (about 2 years) |
+| `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (two to nearly three years) |
 | `stats.py` | Candles, shapes, patterns, streaks, timeframe combinations |
 | `analyze.py` | Tables, luck checks, the model and its validation, `web/stats.js`. Running it alone redoes everything |
 | `strategy.py` | Backtests of simple trades along the model's walk-forward predictions (`D.strategy`) |
@@ -55,7 +55,8 @@ current one closes.
 `web/stats.js`, `bars.js`, `record.js`, `version.js` and `data/` are generated and not in git,
 so `data/predictions.db` is the only copy of the prediction record.
 
-Tests: `python -m pytest` (the comparison with `core.js` needs node and `data/`).
+Tests: `python -m pytest` in `candle-stats` (the comparison with `core.js` needs node and
+`data/`). On 2026-12-16 all 80 pass in about 45 seconds.
 
 ## Trading sessions
 
@@ -75,7 +76,8 @@ next 30 days it has not seen (after a 180-day warm-up). A model counts as useful
 ranking (AUC) and its probabilities (log-loss against the plain green rate) both beat chance
 by more than three standard errors; a session passes when the model is useful and the session
 itself is three standard errors better. As of 2026-12-16 only BTC 15m and BTC 1h pass
-(15m in Asia, Europe, New York, the closed weekday hours and at weekends). BTC 4h and 1d and
+(both in Asia, Europe, New York, the closed weekday hours and at weekends; neither in
+the Asia-Europe or Europe-US overlaps). BTC 4h and 1d and
 all other markets do not, so the page shows their plain rate in grey. The live weights are
 refit once a day; the 驗證 tab shows each session's record and the newest 90 days next to the
 long run.
@@ -86,8 +88,8 @@ long run.
 (maker 2, taker 5 bps a side): market in and out along every mark, a limit at the open,
 holding 2 to 8 candles, limit orders for trades made anyway, and direction only. As of
 2026-12-16 none is positive after fees. A 15m candle moves about 16 bps from open to close on
-average, so a market round trip (10 bps) needs about 81% right; marks are right 57-60% of the
-time. The 策略 tab shows all of it. It is a historical backtest, not investment advice.
+average, so a market round trip (10 bps) needs about 81% right; marks are right about 57% of the
+time (56.9% on 15m and on 1h; 55-56% in the newest 90 days). The 策略 tab shows all of it. It is a historical backtest, not investment advice.
 
 ## What to know before trusting a number
 
@@ -116,5 +118,7 @@ the repo and point `NODE_PATH` at it:
     set NODE_PATH=%TEMP%\pw\node_modules
     node tools\guide_shots.js http://127.0.0.1:5197/
 
-A missing selector stops the run and names it; `--only live-board,data` makes only some pictures.
+Shoot within about 10 minutes of an update (let `start.bat` run, or call `update.cycle()` once
+from Python in `candle-stats`), so the pictures show fresh statistics and no "not running" notice. A missing selector
+stops the run and names it; `--only live-board,data` makes only some pictures.
 Callout numbers follow the numbered lists in `guide.html`, so change both together.

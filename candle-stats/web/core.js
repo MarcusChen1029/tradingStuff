@@ -4,14 +4,17 @@ const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TF = { '15m': 15 * MIN, '1h': HOUR, '4h': 4 * HOUR, '1d': DAY }, TFS = Object.keys(TF);
 const LENGTH = { utc: DAY, cme: 23 * HOUR, us: 6.5 * HOUR };
 const LOOK = 20, SIZE_EDGES = [.5, .8, 1.25, 2];
-// Days without a regular session, when the perpetual still trades. Made from the rules up to 2028-12-31:
+// Days without a regular session, when the perpetual still trades. Made from the rules for 2026-01-01 to 2028-12-31:
 // US = NYSE full closures (observed days; a Saturday New Year's Day is not made up); CME = no session at all
-// (New Year's Day, Good Friday, Christmas Day, observed days). test_fixes.py fails when either list ends
-// less than 60 days after the newest bar.
-const US_CLOSED = ['2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
+// (New Year's Day, Good Friday, Christmas Day, observed days), plus Memorial Day and Labor Day 2026, which had
+// no Yahoo bars for any cme market (so training left them out too). test_fixes.py checks both lists against
+// the rules and fails when either ends less than 60 days after the newest bar.
+const US_CLOSED = ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03',
+  '2026-09-07', '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
   '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24', '2028-01-17', '2028-02-21', '2028-04-14',
   '2028-05-29', '2028-06-19', '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25'];
-const CME_CLOSED = ['2026-12-25', '2027-01-01', '2027-03-26', '2027-12-24', '2028-04-14', '2028-12-25'];
+const CME_CLOSED = ['2026-01-01', '2026-04-03', '2026-05-25', '2026-09-07', '2026-12-25', '2027-01-01', '2027-03-26',
+  '2027-12-24', '2028-04-14', '2028-12-25'];
 const dayNo = s => Date.parse(s) / DAY;
 const CLOSED = { utc: new Set(), us: new Set(US_CLOSED.map(dayNo)), cme: new Set(CME_CLOSED.map(dayNo)) };
 const digit = (x, edges) => edges.filter(e => x >= e).length;
@@ -44,7 +47,9 @@ function region(ts) {
 }
 /* Region at the middle of the candle that contains `ts` */
 function candleRegion(ts, kind, tf) {
-  const { off } = session(ts, kind), step = TF[tf], from = Math.floor(off / step) * step;
+  // a closed day's hours are laid out like any other day's, as stats.candle_region does (no crash on holidays)
+  const x = kind == 'utc' ? ts : ts + nyOffset(ts) + (kind == 'cme' ? 6 * HOUR : -9.5 * HOUR);
+  const off = ((x % DAY) + DAY) % DAY, step = TF[tf], from = Math.floor(off / step) * step;
   return region(ts - off + (from + Math.min(from + step, LENGTH[kind])) / 2);
 }
 /* First moment at or after `ts` (a quarter hour) inside trading hours */

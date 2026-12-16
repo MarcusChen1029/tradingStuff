@@ -41,7 +41,8 @@ def cycle():
     log = res.get("recorded")
     try:
         note(f"fetch {t1 - t0:.0f}s  analysis {time.time() - t1:.0f}s  not updated: {', '.join(failed) or '-'}  "
-             f"prediction log: {'written' if log is True else 'not written' if log is None else 'error ' + log}")
+             f"prediction log: {'written' if log is True else 'not written' if log is None else 'error ' + log}"
+             + (f" {res['log_wait']}s after the bars were read" if log is True and res.get("log_wait") is not None else ""))
     except OSError as e:                       # the log is a help, not a reason to run the cycle again
         print("update.log not written:", e, flush=True)
 

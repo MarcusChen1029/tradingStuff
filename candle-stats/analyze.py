@@ -553,7 +553,8 @@ def swap(path, text):
 
 def run(force=False):
     """Refresh web/stats.js. The slow part runs once per UTC day, after the tables are out."""
-    end = int(time.time() * 1000) // S.M15 * S.M15
+    asof = int(time.time() * 1000)             # the bars read below all closed before this
+    end = asof // S.M15 * S.M15
     ms = gather(end)
     path = HERE / "data" / "slow.json"
     try:
@@ -565,14 +566,15 @@ def run(force=False):
     tables = quick(ms, end)
     write("bars.js", "window.KBARS=" + json.dumps(recent(ms, end), separators=(",", ":")))
     due = force or not old or old["checked"] // S.DAY < end // S.DAY
-    recorded = dict(log=None)                  # None: not written, True: written, else the error
+    recorded = dict(log=None, wait=None)       # log: None not written, True written, else the error
 
     def publish(checks, log=True):
         built = int(time.time() * 1000)
         if log:
             try:
-                write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
+                write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks, asof=asof), separators=(",", ":")))
                 recorded["log"] = True
+                recorded["wait"] = round(time.time() - asof / 1000)   # seconds from reading the bars to the write
             except Exception as e:             # the statistics must not wait for it
                 print("predictions not recorded:", type(e).__name__, e, flush=True)
                 recorded["log"] = f"{type(e).__name__}: {e}"
@@ -586,8 +588,8 @@ def run(force=False):
         new = slow(ms, end) | dict(code=CODE)
         swap(path, json.dumps(new))
         publish(new)
-        return tables | new | dict(recorded=recorded["log"])
-    return tables | old | dict(recorded=recorded["log"])
+        return tables | new | dict(recorded=recorded["log"], log_wait=recorded["wait"])
+    return tables | old | dict(recorded=recorded["log"], log_wait=recorded["wait"])
 
 
 if __name__ == "__main__":

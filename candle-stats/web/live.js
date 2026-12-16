@@ -326,7 +326,7 @@ function drawStrip() {
     } else if (o?.useful && o.p != null) {
       k = 'near';
       a = `${SQ}${ink(o.p)}<span class="w">沒有訊號</span>`;
-      m = end('離 50% 不到 5 個百分點，等於沒有看法');
+      m = end('開盤預測離 50% 不到 5 個百分點，等於沒有看法');
     } else if (!o || o.p == null) {
       k = 'none';
       a = '<span class="soft">算不出來</span>';
@@ -367,7 +367,7 @@ function drawStrip() {
           console.warn('sigAll', e);
         }
         head = `現在有 ${sig.length} 個訊號：${sig.map(x => `${x.name}的這根開盤預測偏${gr(x.o.p > .5)}（收綠的機率 ${pc(x.o.p)}）`).join('、')}。${tail}`;
-      } else head = rows.some(x => x.k == 'near') ? '現在沒有訊號。這很常見：通過驗證的機率要離 50% 至少 5 個百分點才算。' : '現在沒有訊號。原因寫在下面每一列。';
+      } else head = rows.some(x => x.k == 'near') ? '現在沒有訊號。這很常見：通過驗證的開盤預測要離 50% 至少 5 個百分點才算；下一根暫估要等這根收盤、變成下一根的開盤預測才算數。' : '現在沒有訊號。原因寫在下面每一列。';
       put($('nowhead'), head);
       put($('nowlist'), shown.map(x => `<button type="button" class="hit nrow" data-m="${x.id}" data-t="${x.t}"><span class="who">${x.name}</span>` +
         `<span class="c" id="nr-${x.id}-${x.t}-a"></span><span class="c" id="nr-${x.id}-${x.t}-b"></span><span class="meta" id="nr-${x.id}-${x.t}-m"></span></button>`).join('') +
@@ -544,7 +544,7 @@ function drawLiveSub() {
   });
   item(() => {
     const all = IDS.length * TFS.length, can = IDS.reduce((a, id) => a + TFS.filter(t => candidate(id, t)).length, 0);
-    return can ? `${vt(false)} 其他 ${all - can} 格只是歷史，大多接近一半一半。` : `${vt(false)} ${all} 格都只是歷史。`;
+    return can ? `${vt(false)} 表上一共 ${all} 格，其他 ${all - can} 格只是歷史，大多接近一半一半。` : `${vt(false)} ${all} 格都只是歷史。`;
   });
   if (pairs.length) item(() => {
     if (!D.strategy?.all || typeof KStrat == 'undefined') return '';
@@ -637,7 +637,7 @@ function drawDetail() {
     const span15 = t == '15m' ? `15 分的這個機率只用 ${tpe(FORMING_FROM(), { month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K。` : '';
     const mv = moveLeft(l, t, r.cur, now);
     rows.push(line('now', `② 這根現在${c ? vt(false) : ''}`, c ? `<span class="soft">${pc(c.p)}</span>` : dash,
-      c ? `<b class="q">照這根已經走的幅度，過去同樣情況最後收綠的比例。</b>價格已經走了一段，所以它常常離 50% 很遠，不代表模型改變看法。還有 ${left(r.cur.end - now)}收盤，收盤時定案。${err ? `參考約 ${num(c.n)} 根，誤差約 ±${err} 個百分點。` : ''}${span15}` : `這段期間樣本太少；還有 ${left(r.cur.end - now)}收盤。`,
+      c ? `<b class="q">照這根已經走的幅度，過去同樣情況最後收綠的比例。</b>它不是預測：價格已經走了一段，所以它常常離 50% 很遠，不代表模型改變看法。還有 ${left(r.cur.end - now)}收盤，收盤時定案。${err ? `參考約 ${num(c.n)} 根，誤差約 ±${err} 個百分點。` : ''}${span15}` : `這段期間樣本太少；還有 ${left(r.cur.end - now)}收盤。`,
       mv ? `<p class="why">從現在到收盤，最近 ${mv.n} 根同一時刻之後，價格平均還會再動 ${asPct(mv.bp)}（不分漲跌）。</p>` : ''));
   } else rows.push(line('now', '② 這根現在', dash, r.fresh ? '這根剛開始，還沒有成交。' : '沒有進行中的 K。'));
   // ③ 下一根

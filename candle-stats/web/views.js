@@ -101,7 +101,7 @@ function drawHeat() {
   put($('combo'), `<h3>${TFN[p]}連續 ${run(y - 4, 4)}，${TFN[c]}連續 ${run(x - 5, 5)}${z == 'all' ? '' : `，${RG[z]}`}</h3>` +
     `<p class="big">${share(q)}</p><p>下一根 ${TFN[c]}收綠。和平常的 ${pc(b)} 比：${vtag(sel ? sel.mk : 'few')}。</p>` +
     `<table class="rows mini">${grid([{ h: '期間', k: 1 }, { h: '收綠', k: 1, n: 1 }, { h: '次數', n: 1 }, { h: '每筆平均', n: 1 }], prow)}</table>`);
-  put($('heatnote'), FDR + (z == 'all' || bySession(c) ? '' : ''));
+  put($('heatnote'), '格子的底色只表示這個比例離平常的比例多遠（綠底比較常收綠、紅底比較常收紅），只是歷史，不是訊號。' + FDR);
   showPicked();
 }
 /* On a narrow screen the heat table scrolls sideways: bring the chosen cell into view (past the sticky row names) */
@@ -162,7 +162,7 @@ function drawSessions() {
     { h: '時段', k: 1 },
     { h: '和前一根同色', k: 1, n: 1 },
     { h: '判斷', k: 1 },
-    ...(mk == 'ALL' ? [] : [{ h: '驗證', k: 1 }]),
+    ...(mk == 'ALL' ? [] : [{ h: '即時頁模型的驗證', k: 1, l: '模型驗證' }]),
     { h: '一根的高低差', n: 1, l: '高低差' },
     { h: '連 3 根以上後再同色', n: 1, l: '連 3 根後' },
     { h: '次數', n: 1 },
@@ -245,7 +245,7 @@ function drawStrategy() {
     const up = r.z > 0, f = p => pc(up ? p : 1 - p), all = r.each.filter(x => x[0] >= 20), same = all.filter(([n, g]) => up ? g * 2 > n : g * 2 < n).length;
     return [ruleName(r.key, r.i), `<strong class="${cls(up)}">${gr(up)}</strong>`, f(r.p[0]), f(r.p[1]), `${same} / ${all.length}`, bp((up ? 1 : -1) * (r.r[0] * r.n[0] + r.r[1] * r.n[1]) / (r.n[0] + r.n[1]))];
   }), '目前沒有在兩段資料都成立的規律。'));
-  put($('rn'), `檢定了 ${num(D.rules.tested)} 種條件，較新資料裡有 ${num(D.rules.found)} 種明顯偏離，其中 ${num(hold.length)} 種在較舊資料也成立；列出證據最強的 ${top.length} 種。每筆平均是順著規律方向，還沒扣手續費（OKX 市價進出一趟約 10 bp）。`);
+  put($('rn'), `檢定了 ${num(D.rules.tested)} 種條件，較新資料裡有 ${num(D.rules.found)} 種明顯偏離，其中 ${num(hold.length)} 種在較舊資料也成立；列出證據最強的 ${top.length} 種。「較新資料」「較舊資料」是下一根收成第二欄那個顏色的比例（寫「紅」的列是收紅的比例，不是收綠）；這裡是 10 個標的合起來算，統計頁可以只看一個標的，所以數字會不同。每筆平均是順著規律方向，還沒扣手續費（OKX 市價進出一趟約 10 bp）。`);
   drawHand();
 }
 function drawHand() {
@@ -296,7 +296,7 @@ function drawCheck() {
       const A = KStrat.tally('all');
       return !A.length ? '' : A.some(r => r.F[1] > 0) ? '照訊號交易的回測結果見「策略」。' : '照訊號交易的回測，扣掉手續費後沒有一組賺錢（見「策略」）。';
     });
-    add(() => others > 0 ? `${vt(false)}：其他 ${others} 個模型沒有通過，它們的數字只是過去的比例。` : '');
+    add(() => others > 0 ? `${vt(false)}：其他 ${others} 個模型沒有通過，它們的數字只是過去的比例。（模型一共 ${TFS.length * 2} 個：比特幣每個時間軸一個，其他 9 個標的每個時間軸合用一個；即時表的 40 格就是由它們算的。）` : '');
   }
   put($('find'), parts.join(''));
   put($('cal'), grid([
@@ -311,7 +311,7 @@ function drawCheck() {
     return [modelName([g, t]), useful ? vt(true) : '<span class="soft">沒有通過</span>', pc(c.hit), num(c.n), pc(c.top_hit), bp(c.top_bps)];
   }))));
   const bins = D.model.BTC['15m'].check.bins.filter(b => b[1] >= 100);
-  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。「通過驗證」的標準見「機率是怎麼算的？」，每天重算；沒通過的在即時表只是歷史，不會有色塊。報酬還沒扣手續費。`);
+  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。「通過驗證」的標準見「機率是怎麼算的？」，每天重算；沒通過的在即時表只是歷史，不會有色塊。最後一欄的單位是 ${term('bp')}（1 bp = 0.01%），還沒扣手續費。`);
   put($('luck'), grid([
     { h: '期間', k: 1 },
     { h: '達到 70% 的格子', n: 1, l: '達到 70%' },

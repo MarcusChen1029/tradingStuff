@@ -35,7 +35,7 @@ function sessionTable([g, t]) {
     cells: [RG[i], num(s.n), verdict(s), num(s.marks?.n ?? 0), saidRight(s.marks)],
   }));
   const all = pooled(ss);
-  rows.push({ cls: 'sum', cells: ['全部時段', num(c.n), md.useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', all.n ? num(all.n) : '—', saidRight(all)] });
+  rows.push({ cls: 'sum', cells: ['全部時段（含沒通過的）', num(c.n), md.useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', all.n ? num(all.n) : '—', saidRight(all)] });
   rows.push({ cls: 'sum2' + (r9.marks?.n < 30 ? ' few' : ''), cells: ['最近 90 天', r9.n ? num(r9.n) : '—', bothTests(r9), r9.marks ? num(r9.marks.n ?? 0) : '—', saidRight(r9.marks)] });
   return `<div><h3>${modelName([g, t])}</h3><div class="scroll"><table class="rows sesv">` + grid([
     { h: '時段', k: 1 },
@@ -71,7 +71,7 @@ function drawModelHow() {
   }).join('');
   const r90 = split.some(m => mdl(m).check.recent90);
   put($('sesval'), `<h2>哪個時段比較準？</h2><p class="lead">通過驗證的模型，依下一根所在的${term('ses')}分開考；${term('signal')}是離 50% 至少 5 個百分點的機率。${says}</p>` +
-    readLine(`看最右邊一欄「訊號：說 → 實際」：箭頭左邊是模型說的機率，右邊粗體是實際猜對的比例。「驗證」欄寫沒有通過的時段，在即時頁只是歷史。${r90 ? `最後一列「最近 90 天」看的是兩項標準最近有沒有達標：${term('rank')}和${term('calib')}。` : ''}`) +
+    readLine(`看最右邊一欄「訊號：說 → 實際」：箭頭左邊是模型說的機率，右邊粗體是實際猜對的比例。「驗證」欄寫沒有通過的時段，在即時頁只是歷史。通過驗證看的是兩關（排序和機率準度），不是猜對的比例：沒有通過的時段，「實際」有時比通過的還高，但它沒有過那兩關，次數也比較少，可能只是碰巧，所以不會有訊號。${r90 ? `最後一列「最近 90 天」看的是兩項標準最近有沒有達標：${term('rank')}和${term('calib')}；這一列沒達標，不會取消「通過驗證」（那是照全部期間判的）。` : ''}`) +
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
       !split.length ? '<p class="empty">目前通過驗證的只有 4 小時或日線的模型，它們不分時段，所以沒有分時段的表。</p>' :
         !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA()}</p>` :
@@ -113,10 +113,6 @@ function drawRates() {
     const z = R.groups.filter(x => x[1] == t && x[4] == 1 && (g == 'BTC' ? x[0] == 'BTC' : x[0] != 'BTC')).reduce((a, x) => ({ n: a.n + x[5], g: a.g + x[6] }), { n: 0, g: 0 });
     return z.n ? `${num(z.n)} 筆裡猜對 ${num(z.g)} 筆` : '還沒有';
   };
-  const win = ([g, t]) => {
-    const w = g == 'BTC' && D.strategy?.all?.[t]?.S1?.all?.win;
-    return Array.isArray(w) && w[1] != null ? pc(w[1]) : '—';
-  };
   const ss = m => mdl(m).sessions || [];
   const rows = [
     ['有訊號時（主要看這個）', m => fig(sigPool(ss(m))), '機率離 50% 至少 5 個百分點時，方向猜對的比例。只算通過驗證的時段：沒通過的時段不會有訊號，它們的成績在下面「哪個時段比較準？」'],
@@ -125,8 +121,7 @@ function drawRates() {
     ['最近 90 天的訊號', m => fig(mdl(m).check?.recent90?.marks), '只看最近 90 天，看它有沒有變差。這一列沒有分時段，沒通過的時段也算在內'],
     ['每一根都猜', m => { const c = mdl(m).check; return c?.hit != null ? `<strong>${pc(c.hit)}</strong> <small>${num(c.n)} 根</small>` : '—'; }, '不管有沒有訊號，每根都照機率猜'],
     ['最有把握的 10%', m => { const c = mdl(m).check; return c?.top_hit != null ? `<strong>${pc(c.top_hit)}</strong>` : '—'; }, '機率離 50% 最遠的十分之一'],
-    ['上線後的實際紀錄（訊號）', rec, '開盤時記下、收盤後對答案；筆數少時不能下結論'],
-    ['策略頁的「賺錢的比例」', win, '不是猜對的比例：是扣掉手續費後賺錢的交易占幾成'],
+    ['上線後的實際紀錄（訊號）', rec, '開盤時記下、收盤後對答案；筆數少時不能下結論。這裡算整份紀錄，不跟著下面「實際紀錄」的選單變'],
   ];
   put(el, grid(cols, ok.length ? rows.map(([l, f, w]) => [l, ...ok.map(f), w]) : [], '目前沒有模型通過驗證，所以沒有「多常猜對」可以比。'));
   // older data: the per-session rows are empty; say why (only when some passing model is split by session at all)

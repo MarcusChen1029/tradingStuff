@@ -11,9 +11,10 @@
 .info .order{max-width:none;margin-top:6px;font-size:12px;color:var(--soft)}
 .three .lab .vt{display:block;margin-top:2px}
 .three .why .q{display:block;font-weight:600;color:var(--ink)}
+.three[data-num="now"] .fig{font-size:16px}          /* ② is history, not a forecast: smaller than ① and ③ */
 .info>.note{margin-top:8px}
 @media(max-width:760px){#nowrows{min-height:150px}.nrow{gap:0 12px}.nrow .c .w,.nrow .wide{display:none}#lv button{min-height:44px}
  .board .sq,.board b .sq{width:5px;height:5px;margin-right:2px}.board small .sq{display:none}
- .board .tag{margin-left:1px;padding:0;font-size:9px;background:none}.board button{column-gap:1px}   /* X-9 fallbacks 1 and 2 (M10) */
+ .board .tag{margin-left:1px;padding:0;font-size:9px;background:none}.board button{column-gap:3px}   /* X-9 fallbacks 1 and 2 (M10); 1px only at 380 and narrower */
  .three{grid-template-columns:9em minmax(0,1fr)}}
 @media(max-width:380px){.board .sq,.board b .sq{width:4px;height:4px;margin-right:2px}.board button{column-gap:1px}.board th:first-child{width:15%}}   /* X-9 fallback 3 (M10 at 360 with the web font) */

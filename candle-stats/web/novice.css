@@ -66,7 +66,7 @@ details.what>p{margin-top:6px}
 .key mark{font-size:11px;line-height:16px;padding:0 4px;margin-right:3px}.key .tag{margin:0 4px 0 0}
 .card>.read{margin:6px 0 4px}#sidelead{padding-top:12px}
 @media(max-width:1160px){.intro{grid-template-columns:minmax(0,1fr);gap:12px}}
-@media(max-width:760px){.intro>*{padding-inline:14px}details.what>summary{min-height:44px}.card>.key,.card>.read{padding-inline:12px}}
+@media(max-width:760px){.intro>*{padding-inline:14px}details.what>summary{min-height:44px}details.what>summary::before{align-self:flex-start;margin-top:.6em}.card>.key,.card>.read{padding-inline:12px}}
 /* terms and their explanation */
 button.term{display:inline;padding:3px 0;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:inherit;cursor:help;text-decoration:underline dotted var(--soft);text-underline-offset:3px}
 button.term:hover,button.term[aria-expanded=true]{text-decoration-color:var(--mark)}

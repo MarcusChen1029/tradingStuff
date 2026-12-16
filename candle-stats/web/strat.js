@@ -129,7 +129,7 @@ const KStrat = (() => {
   function early() {
     const st0 = S().spans.all.start, c = S().all.cost;
     const tfs = TFX.filter(tf => c[tf]?.marks && D.model?.BTC?.[tf]?.check?.first < st0);
-    return tfs.length ? `訊號猜對的比例只算回測期間（${day(st0)} 起）；「驗證」頁的比特幣 ${tfs.map(t => TFN[t]).join('和 ')}從它自己第一個驗證月算起，開始得比較早，所以那裡的訊號次數多一點。` : '';
+    return tfs.length ? `訊號猜對的比例只算回測期間（${day(st0)} 起）；「驗證」頁的比特幣 ${tfs.map(t => TFN[t]).join('和 ')}從它自己第一個驗證月算起，開始得比較早，但只算通過驗證的時段，所以兩邊的訊號次數和猜對的比例會有一點不同。` : '';
   }
 
   function drawCost() {

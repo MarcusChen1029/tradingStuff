@@ -247,7 +247,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
  <div id="recbody">
   <div class="two half"><div><h3><span class="vt v">通過驗證</span>的預測，依時段</h3><div id="recsig"></div></div>
    <div><h3><span class="vt h">只是歷史</span>的數字，依時段</h3><div id="recoff"></div></div></div>
-  <p class="note" id="recaxisnote" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆。</p>
+  <p class="note" id="recaxisnote" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆；筆數少的時候，只是歷史那張圖比通過驗證那張高，也可能只是碰巧。</p>
   <details class="fold" data-level="2"><summary><h3 id="rech"></h3><span class="sum">每個時間軸一列；只跟著上面的「標的」變，不看「時間軸」。</span></summary><div class="scroll cap"><table class="rows" id="recall"></table></div></details>
   <details class="fold" data-level="2"><summary><h3 id="recl"></h3><span class="sum">最新的在最上面；跟著上面的「標的」和「時間軸」變。</span></summary><div class="scroll cap"><table class="rows" id="reclog"></table></div></details>
  </div>
@@ -261,7 +261,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
  <p class="lead">每個月用之前的資料重新訓練，只在它沒看過的下一個月計分；比特幣和其他標的分開。</p><div class="scroll cap"><table class="rows" id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></details>
 <details class="fold group" id="luckg" data-level="2">
  <summary><h2>會不會只是運氣？</h2><span class="sum">找幾千格，光靠運氣也會有一些看起來很準。</span></summary>
- <p class="lead">假如過去完全沒有規律，每個期間也會有幾格碰巧達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></details>
+ <p class="lead">假如過去完全沒有規律，每個期間也會有幾格碰巧達到 70%。</p><p class="read"><b class="rk">怎麼讀</b>「達到 70% 的格子」是真的找到幾格（斜線後面是一共查了幾格）；「碰巧會有」是假如完全沒有規律、光靠運氣也會有幾格，「範圍」是運氣好壞時的上下限。兩邊差不多，就表示那些看起來很準的格子，多半只是碰巧。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></details>
 <p class="next"><a href="#strategy"><small>下一步</small>3 策略：照訊號交易，賺得到錢嗎？</a></p>
 </section>
 

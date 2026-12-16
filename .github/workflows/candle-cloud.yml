@@ -112,14 +112,14 @@ jobs:
         run: |
           set -euo pipefail
           t0=$(date -u +%s)
-          # the rule of --wait-max, for the summary: wait for the next quarter hour + 3 s when it is close enough
-          next=$(( (t0 / 900 + 1) * 900 ))
-          wait=0
-          if [ $(( next - t0 )) -le "$WAIT_MAX" ]; then wait=$(( next + 3 - t0 )); fi
-          echo "wait=$wait" >> "$GITHUB_OUTPUT"
           status=0
           python update.py --once --wait-max "$WAIT_MAX" 2>&1 | tee "$RUNNER_TEMP/cycle.txt" || status=$?
-          echo "took=$(( $(date -u +%s) - t0 - wait ))" >> "$GITHUB_OUTPUT"
+          t1=$(date -u +%s)
+          # the wait as update.py itself reports it: "once: waiting 412.0 s, until ..." (no such line: no wait)
+          wait=$(sed -n 's/^once: waiting \([0-9.]*\) s.*/\1/p' "$RUNNER_TEMP/cycle.txt" | head -n 1)
+          wait=${wait:-0}
+          echo "wait=$wait" >> "$GITHUB_OUTPUT"
+          echo "took=$(awk -v a="$t0" -v b="$t1" -v w="$wait" 'BEGIN { printf "%.0f", b - a - w }')" >> "$GITHUB_OUTPUT"
           exit "$status"
 
       # 6: also after a failed cycle, so rows written before the failure are kept

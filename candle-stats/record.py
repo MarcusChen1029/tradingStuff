@@ -59,22 +59,27 @@ def following(after, tf, kind, closed):
     return int(t[i]), int(t[i] - off[i] + n), int(region)
 
 
-def predict(md, cols, pat, i=-1):
-    """Chance of green after candle i; same sum as predict() in core.js."""
+def predict(md, cols, pat, num, i=-1):
+    """Chance of green after candle i (num: its numeric inputs); same sum as predict() in core.js."""
     z = md["b0"] + sum(w[int(v[i])] for w, (v, _) in zip(md["coef"], cols)) + float(np.dot(md["pat"], pat[i]))
-    return float(1 / (1 + np.exp(-z)))
+    return float(1 / (1 + np.exp(-(z + float(np.dot(md.get("num", []), num))))))
 
 
 def predictions(m, fr, md, win, closed):
-    """(tf, open, close, region, signal, model, usual) of the next candle in each timeframe."""
+    """(tf, open, close, region, signal, model, usual) of the next candle in each timeframe.
+
+    model is None while one of its numeric inputs is still unknown; the page then shows `usual`.
+    """
     for tf in S.TFS:
         cols, pat, ok = S.features(fr, tf)
         if not ok[-1]:                         # too little history, or no trades at all lately
             continue
         o, c, region = following(int(fr["base"]["ts"][fr[tf]["last"][-1]]) + S.M15, tf, m["session"], closed)
+        num = S.numeric(fr, tf, m["session"], md[tf].get("blocks", ()), after=o)[-1]
+        known = bool(np.isfinite(num).all())
         n, g, _ = np.reshape(win[f"streak|{tf}"], (-1, 3)).sum(0)
-        signal = md[tf]["useful"] and (region < 0 or md[tf]["regions"][region][4])
-        yield tf, o, c, region, int(signal), predict(md[tf], cols, pat), float(g / n) if n else .5
+        signal = known and md[tf]["useful"] and (region < 0 or md[tf]["regions"][region][4])
+        yield tf, o, c, region, int(signal), predict(md[tf], cols, pat, num) if known else None, float(g / n) if n else .5
 
 
 def step(ms, res, now=None):

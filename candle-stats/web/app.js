@@ -270,8 +270,9 @@ function evaluate(id) {
   for (const t of TFS) {
     const a = l.fr[t], cur = a[a.length - 1], forming = l.open && cur.end > now, s = K.state(l.fr, cur.end), f = K.features(s, t), md = model(id, t);
     const next = K.nextOpen(Math.max(cur.end, Math.floor(now / K.TF['15m']) * K.TF['15m']), m.session), reg = bySession(t) ? K.candleRegion(next, m.session, t) : null;
-    const useful = md.useful && (reg == null || md.regions[reg][4]);
-    const r = l.tf[t] = { cur, forming, s, reg, useful, p: !f ? null : useful ? K.predict(md, f) : usual(id, t, md) };
+    const x = K.numeric(l.fr, t, cur.end, next, m.session, md.blocks || []);   // NaN while an input is unknown: plain rate
+    const useful = md.useful && x.every(Number.isFinite) && (reg == null || md.regions[reg][4]);
+    const r = l.tf[t] = { cur, forming, s, reg, useful, p: !f ? null : useful ? K.predict(md, f, x) : usual(id, t, md) };
     const d = forming && K.describe(a, a.length - 1);
     if (d) {
       r.now = bySession(t) ? K.candleRegion(cur.t, m.session, t) : null;

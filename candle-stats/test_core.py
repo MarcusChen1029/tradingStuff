@@ -65,3 +65,45 @@ def test_same_features(mid):
         got = json.loads(r.stdout)
         bad = [(a, g, w) for a, g, w in zip(rows, got, want) if g != w]
         assert not bad, f"{len(bad)} of {len(rows)} differ, first {bad[0]}"
+
+
+CHANCE = """
+const K=require('./web/core.js'),j=JSON.parse(require('fs').readFileSync(0));
+const fr={};for(const tf of K.TFS)fr[tf]=K.candles(j.bars,j.kind,tf);
+console.log(JSON.stringify(j.rows.map(([tf,T])=>{const md=j.md[tf],f=K.features(K.state(fr,T),tf);
+ return f&&K.predict(md,f,K.numeric(fr,tf,T,T,j.kind,md.blocks))})));
+"""
+
+
+@pytest.mark.parametrize("mid", ["BTC", "XAU", "NVDA"])
+def test_same_chance(mid):
+    """The page's chance of green, numeric inputs included, equals the trained model's sum at random moments."""
+    import record
+    m = next(x for x in MARKETS if x["id"] == mid)
+    if not (HERE / "data" / f"{mid}_15m.csv").exists():
+        pytest.skip("no data")
+    end = int(np.datetime64("2026-12-15T10:15", "ms").astype(np.int64))
+    _, (ts, o, h, l, c), days, tfs, _, stop = load(m, end)[0]       # the 15m source, as the live log uses
+    keep = ts > end - 100 * S.DAY
+    day, _, ok = S.sessions(ts, m["session"])
+    keep &= ok & np.isin(day, days)
+    b = [x[keep] for x in (ts, o, h, l, c)]
+    frames = S.build(*b, m["session"], tfs, days, stop)
+    rng = np.random.default_rng(11)
+    rows, want, md = [], [], {}
+    for tf in ("15m", "1h"):
+        cols, pat, good = S.features(frames, tf)
+        num = S.numeric(frames, tf, m["session"], S.BLOCKS[tf])
+        md[tf] = dict(b0=.1, coef=[rng.normal(0, .2, n).tolist() for _, n in cols], pat=rng.normal(0, .2, pat.shape[1]).tolist(),
+                      num=rng.normal(0, .2, num.shape[1]).tolist(), blocks=list(S.BLOCKS[tf]))
+        f = frames[tf]
+        can = [i for i in np.flatnonzero(good[:-1] & np.isfinite(num).all(1)[:-1])
+               if all(frames[u]["of"][f["first"][i + 1]] - 1 >= S.LOOK for u in tfs)]
+        assert len(can) >= 250
+        for i in sorted(rng.choice(can, 250, replace=False)):
+            rows.append([tf, int(f["t"][i + 1])])
+            want.append(record.predict(md[tf], cols, pat, num[i], i))
+    data = json.dumps(dict(bars=np.column_stack(b).tolist(), kind=m["session"], md=md, rows=rows))
+    r = subprocess.run(["node", "-e", CHANCE], input=data, capture_output=True, text=True, cwd=HERE, check=True)
+    got = np.array(json.loads(r.stdout), float)
+    assert np.abs(got - np.array(want)).max() < 1e-9

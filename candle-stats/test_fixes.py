@@ -295,3 +295,20 @@ def test_btc_correlation_uses_days_both_markets_closed():
     btc = dict(zip(days.tolist(), (100 * np.cumprod(1 + rng.normal(0, .02, len(days)))).tolist()))
     week = {d: v for d, v in btc.items() if (d + 3) % 7 < 5}
     assert A.corr(dict(BTC=btc, X=week), 20400 * S.DAY) == [[1.0, 1.0], [1.0, 1.0]]
+
+
+# ---------- 4. holidays ----------
+
+def test_holiday_lists_reach_60_days_past_the_newest_bar():
+    newest = int(time.time() * 1000)
+    for path in (record.HERE / "data").glob("*_15m.csv"):
+        with path.open("rb") as f:
+            f.seek(max(0, path.stat().st_size - 200))
+            last = f.read().decode(errors="ignore").strip().splitlines()[-1]
+        newest = max(newest, int(last.split(",")[0]))
+    closed = record.holidays()
+    for kind in ("us", "cme"):
+        assert closed[kind].max() * S.DAY >= newest + 60 * S.DAY, f"{kind.upper()}_CLOSED in web/core.js needs more years"
+        assert int(np.datetime64("2028-12-25", "D").astype(np.int64)) in closed[kind]       # Christmas 2028
+        days = closed[kind].astype("datetime64[D]")
+        assert (np.diff(closed[kind]) > 0).all() and ((closed[kind] + 3) % 7 < 5).all(), days   # sorted weekdays

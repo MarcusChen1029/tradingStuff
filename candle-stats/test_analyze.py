@@ -31,20 +31,39 @@ def test_progress_counts_each_candle_once_per_group():
 
 
 def rows(days, rule, seed=3):
-    """Random 0/1 inputs every 15 minutes; rule(t, x) is the chance of green."""
+    """Random inputs every 15 minutes (a 2-way block, 10 pattern flags, 2 numbers); rule(t, x) is the chance of green."""
     rng = np.random.default_rng(seed)
     t = np.arange(days * 96) * S.M15
-    x = rng.integers(0, 2, (len(t), 4)).astype(np.float32)
+    k = rng.integers(0, 2, len(t))
+    x = np.column_stack([np.eye(2)[k], rng.integers(0, 2, (len(t), 10)), rng.normal(0, 1, (len(t), 2))])
     y = (rng.random(len(t)) < rule(t, x)).astype(int)
+    r = np.where(y > 0, 1.0, -1.0) * rng.exponential(10, len(t))
     end = days * S.DAY
-    return A.recent_models(x, y, t, np.ones(len(t)), np.zeros(len(t), int), "15m", end, end - 120 * S.DAY, [2])
+    m, (tt, p, by, rr) = A.learn(x, y, t, np.ones(len(t)), r, np.zeros(len(t), int), "15m", end, [2], ("mag",))
+    return m, (p, y, t, r)
 
 
-def test_recent_models_find_nothing_in_noise():
-    assert not any(m["useful"] for m in rows(500, lambda t, x: np.full(len(t), .5)).values())
+def test_noise_is_never_useful():
+    m, _ = rows(400, lambda t, x: np.full(len(t), .5))
+    assert not m["useful"] and not any(q["useful"] for q in m["recent"].values())
+    assert m["check"]["n"] > 20000 and abs(m["check"]["z"]) < 3
 
 
-def test_recent_models_follow_a_rule_that_keeps_flipping():
-    flips = rows(500, lambda t, x: np.where((x[:, 0] > 0) == (t // (60 * S.DAY) % 2 == 0), .6, .4))
-    assert flips[15]["useful"] and flips[15]["auc"] > flips[365]["auc"] + .03
-    assert len(flips[15]["coef"][0]) == 2 and len(flips[15]["pat"]) == 2
+def test_a_planted_edge_is_useful_unless_untrusted():
+    m, (p, y, t, r) = rows(400, lambda t, x: np.where(x[:, 0] > 0, .56, .44))
+    c = m["check"]
+    assert m["useful"] and c["z"] > 3 and c["gain"] > 0 and c["gain_t"] > 3
+    assert c["first"] >= A.WARM * S.DAY and c["C"] in A.GRID
+    assert len(m["coef"][0]) == 2 and len(m["pat"]) == 10 and len(m["num"]) == 2 and m["blocks"] == ["mag"]
+    assert m["regions"][0][4] and not any(g[4] for g in m["regions"][1:])
+    k = ~np.isnan(p)
+    assert not A.judge(p, np.full(len(p), .5), y, t, r, np.zeros(len(t), int), "15m", t[-1], trusted=False)["useful"]
+    assert (t[k] >= c["first"]).all()
+
+
+def test_period_models_follow_a_rule_that_keeps_flipping():
+    m, _ = rows(500, lambda t, x: np.where((x[:, 0] > 0) == (t // (180 * S.DAY) % 2 == 0), .6, .4))
+    q = m["recent"]
+    assert q[30]["useful"] and q[30]["auc"] > q[365]["auc"] + .03
+    assert len(q[30]["coef"][0]) == 2 and len(q[30]["pat"]) == 10 and len(q[30]["num"]) == 2
+    assert q[15]["rows"] < A.TOO_FEW and not q[15]["useful"]          # too few rows to trust, however good

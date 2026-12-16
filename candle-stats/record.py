@@ -20,6 +20,8 @@ HERE = Path(__file__).parent
 DB = HERE / "data" / "predictions.db"
 DAYS = 120           # history behind a prediction: enough for 20 daily candles in every market
 BY_SESSION = ("15m", "1h")
+EARLY = 20 * S.MIN   # a row is written at most this long before its candle opens
+ON_TIME = 120_000    # a row written later than this after the open counts apart
 TABLE = """CREATE TABLE IF NOT EXISTS prediction (
   market TEXT, tf TEXT, open INTEGER, close INTEGER,   -- the candle that is predicted
   made INTEGER,                                        -- when the row was written
@@ -59,26 +61,34 @@ def following(after, tf, kind, closed):
     return int(t[i]), int(t[i] - off[i] + n), int(region)
 
 
-def predict(md, cols, pat, i=-1):
-    """Chance of green after candle i; same sum as predict() in core.js."""
+def predict(md, cols, pat, num, i=-1):
+    """Chance of green after candle i (num: its numeric inputs); same sum as predict() in core.js."""
     z = md["b0"] + sum(w[int(v[i])] for w, (v, _) in zip(md["coef"], cols)) + float(np.dot(md["pat"], pat[i]))
-    return float(1 / (1 + np.exp(-z)))
+    return float(1 / (1 + np.exp(-(z + float(np.dot(md.get("num", []), num))))))
 
 
 def predictions(m, fr, md, win, closed):
-    """(tf, open, close, region, signal, model, usual) of the next candle in each timeframe."""
+    """(tf, open, close, region, signal, model, usual) of the next candle in each timeframe.
+
+    model is None while one of its numeric inputs is still unknown; the page then shows `usual`.
+    """
     for tf in S.TFS:
         cols, pat, ok = S.features(fr, tf)
         if not ok[-1]:                         # too little history, or no trades at all lately
             continue
         o, c, region = following(int(fr["base"]["ts"][fr[tf]["last"][-1]]) + S.M15, tf, m["session"], closed)
+        num = S.numeric(fr, tf, m["session"], md[tf].get("blocks", ()), after=o)[-1]
+        known = bool(np.isfinite(num).all())
         n, g, _ = np.reshape(win[f"streak|{tf}"], (-1, 3)).sum(0)
-        signal = md[tf]["useful"] and (region < 0 or md[tf]["regions"][region][4])
-        yield tf, o, c, region, int(signal), predict(md[tf], cols, pat), float(g / n) if n else .5
+        signal = known and md[tf]["useful"] and (region < 0 or md[tf]["regions"][region][4])
+        yield tf, o, c, region, int(signal), predict(md[tf], cols, pat, num) if known else None, float(g / n) if n else .5
 
 
-def step(ms, res, now=None):
-    """Score what has closed, write down the next candles, and refresh web/record.js data."""
+def step(ms, res, now=None, asof=None):
+    """Score what has closed, write down the next candles, and refresh web/record.js data.
+
+    asof: when the bars in `ms` were read (ms UTC). A row's `made` is that time, since nothing later went
+    into it; a slow model refit between the reading and the writing then does not make the row late."""
     closed = holidays()
     with closing(sqlite3.connect(DB)) as con, con:
         con.execute(TABLE)
@@ -93,22 +103,28 @@ def step(ms, res, now=None):
                                 (float(f["o"][i]), float(f["c"][i]), m["id"], tf, o))
             md = res["model"]["BTC" if m["id"] == "BTC" else "rest"]
             for tf, o, c, *rest in predictions(m, fr, md, res["win"][m["id"]]["all"], closed[m["session"]]):
-                made = int(time.time() * 1000) if now is None else now
-                if made < c:
+                made = asof if asof is not None else int(time.time() * 1000) if now is None else now
+                if made < c and o - made <= EARLY:     # earlier, the model may still change before the open
                     con.execute("INSERT OR IGNORE INTO prediction VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)", (m["id"], tf, o, c, made, *rest))
-        return summary(con, int(time.time() * 1000) if now is None else now)
+        now = int(time.time() * 1000) if now is None else now
+        return summary(con, now) | dict(written=now)
 
 
 def summary(con, now):
     """What the page needs. groups: market, tf, region, signal, at least 5 points from 50%, then
-    candles, right guesses, expected right guesses, return along the guess (bps), flat candles."""
+    candles, right guesses, expected right guesses, return along the guess (bps), flat candles.
+
+    Only rows written by ON_TIME after the open count there; the later ones (after a restart, say)
+    are in `late`: [rows, scored candles that moved, right guesses]."""
     groups = con.execute(f"""SELECT market, tf, region, signal, signal AND abs(p - .5) >= .05 mark, sum(col != 0),
         sum(col != 0 AND (col > 0) = (p > .5)), round(sum((col != 0) * max(p, 1 - p)), 2),
         round(sum((col != 0) * (CASE WHEN p > .5 THEN 1 ELSE -1 END) * (c / o - 1) * 1e4), 1), sum(col = 0)
-        FROM ({SHOWN}) WHERE c IS NOT NULL GROUP BY market, tf, region, signal, mark""").fetchall()
+        FROM ({SHOWN}) WHERE c IS NOT NULL AND made - open <= {ON_TIME} GROUP BY market, tf, region, signal, mark""").fetchall()
+    late = con.execute(f"""SELECT count(*), coalesce(sum(c IS NOT NULL AND col != 0), 0),
+        coalesce(sum(c IS NOT NULL AND col != 0 AND (col > 0) = (p > .5)), 0) FROM ({SHOWN}) WHERE made - open > {ON_TIME}""").fetchone()
     last = con.execute(f"""SELECT market, tf, open, close, region, signal, round(p, 4), col FROM (
         SELECT *, row_number() OVER (PARTITION BY market, tf ORDER BY open DESC) k FROM ({SHOWN})
         WHERE c IS NOT NULL OR close > ?) WHERE k <= 24 ORDER BY open DESC, market""", (now,)).fetchall()
     first, end, n = con.execute("SELECT min(open), max(open), count(*) FROM prediction WHERE market='BTC' AND tf='15m'").fetchone()
     since, = con.execute("SELECT min(made) FROM prediction").fetchone()
-    return dict(since=since, kept=n / ((end - first) / S.M15 + 1) if n else None, groups=groups, last=last)
+    return dict(since=since, kept=n / ((end - first) / S.M15 + 1) if n else None, groups=groups, last=last, late=list(late))

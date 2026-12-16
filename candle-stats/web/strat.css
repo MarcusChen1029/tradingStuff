@@ -1,0 +1,22 @@
+/* 策略 additions drawn by strat.js. Uses the tokens of index.html. */
+#stratverdict strong{display:block;color:var(--ink);font-weight:600;font-size:16px;line-height:1.45;margin-bottom:2px}
+.stseg{margin-top:10px}
+/* strategy list: a row is selected by clicking anywhere on it; the first cell is the button */
+#strows tr[data-w]{cursor:pointer}#strows tr[data-w]:hover{background:var(--raised)}
+#strows tr[aria-selected=true]{background:var(--raised);box-shadow:inset 2px 0 var(--mark)}
+#strows td:first-child{padding-block:2px;min-width:10em}
+#strows th,#strows td{padding-inline:8px}
+#strows button{border:0;background:none;padding:0 0 0 10px;text-align:left;min-height:42px;white-space:normal;line-height:1.35}
+#strows td:last-child,#strows th:last-child{padding-right:10px}
+#strows tr.base button{color:var(--soft)}
+#stcost td small,#strows td small{margin-left:2px}
+/* panel tables: label left, one column per span */
+.stmini{margin-top:12px}.stmini th,.stmini td{padding:7px 8px;font-size:13px;white-space:normal;vertical-align:top}
+.stmini th:first-child,.stmini td:first-child{padding-left:0;color:var(--soft)}.stmini td:last-child,.stmini th:last-child{padding-right:0}
+.stmini tr.few td{color:var(--soft)}
+#stpanel h3.sub{margin-top:18px}#stpanel>.note{margin-top:8px}
+#stpanel .row{grid-template-columns:6.4em minmax(0,1fr) 8.6em}
+.stuse{margin:10px 0 0;padding-left:1.4em;max-width:56em}.stuse li+li{margin-top:10px}
+.cite{display:block;color:var(--soft);font-size:12px;margin-top:2px}
+@media(max-width:760px){#strows button{min-height:44px;padding-left:0}#stpanel .row{grid-template-columns:5.4em minmax(0,1fr) 7.6em}
+#stratverdict strong{font-size:15px}#stcost th{white-space:nowrap}}

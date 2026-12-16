@@ -30,7 +30,8 @@ def result(seed=9):
     for tf in S.TFS:
         sizes = [17, 42, 10] + [9] * (3 - S.TFS.index(tf))
         md[tf] = dict(b0=.1, pat=rng.normal(0, .2, 10).tolist(), coef=[rng.normal(0, .2, n).tolist() for n in sizes],
-                      useful=tf != "1d", regions=[[0, 0, 0, 0, r in (4, 5, 6)] for r in range(7)] if tf in ("15m", "1h") else [])
+                      useful=tf != "1d", regions=[[0, 0, 0, 0, r in (4, 5, 6)] for r in range(7)] if tf in ("15m", "1h") else [],
+                      blocks=list(S.BLOCKS[tf]), num=rng.normal(0, .2, {"15m": 55, "1h": 46}.get(tf, 0)).tolist())
     win = {f"streak|{tf}": [10, 6, 0] * 17 * (7 if tf in ("15m", "1h") else 1) for tf in S.TFS}
     return dict(model=dict(BTC=md, rest=md), win={m: dict(all=win) for m in KINDS})
 
@@ -135,9 +136,11 @@ def test_summary_counts_by_session(rows):
 PAGE = """
 const K=require('./web/core.js'),j=JSON.parse(require('fs').readFileSync(0));
 console.log(JSON.stringify(j.stops.map(([T,n])=>K.TFS.map(tf=>{
- const bars=j.bars.slice(0,n),fr=Object.fromEntries(K.TFS.map(t=>[t,K.candles(bars,j.kind,t).filter(x=>x.end<=T)])),a=fr[tf],cur=a[a.length-1];
+ const bars=j.bars.slice(0,n),fr=Object.fromEntries(K.TFS.map(t=>[t,K.candles(bars,j.kind,t)])),a=fr[tf];
+ let i=a.length-1;while(a[i].end>T)i--;const cur=a[i],md=j.model[tf];
  const open=K.nextOpen(cur.end,j.kind),f=K.features(K.state(fr,cur.end),tf),one=K.candles([[open,1,1,1,1]],j.kind,tf)[0];
- return [tf,open,one.end,tf=='15m'||tf=='1h'?K.candleRegion(open,j.kind,tf):-1,K.predict(j.model[tf],f)]}))));
+ const x=K.numeric(fr,tf,cur.end,open,j.kind,md.blocks);
+ return [tf,open,one.end,tf=='15m'||tf=='1h'?K.candleRegion(open,j.kind,tf):-1,x.every(Number.isFinite)?K.predict(md,f,x):null]}))));
 """
 
 
@@ -151,6 +154,7 @@ def test_same_prediction_as_the_page(mid, rows):
     data = dict(bars=np.column_stack([x[ok] for x in bars]).tolist(), kind=m["session"], model=res["model"]["BTC"],
                 stops=[(t, int((bars[0][ok] < t).sum())) for t in stops])
     r = subprocess.run(["node", "-e", PAGE], input=json.dumps(data), capture_output=True, text=True, cwd=HERE, check=True)
+    known = 0
     for stop, page in zip(stops, json.loads(r.stdout)):
         x = at(m, bars, stop)[0]
         closed = record.holidays()[m["session"]]
@@ -159,4 +163,8 @@ def test_same_prediction_as_the_page(mid, rows):
         assert len(mine) == 4
         for a, b in zip(mine, page):
             assert list(a[:4]) == b[:4], (stop, a, b)
-            assert a[5] == pytest.approx(b[4], abs=1e-9)
+            assert (a[5] is None) == (b[4] is None), (stop, a, b)
+            if a[5] is not None:
+                known += a[0] in ("15m", "1h")
+                assert a[5] == pytest.approx(b[4], abs=1e-9)
+    assert known == 2 * len(stops)             # numeric inputs are all known on this data

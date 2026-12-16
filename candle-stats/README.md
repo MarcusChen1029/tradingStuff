@@ -27,6 +27,7 @@ Everything uses public endpoints: no key, no orders.
 | `start.bat`, `update.py` | Open the page and keep the statistics current |
 | `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (about 2 years) |
 | `stats.py` | Candles, shapes, patterns, streaks, timeframe combinations |
+| `record.py` | Writes every next-candle prediction to `data/predictions.db` before the candle closes and scores it afterwards |
 | `analyze.py` | Tables, luck checks, the live model, `web/stats.js`. Running it alone redoes everything |
 | `web/core.js` | The same candle code for the browser; `test_core.py` checks it matches `stats.py` |
 | `web/app.js` | The page |
@@ -43,6 +44,14 @@ are not split.
 As of 2026-12-16, for BTC 15m and 1h the model beats chance in New York hours, in the
 weekday hours when all three are closed, and at weekends. It does not in Asia, Europe or
 the Europe/New York overlap, so the live table shows the market's plain rate there, in grey.
+
+## Prediction record
+
+About a minute after a candle opens, `record.py` stores what the page shows for it (period:
+all data), for every market and timeframe, with the session. The row never changes; only the
+closing colour is added later. Nothing is recorded while the updater is off, and gaps are not
+filled in afterwards. The 準確率 tab compares the share of right guesses with what the odds
+promised, per session. `data/` is not in git, so `data/predictions.db` is the only copy.
 
 ## What to know before trusting a number
 

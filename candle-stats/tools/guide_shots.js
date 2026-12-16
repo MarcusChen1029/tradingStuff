@@ -148,7 +148,7 @@ async function shoot(p, s, dpr) {
       d.innerHTML = `<b style="${v};${h}">${i + 1}</b>`;
       document.body.append(d);
     });
-    const W = document.documentElement.scrollWidth;
+    const W = innerWidth;
     const x = Math.max(0, Math.min(...area.map(q => q.l)) - pad), y = Math.max(0, Math.min(...area.map(q => q.t)) - pad);
     return { x, y, width: Math.min(W, Math.max(...area.map(q => q.r)) + pad) - x, height: Math.max(...area.map(q => q.b)) + pad - y };
   }, [marks, area, pad]);
@@ -199,7 +199,7 @@ async function shoot(p, s, dpr) {
   if (!flag('--no-html') && fs.existsSync(html)) {
     let t = fs.readFileSync(html, 'utf8'), n = 0;
     for (const [name, [w, h]] of Object.entries(sizes)) {
-      t = t.replace(new RegExp(`(<img src="guide/${name}\\.png" )width="\\d+" height="\\d+"`, 'g'), (m, a) => { n++; return `${a}width="${w}" height="${h}"`; });
+      t = t.replace(new RegExp(`(<img [^>]*src="guide/${name}\\.png" )width="\\d+" height="\\d+"`, 'g'), (m, a) => { n++; return `${a}width="${w}" height="${h}"`; });
     }
     fs.writeFileSync(html, t);
     console.log(`guide.html: ${n} image sizes updated`);

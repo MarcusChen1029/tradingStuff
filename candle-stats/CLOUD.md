@@ -19,7 +19,9 @@ separate and the cloud never writes the laptop's file.
 
 Each run's summary (Actions tab, open the run) shows the cron slot it belongs to, when it
 really started, how long it waited, how long the cycle took and the export line. That is how
-to see how punctual GitHub is.
+to see how punctual GitHub is. The slot is taken from the cron line that started the run (one
+line per slot), so it is right for any delay under an hour; runs started by hand or by a push
+have no slot.
 
 ## The log
 
@@ -45,16 +47,19 @@ A run on any branch other than `main` (Run workflow on another branch) is a test
   log and the page.
 - About 96 runs a day, each a few minutes, mostly waiting for the quarter hour.
 - GitHub can start a run late or skip one, most often at the top of the hour. A run that starts
-  after the quarter hour runs at once; if that is more than 7 minutes after its cron time, its
-  rows are more than 120 s after the open and count as late. A skipped run leaves those candles
+  after the quarter hour runs at once; if that is more than about 6½ minutes after its cron
+  time (the steps before the cycle take about half a minute), its rows are more than 120 s
+  after the open and count as late. A skipped run leaves those candles
   missing. Neither is ever made to look on time.
 - GitHub switches schedules off after 60 days without activity in a public repository (whether
   the workflow's own log commits count is not documented). Once off, Enable workflow starts it again.
 
 ## Changing the lead time
 
-Both numbers are in `candle-cloud.yml`. The cron line sets when GitHub is asked to start
-(now 5 minutes before the quarter hour). `WAIT_MAX` (live 420 s) is how far ahead a run still
+Both numbers are in `candle-cloud.yml`. The four cron lines (`10 * * * *`, `25 * * * *`,
+`40 * * * *`, `55 * * * *`) set when GitHub is asked to start (now 5 minutes before the
+quarter hour); change all four, and keep one minute per line, because the summary reads the
+slot from the line that started the run. `WAIT_MAX` (live 420 s) is how far ahead a run still
 waits for the next quarter hour instead of running at once; keep it about 2 minutes above the
-lead time. For 3 minutes: cron `12,27,42,57 * * * *` and `WAIT_MAX` 300. A longer lead catches
-more late starts; it only costs waiting time.
+lead time. For 3 minutes: cron lines `12`, `27`, `42`, `57` (`12 * * * *` and so on) and
+`WAIT_MAX` 300. A longer lead catches more late starts; it only costs waiting time.

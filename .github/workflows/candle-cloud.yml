@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: '10,25,40,55 * * * *'   # 5 minutes before each quarter hour; update.py waits for it
   workflow_dispatch:
-  push:                             # TEST ONLY: remove before the pull request is merged
-    branches: [feat/cloud-24h]      # TEST ONLY
 
 permissions: {}
 

@@ -13,8 +13,20 @@ const ALIAS = {
   record: ['check', null, 'record'],
   trust: ['check'],
   notes: ['data'],
+  words: ['data', null, 'gloss'],
+  update: ['data', null, 'upd'],
 };
 const here = { view: 'live' };
+// each tab's h1 is its question (the browser title keeps TABN)
+const H1 = { live: '下一根 K 線，收綠還是收紅？', check: '這些機率可以信嗎？', strategy: '照訊號交易，賺得到錢嗎？',
+  stats: '自己查：某種情況之後，下一根怎麼走？', data: '資料哪裡來？這些詞是什麼意思？' };
+const SLOTN = { mk: '標的', ses: '時段', tf: '時間軸', win: '期間' };
+const safe = f => { try { f(); } catch (e) { console.warn(e); } };
+const ROUTE = ['live', 'check', 'strategy', 'stats', 'data'];          // the route: the tabs in the order of the nav
+const NEXTQ = { live: '1 即時：下一根 K 線，收綠還是收紅？', check: '2 驗證：這些機率可以信嗎？', strategy: '3 策略：照訊號交易，賺得到錢嗎？',
+  stats: '4 統計：自己查歷史', data: '5 資料：多久更新、每個詞的意思' };
+let tabsSeen = [];                                                     // the tabs that were opened, kept in localStorage.kseen1
+try { tabsSeen = JSON.parse(localStorage.getItem('kseen1') || '[]').filter(v => ROUTE.includes(v)); } catch (e) { tabsSeen = []; }
 
 /* ---- the filter bar ---- */
 /* For each slot: null = in use; {fixed, why} = does not apply (disabled, shows what the view uses);
@@ -71,7 +83,9 @@ function drawSeg(el, r, options, value) {
   }).join(''));
 }
 function drawFilters() {
-  const show = here.view != 'data';
+  safe(drawPicks);
+  safe(drawWinWarn);
+  const show = here.view == 'stats';                 // the bar is for 統計; the other tabs have a picker next to the block it changes
   $('filters').hidden = !show;
   if (!show) return;
   const R = rules();
@@ -85,6 +99,44 @@ function drawFilters() {
   drawSeg($('win'), R.win, wins, win);
   drawSelect($('winp'), R.win, wins, win);
   for (const k of ['mk', 'ses', 'tf', 'win']) $('slot-' + k).title = R[k]?.why || '';
+  // the reasons of the disabled slots, as visible text (the titles stay)
+  const why = ['mk', 'ses', 'tf', 'win'].filter(k => R[k]).map(k => R[k].fixed ?
+    `${SLOTN[k]}固定為「${R[k].fixed}」：${R[k].why}。` : `${SLOTN[k]}有些選項不能選：${R[k].why}。`);
+  $('fixnote').hidden = !why.length;
+  put($('fixnote'), why.join(''));
+  $('statsreset').hidden = st.mk == 'ALL' && st.ses == 'all' && st.tf == '1h' && st.win == 'all';
+}
+/* the local pickers (select[data-pick]) next to the one block each changes; they share st with the filter bar */
+function drawPicks() {
+  const lists = { mk: [['ALL', '10 個標的合計'], ...D.markets.map(m => [m.id, m.name])],
+    tf: TFS.map(t => [t, TFN[t]]), win: periods().map(w => [w, WN[w]]) };
+  document.querySelectorAll('select[data-pick]').forEach(el => drawSelect(el, null, lists[el.dataset.pick], st[el.dataset.pick]));
+  document.querySelectorAll('[data-now="win"]').forEach(el => put(el, WN[st.win]));
+}
+/* 即時 only, while 期間 is not 全部: say so, with a one-click way back */
+function drawWinWarn() {
+  const el = $('winwarn'), on = here.view == 'live' && st.win != 'all';
+  el.hidden = !on;
+  if (!on) return;
+  const none = !IDS.some(id => TFS.some(t => candidate(id, t)));     // candidate() is live.js
+  put(el, `<p><strong>你現在看的不是預設：期間是「${WN[st.win]}」。</strong>換了期間，算機率的模型也跟著換${none ? '；這段期間沒有模型通過驗證，所以不會有訊號' : ''}。「驗證」頁和實際紀錄只用「全部」。</p><button type="button" class="btn" data-win="all">改回全部</button>`);
+}
+/* the glossary of 資料, from the same table of terms as the explanations */
+function drawGloss() {
+  put($('glosslist'), Object.keys(TERMS).map(k => `<dt id="t-${k}">${TERMS[k][0]}</dt><dd>${TERMS[k][1]}</dd>`).join(''));
+}
+// which tabs were opened: the tick on the tabs, 「看過 k / 5 頁」, and where to go next
+function markSeen(v) {
+  if (ROUTE.includes(v) && !tabsSeen.includes(v)) {
+    tabsSeen.push(v);
+    try { localStorage.setItem('kseen1', JSON.stringify(tabsSeen)); } catch (e) {}
+  }
+  document.querySelectorAll('#views a').forEach(a => a.classList.toggle('seen', tabsSeen.includes(a.getAttribute('href').slice(1))));
+  const k = tabsSeen.length, next = ROUTE.find(x => !tabsSeen.includes(x));
+  put($('routesum'), `看過 ${k} / 5 頁`);
+  put($('routeline'), k < 2 ? '第一次來？照最上面 1 到 5 的順序看，每一頁最下面有「下一步」。' :
+    next ? `你看過 ${k} 頁了，接下來：<a class="more" href="#${next}">${NEXTQ[next]}</a>。` :
+    '五頁你都看過了。想重看，從最上面的 1 到 5 任選一頁。');
 }
 
 /* ---- drawing the reference views ---- */
@@ -118,11 +170,13 @@ function route() {
     save();
   }
   here.view = v;
+  document.body.dataset.view = v;
+  safe(() => markSeen(v));
   VIEWS.forEach(i => $(i).hidden = i != v);
   SUBS.forEach(i => $('sub-' + i).hidden = i != st.sub);
   document.querySelectorAll('#views a').forEach(a => a.hash == '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.querySelectorAll('#subs a').forEach(a => a.hash == '#stats/' + st.sub ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('title').textContent = TABN[v];
+  $('title').textContent = H1[v];
   document.title = (v == 'stats' ? '統計・' + SUBN[st.sub] : TABN[v]) + '｜K 線機率';
   drawHere();
   if (anchor) {
@@ -197,7 +251,22 @@ $('nowrows').onclick = e => {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-retry]');
   if (t) retryNow(t.dataset.retry == 'all' ? IDS : [t.dataset.retry]);
+  // 改回全部 in #winwarn
+  const w = e.target.closest('[data-win]');
+  if (w) { setWin(w.dataset.win); $('title').focus({ preventScroll: true }); }
+  // 回到預設 on 統計
+  if (e.target.closest('[data-reset="stats"]')) { st.mk = 'ALL'; st.ses = 'all'; st.tf = '1h'; st.win = 'all'; fixState(); save(); drawHere(); recount(); }
 });
+// the local pickers: 期間 on 即時, 標的 and 時間軸 of 實際紀錄, 標的 of 盤與盤的接續
+document.addEventListener('change', e => {
+  const el = e.target.closest('select[data-pick]');
+  if (!el) return;
+  if (el.dataset.pick == 'win') setWin(el.value);
+  else if (el.dataset.pick == 'tf') setTf(el.value);
+  else { st.mk = el.value; save(); drawHere(); }
+});
+// the first block remembers that it was closed
+$('what').addEventListener('toggle', () => { try { localStorage.setItem('kintro', $('what').open ? '1' : '0'); } catch (e) {} });
 $('lv').onclick = e => {
   const t = pick(e);
   if (!t) return;
@@ -264,6 +333,7 @@ $('pair').onclick = e => {
 if (CLOUD()) {
   put($('recgap'), 'GitHub 的排程晚了或漏跑的那幾根不會記，也不會事後補。');
   put($('runby'), '由 GitHub 上的排程每 15 分鐘跑一次，有時會晚幾分鐘');
+  put($('updstop'), '「雲端的更新晚了：GitHub 的排程每 15 分鐘跑一次，有時會延遲或漏跑」');
 }
 loadState();
 fixState();
@@ -271,6 +341,8 @@ save();
 themeName();
 buildBoard();
 drawView();
+try { if (localStorage.getItem('kintro') === '0') $('what').open = false; } catch (e) {}
+safe(drawGloss);
 route();
 tick(true);
 connect('business', 'candle15m', onCandle);

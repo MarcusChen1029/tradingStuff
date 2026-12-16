@@ -285,10 +285,11 @@ function markHist(id, t, reg) {
   const R = window.KRECORD, mine = (R?.groups || []).filter(g => g[0] == id && g[1] == t && g[4] == 1 && (reg == null ? g[2] < 0 : g[2] == reg));
   const n = mine.reduce((a, g) => a + g[5], 0), right = mine.reduce((a, g) => a + g[6], 0);
   return [
-    h?.n && h.right != null ? `這個時段的標記歷史命中 ${pc(h.right)}（${num(h.n)} 次）` : '',
+    h?.n && h.right != null ? `這個時段的訊號歷史命中 ${pc(h.right)}（${num(h.n)} 次）` : '',
     n ? `實際紀錄 ${num(right)} / ${num(n)} 筆猜對` : '',
   ].filter(Boolean).join('・');
 }
+/* The next candle (one that opens after now) whose session passes; a candle counts in the session of its middle */
 function nextValidated(pairs, now) {
   let best = null;
   for (const [id, t] of pairs) {
@@ -320,7 +321,7 @@ function drawStrip() {
   put($('nowrows'), html);
   const soon = ok.flatMap(id => TFS.map(t => [id, t, L[id].tf[t]])).filter(([, , r]) =>
     r?.forming && r.next && !r.next.firm && (now - r.cur.from) / (r.cur.end - r.cur.from) >= .8 && isMark(r.next));
-  put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '即將定案：目前沒有快收盤、又會變成標記的暫估。');
+  put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '即將定案：目前沒有快收盤、又會變成訊號的暫估。');
 }
 function noMark(now, sts) {
   const failed = sts.filter(x => x == 'failed' || x == 'bad').length, loading = sts.filter(x => x == 'loading').length;
@@ -497,7 +498,7 @@ function drawDetail() {
   // 這根開盤預測
   if (r.open) {
     rows.push(line('這根開盤預測', r.open.p == null ? '<span class="soft">—</span>' : figure(r.open),
-      r.open.p == null ? nullWhy(l, r.open) : `${statusOf(id, t, r.open)}。這根開盤時用已收完的 K 算好，整根不變；準確率紀錄記的就是它${st.win == 'all' ? '' : '（只記「全部」期間）'}。`));
+      r.open.p == null ? nullWhy(l, r.open) : `${statusOf(id, t, r.open)}。這根開盤時用已收完的 K 算好，整根不變；「驗證」頁的實際紀錄記的就是它${st.win == 'all' ? '' : '（只記「全部」期間）'}。`));
   } else rows.push(line('這根開盤預測', '<span class="soft">—</span>', `${closedText(id, now)}，沒有進行中的 K。`));
   // 這根現在
   if (r.forming) {

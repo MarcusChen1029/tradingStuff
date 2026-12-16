@@ -2,10 +2,9 @@
    write) and the 資料 note on the ridge strength. Loaded after views.js; app.js calls drawCheckMore() and
    drawDataMore() after drawCheck() and drawData(). Reads only stats.js / record.js fields. */
 
-const GN = { BTC: '比特幣', rest: '其他 9 個標的' };
+// a stats.js from an updater older than this page has no per-session results
+const OLDDATA = '資料是舊版更新器寫的，還沒有分時段的驗證。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。';
 const passing = () => ['BTC', 'rest'].flatMap(g => TFS.filter(t => D.model[g][t].useful).map(t => [g, t]));
-// a space only before a number: 比特幣 15 分, 比特幣日線
-const modelName = ([g, t]) => GN[g] + (/^\d/.test(TFN[t]) ? ' ' : '') + TFN[t];
 const allModels = () => ['BTC', 'rest'].flatMap(g => TFS.map(t => [g, t]));
 const mdl = ([g, t]) => D.model[g][t];
 // 「模型說 → 實際」: mean stated chance of the marks, then the share that came out right
@@ -23,12 +22,12 @@ function bothTests(c) {
   if (c?.n == null) return '<span class="soft">沒有資料</span>';
   if (c.z == null || c.gain_t == null) return '<span class="soft">樣本太少</span>';
   const a = c.z > 3, b = c.gain_t > 3;
-  const w = a && b ? '兩項都達標' : a ? '只有排序達標' : b ? '只有機率達標' : '兩項都未達';
+  const w = a && b ? '最近也達標' : a ? '只有排序達標' : b ? '只有機率準度達標' : '兩項都沒達標';
   return `<span class="soft" title="排序 z ${c.z.toFixed(1)}，機率 t ${c.gain_t.toFixed(1)}">${w}</span>`;
 }
 function sessionTable([g, t]) {
   const md = D.model[g][t], ss = md.sessions || [], c = md.check, r9 = c.recent90 || {};
-  if (!ss.length) return `<div><h3>${modelName([g, t])}</h3><p class="empty">這份資料沒有分時段的驗證結果。</p></div>`;
+  if (!ss.length) return `<div><h3>${modelName([g, t])}</h3><p class="empty">${OLDDATA}</p></div>`;
   const verdict = s => s.pass ? '<strong>通過驗證</strong>' : s.auc == null ? '<span class="soft">樣本太少</span>' : '<span class="soft">沒有通過</span>';
   const rows = ss.map((s, i) => ({
     cls: few(s.marks?.n ?? 0),
@@ -41,8 +40,8 @@ function sessionTable([g, t]) {
     { h: '時段', k: 1 },
     { h: '次數', n: 1 },
     { h: '驗證', k: 1 },
-    { h: '標記次數', n: 1 },
-    { h: '標記：說 → 實際', k: 1, n: 1 },
+    { h: '訊號次數', n: 1 },
+    { h: '訊號：說 → 實際', k: 1, n: 1 },
   ], rows) + '</table></div></div>';
 }
 function drawModelHow() {
@@ -52,18 +51,19 @@ function drawModelHow() {
   const lines = [
     '放進去的：最近幾根 K 的顏色、型態和大小（和平常的高低差比），下一根落在哪個時段，以及更大、更小時間軸的 K。',
     '把這些加權相加，換算成「下一根收綠」的機率。',
-    `每月重新訓練，只用之前的資料；分數只算沒看過的月份（比特幣 15 分從 ${tpe(c.first, { year: 'numeric', month: 'numeric' })} 起，共 ${num(c.n)} 根）。`,
+    `每月重新訓練，只用之前的資料；分數只算沒看過的月份（比特幣 15 分${c.first ? `從 ${tpe(c.first, { year: 'numeric', month: 'numeric' })} 起，` : ''}共 ${num(c.n)} 根）。`,
     '「通過驗證」要排序（會收綠的排在前面）和機率準度，都比平常的收綠比例好三個標準誤以上。',
     !ok.length ? '目前沒有模型通過。' : ok.length == all.length ? '目前全部通過。' : `目前通過：${ok.map(modelName).join('、')}；其他都沒有通過。`,
-    '時段也分開檢查：排序要好三個標準誤以上、機率不能比平常差；只有通過的時段才標色塊，見下表。',
+    all.some(m => mdl(m).sessions?.length) ? '時段也分開檢查：排序要好三個標準誤以上、機率不能比平常差；只有通過的時段才標色塊，見下表。' : '',
     yahoo.length ? `其他 9 個標的的 ${yahoo.join('、')}模型用 Yahoo 價格訓練，即時看的是 OKX，所以從不當成訊號。` : '',
-    '每張表最後一列是最近 90 天單獨算的結果，看它最近有沒有變差。',
+    all.some(m => mdl(m).check.recent90) ? '每張表最後一列是最近 90 天單獨算的結果，看它最近有沒有變差。' : '',
   ].filter(Boolean);
   put($('modelhow'), `<h2>機率怎麼算</h2><ul class="howto">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`);
-  put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；標記是離 50% 至少 5 個百分點的機率。</p>` +
+  put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；訊號是離 50% 至少 5 個百分點的機率。</p>` +
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
-      !ok.some(m => mdl(m).sessions?.length) ? '<p class="empty">這份資料沒有分時段的驗證結果。</p>' :
-        `<div class="two half">${ok.map(sessionTable).join('')}</div><p class="note fdr">淡色：標記少於 30 次。「說」是標記平均說的機率，「實際」是方向猜對的比例。</p>`));
+      !ok.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA}</p>` :
+        `<div class="two half">${ok.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。` +
+        (ok.some(m => mdl(m).check.recent90) ? '最近 90 天那一列用同樣兩項標準（排序、機率準度）只看最近 90 天；資料短，比較難達標。「通過驗證」是照全部期間判的，不會因為這一列改變。' : '') + '</p>'));
 }
 /* 實際紀錄: rows written late are counted apart; when the log was last written */
 function drawRecLate() {
@@ -92,8 +92,8 @@ function drawDataMore() {
   const all = allModels(), edge = all.filter(m => mdl(m).check?.C_edge === true), ce = $('cedge');
   // "all in the middle" only when every model says so; without the field the line stays hidden
   ce.hidden = !edge.length && !all.every(m => mdl(m).check?.C_edge === false);
-  if (!ce.hidden) put(ce, edge.length ? `${edge.map(modelName).join('、')}的模型，挑到的「防止過度貼合」強度在試過範圍的邊上，更好的設定可能在範圍外；${edge.every(m => !mdl(m).useful) ? '這些模型都沒有通過驗證，所以不影響即時表。' : '它們的驗證結果就是用這個設定算的。'}` :
-    '每個模型挑到的「防止過度貼合」強度都在試過範圍的中間。');
+  if (!ce.hidden) put(ce, edge.length ? `${edge.map(modelName).join('、')}的模型，設定挑到試過範圍的最邊上，範圍再放大可能更好；${edge.every(m => !mdl(m).useful) ? '這些模型都沒有通過驗證，所以不影響即時表。' : '它們的驗證結果就是用這個設定算的。'}` :
+    '每個模型挑到的設定都在試過範圍的中間。');
   // where each model's training candles came from; a model trained on another source than the live prices is never a 訊號.
   // Without a source field the static text of index.html stays.
   if (!all.some(m => mdl(m).source)) return;

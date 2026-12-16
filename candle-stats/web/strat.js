@@ -121,7 +121,15 @@ const KStrat = (() => {
       : posN(B) ? `最近 90 天沒有一組明顯是正的；${posN(B)} 組的平均是正的，但在兩個標準誤以內。`
       : posN(A) ? '最近 90 天沒有一組是正的。' : '最近 90 天也沒有。';
     const names = (tfs.length ? tfs : TFX.filter(t => blk('all', t))).map(t => TFN[t]).join('和 ');
-    put($('stratverdict'), `<strong>${head}</strong>比特幣 ${names} K，用模型在沒看過的資料上的預測回測 ${Math.round(sp.all.days)} 天（${day(sp.all.start)} 起）${tail ? '；' + tail : '。'}`);
+    put($('stratverdict'), `<strong>${head}</strong>`);
+    put($('stratspan'), `比特幣 ${names} K，用模型在沒看過的資料上的預測回測 ${Math.round(sp.all.days)} 天（${day(sp.all.start)} 起）${tail ? '；' + tail : '。'}`);
+  }
+
+  /* 驗證 counts a model's marks from its own first scored month; the backtest starts later for all timeframes */
+  function early() {
+    const st0 = S().spans.all.start, c = S().all.cost;
+    const tfs = TFX.filter(tf => c[tf]?.marks && D.model?.BTC?.[tf]?.check?.first < st0);
+    return tfs.length ? `訊號命中只算回測期間（${day(st0)} 起）；「驗證」頁的比特幣 ${tfs.map(t => TFN[t]).join('和 ')}從它自己第一個驗證月算起，開始得比較早，所以那裡的訊號次數多一點。` : '';
   }
 
   function drawCost() {
@@ -144,7 +152,7 @@ const KStrat = (() => {
         { h: '時間軸', k: 1 }, { h: '平均每根走', k: 1, n: 1, l: '每根走' },
         { h: `市價進出 ${f.mm} bp`, n: 1, l: `市價進出 ${f.mm} bp 要` }, { h: `掛單進、市價出 ${f.lm} bp`, n: 1, l: `掛進市出 ${f.lm} bp 要` }, { h: `掛單進出 ${f.ll} bp`, n: 1, l: `掛單進出 ${f.ll} bp 要` },
         { h: '訊號命中', n: 1, l: '訊號命中' }, { h: '最近 90 天', n: 1, l: '最近 90 天' }], rows)}</table></div>` +
-      `<p class="note fdr">${lines.join('')}OKX 手續費：吃單 ${S().fees.taker} bp、掛單 ${S().fees.maker} bp，進場和出場各算一次。平均每根走是全部 ${num(Math.round(S().spans.all.days))} 天的每一根；打平的命中率 = 50% + 手續費 ÷（2 × 平均每根走）。</p>`;
+      `<p class="note fdr">${lines.join('')}OKX 手續費：吃單 ${S().fees.taker} bp、掛單 ${S().fees.maker} bp，進場和出場各算一次。平均每根走是全部 ${num(Math.round(S().spans.all.days))} 天的每一根；打平的命中率 = 50% + 手續費 ÷（2 × 平均每根走）。${early()}</p>`;
   }
 
   function drawTable() {
@@ -162,7 +170,7 @@ const KStrat = (() => {
       `<div class="two"><div><div class="scroll"><table class="rows" id="strows">${grid([
         { h: '用法', k: 1 }, { h: '筆數', k: 1, n: 1 }, { h: '比例', n: 1 }, { h: '扣費前 bp', n: 1, l: '扣費前' },
         { h: '扣費後 bp', n: 1, l: '扣費後' }, { h: '最近 90 天', n: 1, l: '最近 90 天' }], rows, '這個時間軸沒有回測。')}</table></div>` +
-      `<p class="note fdr">單位 bp（0.01%）。比例一欄：勝率是扣掉手續費後賺錢的比例，成交是掛單成交的比例，猜對是方向猜對的比例。± 是標準誤，以整天為單位；少於 30 筆的列是淡色。最近 90 天一欄是扣費後（只看方向的兩列是猜對比例）。合併幾組的 ± 是近似值。上面的結論只算單獨進出場的 6 種，不算擲硬幣對照、掛單成本和只看方向的列。</p></div>` +
+      `<p class="note fdr">單位 bp（0.01%）。比例一欄：勝率是扣掉手續費後賺錢的比例，成交是掛單成交的比例，猜對是方向猜對的比例。± 是誤差（一個標準誤），以整天為單位；平均要超過誤差的兩倍才算明顯；少於 30 筆的列是淡色。最近 90 天一欄是扣費後（只看方向的兩列是猜對比例）。合併幾組的 ± 是近似值。上面的結論只算單獨進出場的 6 種，不算擲硬幣對照、掛單成本和只看方向的列。</p></div>` +
       `<aside class="panel" id="stpanel">${panel(W.find(w => w.id == my.sel), tf)}</aside></div></div>`;
   }
 
@@ -177,7 +185,7 @@ const KStrat = (() => {
       const rows = [['筆數', x => num(figs(w, x).n)]];
       if (w.kind == 'trade') rows.push(['每天幾筆', x => v(x).per_day == null ? NONE : v(x).per_day.toFixed(1)], ['勝率', x => fPc(v(x).win)]);
       if (w.kind == 'limit') rows.push(['成交率', x => fPc(v(x).fill)]);
-      rows.push(['扣費前', x => fBp(v(x).gross)], [`扣費後（${w.fee} bp）`, x => fBp(v(x).net)], ['扣費後 t 值', x => ok(v(x).net) && v(x).net[2] > 0 ? signed(tval(v(x).net), 1) : NONE]);
+      rows.push(['扣費前', x => fBp(v(x).gross)], [`扣費後（${w.fee} bp）`, x => fBp(v(x).net)], ['扣費後是誤差的幾倍', x => ok(v(x).net) && v(x).net[2] > 0 ? signed(tval(v(x).net), 1) : NONE]);
       let more = '';
       if (w.id == 's2' || w.id == 's2r') {
         const a = xs[0] && xs[0].S2;
@@ -237,8 +245,8 @@ const KStrat = (() => {
       out.push(`${hi ? '規律集中在盤後和週末' : '盤後和週末的訊號沒有一致地比較準'}：${q.map(r => `${TFN[r.tf]} K 的訊號在盤後和週末猜對 ${pc(r.qu[1])}（${num(r.qu[0])} 筆），其他時段 ${pc(r.ot[1])}（${num(r.ot[0])} 筆），差距${r.sig ? '超過' : '在'}兩個標準誤${r.sig ? '' : '以內'}`).join('；')}。<span class="cite">根據：只看方向的兩列</span>`);
     }
     const rs = TFX.flatMap(tf => (blk('all', tf) && blk('all', tf).S7 ? blk('all', tf).S7.all : []).filter(r => r.lo >= 5 && ok(r.right) && r.right[0] >= 30).map(r => r.right[1] * 100));
-    if (rs.length) out.push(`只看方向、不看漲跌幅的合約，是唯一讓 ${Math.round(Math.min(...rs))}–${Math.round(Math.max(...rs))}% 的命中直接變成損益的方式；但這類市場的價格通常已經反映這種機率，結算用的是別的價格來源，在台灣也受限制或不開放，要先有一段紙上紀錄才知道結果。<span class="cite">根據：只看方向（全部時段），離 50% 5 點以上的各列</span>`);
-    return `<div class="group"><h2>這些數字可以怎麼用</h2><p class="lead">以下是上面幾張表的事實整理，會跟著每天重算的數字更新。</p><ol class="stuse">${out.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
+    if (rs.length) out.push(`只看方向、不看漲跌幅時，訊號猜對 ${Math.round(Math.min(...rs))}–${Math.round(Math.max(...rs))}%（離 50% 越遠，大致越高）。這只是方向的命中率；這一頁沒有回測只看方向的合約，不能把它當成那種合約的損益。<span class="cite">根據：只看方向（全部時段），離 50% 5 點以上的各列</span>`);
+    return `<div class="group"><h2>這幾張表合起來說了什麼</h2><p class="lead">以下是上面幾張表的事實整理，會跟著每天重算的數字更新。</p><ol class="stuse">${out.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
   }
 
   /* one part of the report; a part whose fields are missing says so instead of stopping the whole tab */
@@ -255,13 +263,15 @@ const KStrat = (() => {
     const s = D.strategy, f = s && s.fees;
     if (!s || !s.all || !s.spans || !s.spans.all || !f || f.taker == null || f.maker == null) {
       put($('stratverdict'), '這份資料沒有策略回測。');
-      put(el, '<p class="empty">stats.js 是舊版，沒有策略回測的欄位（回測、期間或手續費）；重新跑一次分析後會出現。</p>');
+      put($('stratspan'), '');
+      put(el, '<p class="empty">資料是舊版更新器寫的，還沒有策略回測。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat，第一次更新跑完後就會出現。</p>');
       return;
     }
     if (!blk('all', my.tf)) my.tf = TFX.find(t => blk('all', t)) || '15m';
     try { drawVerdict(); } catch (e) {
       console.warn('strat.js: verdict', e);
       put($('stratverdict'), '回測結論畫不出來：這份資料缺了需要的欄位。');
+      put($('stratspan'), '');
     }
     put(el, part(drawCost, '打平命中率的表') + part(drawTable, '每種用法的回測') + part(drawUses, '數字的整理'));
   }

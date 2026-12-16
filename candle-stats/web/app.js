@@ -35,7 +35,7 @@ function rules() {
   }
   if (v == 'check') {
     fix('ses', '依時段分列', '實際紀錄依時段分列');
-    fix('win', '全部', '準確率紀錄只記「全部」期間的模型');
+    fix('win', '全部', '實際紀錄只記「全部」期間的模型');
   }
   if (v == 'stats') {
     if (s == 'combos') {

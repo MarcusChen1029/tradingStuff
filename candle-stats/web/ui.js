@@ -26,7 +26,10 @@ const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔']
 const SZ = ['不到一半', ' 0.5 到 0.8 倍', ' 0.8 到 1.25 倍', ' 1.25 到 2 倍', ' 2 倍以上'];
 const SUBS = ['streaks', 'shape', 'combos', 'sessions', 'forming'];
 const SUBN = { streaks: '連續', shape: '型態', combos: '跨時間軸', sessions: '時段', forming: '這根' };
-const FDR = '標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。';
+const FDR = '標出偏綠或偏紅的，平均每 10 個裡最多約 1 個只是碰巧；沒標不代表沒有差別。';
+// the two model groups; a space only before a number: 比特幣 15 分, 比特幣日線 (驗證 and its tables)
+const GN = { BTC: '比特幣', rest: '其他 9 個標的' };
+const modelName = ([g, t]) => GN[g] + (/^\d/.test(TFN[t]) ? ' ' : '') + TFN[t];
 // the 5-minute bars behind the 15m 「這根」 odds start here (analyze.py; a later stats file may say so itself)
 const FORMING_FROM = () => D.since15 ?? D.forming_from ?? Date.UTC(2026, 8, 16);
 const prior = t => '上一根' + TFN[t].replace(/^\d/, ' $&');

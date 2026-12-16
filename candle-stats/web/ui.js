@@ -26,7 +26,7 @@ const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔']
 const SZ = ['不到一半', ' 0.5 到 0.8 倍', ' 0.8 到 1.25 倍', ' 1.25 到 2 倍', ' 2 倍以上'];
 const SUBS = ['streaks', 'shape', 'combos', 'sessions', 'forming'];
 const SUBN = { streaks: '連續', shape: '型態', combos: '跨時間軸', sessions: '時段', forming: '這根' };
-const FDR = '標出偏綠或偏紅的，平均每 10 個裡最多約 1 個只是碰巧；沒標不代表沒有差別。';
+const FDR = '標出明顯偏綠或明顯偏紅的，平均每 10 個裡最多約 1 個只是碰巧；沒標不代表沒有差別。';
 // the two model groups; a space only before a number: 比特幣 15 分, 比特幣日線 (驗證 and its tables)
 const GN = { BTC: '比特幣', rest: '其他 9 個標的' };
 const modelName = ([g, t]) => GN[g] + (/^\d/.test(TFN[t]) ? ' ' : '') + TFN[t];
@@ -175,7 +175,7 @@ function marks(cells) {
   const ps = cells.map(([c, b]) => c.n >= 30 ? pval(c.g, c.n, b) : null), pass = bh(ps);
   return cells.map(([c, b], i) => c.n < 30 ? 'few' : !pass[i] ? '' : c.g / c.n > b ? 'up' : 'dn');
 }
-const WORD = { up: '偏綠', dn: '偏紅', '': '不明顯', few: '樣本太少' };
+const WORD = { up: '明顯偏綠', dn: '明顯偏紅', '': '不明顯', few: '樣本太少' };
 const vtag = k => k == 'up' || k == 'dn' ? `<strong class="${k}">${WORD[k]}</strong>` : `<span class="soft">${WORD[k]}</span>`;
 
 /* ---- renderers ---- */
@@ -232,3 +232,72 @@ function grid(cols, rows, empty = '沒有資料。') {
 }
 const few = n => n < 30 ? 'few' : '';
 const share = c => c.n >= 5 ? pc(c.g / c.n) : '—';
+
+/* ---- helpers of the newcomer layout ---- */
+// key: [word, explanation] (texts: D.9, 38 entries); this order is the order of the glossary on 資料
+const TERMS = {
+  kline: ['K 線', '把一段時間的價格畫成一根：記下這段時間的開盤價、最高價、最低價和收盤價。'],
+  green: ['收綠／收紅', '收盤價比開盤價高叫收綠（漲），比開盤價低叫收紅（跌）。這一頁綠是漲、紅是跌。'],
+  market: ['標的', '被統計的商品。這裡有 10 個，清單在「資料」頁。'],
+  tf: ['時間軸', '一根 K 線代表多久：15 分、1 小時、4 小時或一天（日線）。'],
+  cur: ['這根／下一根', '這根是還沒收盤、正在走的那根 K；下一根是它收盤之後才開始的那一根。'],
+  open: ['這根開盤預測', '這根 K 剛開盤時，用已經收完的 K 算出它會收綠的機率。整根不變；實際紀錄記的就是它。'],
+  now: ['這根現在', '這根 K 走到現在，照它已經漲跌的幅度，過去同樣情況最後收綠的比例。只是歷史，收盤前一直在變。'],
+  next: ['下一根暫估', '把還沒收完的這根當成現在就收盤，先估下一根收綠的機率。這根收盤時才定案，變成下一根的開盤預測。'],
+  tmp: ['暫', '暫時的估計：價格一動就會變，要等這根收盤才定案。'],
+  pass: ['通過驗證', '拿模型沒看過的資料來考，結果明顯比「只用平常的比例」準，才算通過；每天重考。目前通過的是哪幾個，看「即時」頁的「可以信多少」。'],
+  hist: ['只是歷史', '把過去數一數得到的比例，沒有通過驗證。它描述過去，不保證下一根也這樣；大多接近一半一半。'],
+  base: ['平常的比例', '不看任何條件，這個標的、這個時間軸的 K 線過去收綠的比例，通常很接近 50%。'],
+  signal: ['訊號', '通過驗證的機率，而且離 50% 至少 5 個百分點（55% 以上或 45% 以下）。只有訊號會標色塊，色塊上寫偏綠或偏紅；沒有訊號很常見。歷史統計表裡的「明顯偏綠／明顯偏紅」是另一回事，那只是歷史。'],
+  ses: ['時段', '一天依各地股市的開盤時間分成七段：亞洲盤、亞歐重疊、歐洲盤、歐美重疊、紐約盤、盤後（紐約收盤到亞洲開盤）、週末。今天各段的台灣時間，看「即時」頁的時段列。模型在每個時段分開驗證；4 小時和日線不分時段。'],
+  win: ['期間', '統計往回看多久：全部、一年、半年、三個月、一個月、半個月、一週。期間越短，樣本越少。「驗證」和實際紀錄只用「全部」。'],
+  few: ['樣本太少', '過去符合這個情況的次數太少（少於 30 次），算出來的比例不可靠，所以用淡色，或不顯示數字。格子裡寫「歷史不足」是同一類：這個標的在 OKX 上的 K 線還不夠長，算不出來。'],
+  thin: ['成交太少', '這個合約在這個時間軸成交很少，或最近幾乎沒有成交，算出來的機率沒有意義，所以不顯示。格子裡寫「等成交」是這根 K 剛開始、還沒有人成交，有第一筆成交就會出現數字。'],
+  shut: ['休市', '這個標的現在沒有開盤，沒有進行中的 K；格子裡會寫多久後開盤。'],
+  lean: ['明顯偏綠／明顯偏紅', '歷史統計表裡的標記：這個情況之後收綠的比例，和平常的比例明顯不同（明顯偏綠是比較常收綠）。用綠字或紅字寫，沒有色塊；它只是歷史，不是訊號。已經算進「同時看很多格」：標出來的平均每 10 個裡最多約 1 個只是碰巧。沒標不代表沒有差別。'],
+  right: ['猜對', '機率高於 50% 算猜綠，其他算猜紅；收盤的顏色和猜的一樣就是猜對。收平的不算。'],
+  profit: ['賺錢的比例', '回測裡扣掉手續費後賺錢的交易占幾成。它不是猜對的比例：方向猜對但漲跌比手續費小，還是賠錢。'],
+  bp: ['bp', '萬分之一，也就是 0.01%；10 bp 是 0.1%。漲跌幅和手續費都用它當單位。'],
+  avg: ['每筆平均', '每一次之後的平均漲跌，負數用 − 號。統計頁的還沒扣手續費；策略頁會寫明扣費前和扣費後。'],
+  count: ['次數／筆數', '次數是歷史上發生過幾次；筆數是實際記下的預測，或回測裡做過的交易。'],
+  check: ['驗證', '每個月只用之前的資料訓練模型，再拿它沒看過的下一個月來考。考的是舊資料，但模型事先沒看過答案。'],
+  record: ['實際紀錄', '這個網頁上線後，每根 K 開盤時先記下預測，收盤後對答案，記下的數字不再改。筆數少的時候不能下結論。'],
+  backtest: ['回測', '拿過去的價格，假裝照某種規則買賣，算出會賺還是賠。過去的結果不保證未來。'],
+  fee: ['手續費', '每次買和賣都要付給交易所的費用。K 線平均動得很少，手續費常常比賺到的還多。'],
+  taker: ['市價單', '照現在市場上的價格馬上買進或賣出。一定會成交，但手續費比較貴。'],
+  maker: ['掛單', '先把想要的價格掛出去，等別人來成交。手續費比較便宜，但不一定會成交。'],
+  even: ['打平', '賺到的剛好等於手續費。每根 K 動得越少，要猜對越多成才打平。'],
+  model: ['模型', '一條算式：把最近幾根 K 的顏色、型態、大小和時段放進去，算出下一根收綠的機率。'],
+  rank: ['排序', '模型說比較會收綠的那些 K，是不是真的比較常收綠。只看先後順序對不對，不看機率的數字準不準。'],
+  calib: ['機率準度', '模型說的機率，和實際發生的比例接不接近。例如它說 60% 的那些 K，是不是真的大約六成收綠。'],
+  err: ['± 誤差（標準誤）', '數字可能偏差的範圍，統計上叫標準誤。平均值要超過誤差的兩倍，才算明顯不是碰巧；「三個標準誤以上」就是超過誤差的三倍。'],
+  perp: ['永續合約', 'OKX 上一種沒有到期日的合約，價格跟著原本的商品走。這一頁的即時價格來自這種合約。'],
+  slip: ['滑價', '實際成交的價格和下單時看到的價格之間的差。行情動得快或掛單少的時候，差得比較多。'],
+  fund: ['資金費率', '永續合約每隔幾小時結算一次的費用：看漲的一方和看跌的一方，其中一方付給另一方。持有合約過了結算時間，就要付或收。'],
+};
+// the filled square in front of a validated number that is not a coloured block
+const SQ = '<i class="sq v" aria-hidden="true"></i>';
+// a word with an explanation: a button once help.js is up, the plain word otherwise
+const term = (key, text) => {
+  const t = TERMS[key], w = text ?? (t ? t[0] : key);
+  return t && window.KHELP ? `<button type="button" class="term" data-term="${key}" aria-expanded="false">${w}</button>` : w;
+};
+// the two tags: vt(true) is 通過驗證, vt(false) is 只是歷史; text replaces the word and keeps the mark
+const vt = (ok, text) => `<span class="vt ${ok ? 'v' : 'h'}">${text ?? (ok ? '通過驗證' : '只是歷史')}</span>`;
+const readLine = html => `<p class="read"><b class="rk">怎麼讀</b>${html}</p>`;
+// basis points as a percentage: asPct(16.26) is "0.16%", asPct(10) is "0.10%"
+const asPct = (bp, d = 2) => (bp / 100).toFixed(d) + '%';
+// how often signals were right, counted only in the sessions that pass: {n, right}, or {n: 0} when there are none.
+// ss is a model's `sessions`; a session that fails validation can never show a signal, so it is not counted
+const sigPool = ss => {
+  let n = 0, g = 0;
+  for (const s of ss || []) if (s && s.pass && s.marks && s.marks.n) { n += s.marks.n; g += s.marks.n * s.marks.right; }
+  return n ? { n, right: g / n } : { n: 0 };
+};
+// the same over every 「全部」 model that passes; in100 is the N of 「100 次大約猜對 N 次」, null when it cannot be read
+const sigAll = () => {
+  const z = sigPool(Object.values(D.model || {}).flatMap(g => Object.values(g || {})).filter(md => md && md.useful).flatMap(md => md.sessions || []));
+  return { n: z.n, right: z.right, in100: z.n ? Math.round(100 * z.right) : null };
+};
+// the words that follow 「100 次大約猜對 N 次，」
+const coinWord = n => n >= 60 ? '比丟銅板的 50 次多' : n > 50 ? '只比丟銅板的 50 次多一點' : '和丟銅板的 50 次差不多';

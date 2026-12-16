@@ -20,6 +20,8 @@ HERE = Path(__file__).parent
 DB = HERE / "data" / "predictions.db"
 DAYS = 120           # history behind a prediction: enough for 20 daily candles in every market
 BY_SESSION = ("15m", "1h")
+EARLY = 20 * S.MIN   # a row is written at most this long before its candle opens
+ON_TIME = 120_000    # a row written later than this after the open counts apart
 TABLE = """CREATE TABLE IF NOT EXISTS prediction (
   market TEXT, tf TEXT, open INTEGER, close INTEGER,   -- the candle that is predicted
   made INTEGER,                                        -- when the row was written
@@ -99,21 +101,27 @@ def step(ms, res, now=None):
             md = res["model"]["BTC" if m["id"] == "BTC" else "rest"]
             for tf, o, c, *rest in predictions(m, fr, md, res["win"][m["id"]]["all"], closed[m["session"]]):
                 made = int(time.time() * 1000) if now is None else now
-                if made < c:
+                if made < c and o - made <= EARLY:     # earlier, the model may still change before the open
                     con.execute("INSERT OR IGNORE INTO prediction VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)", (m["id"], tf, o, c, made, *rest))
-        return summary(con, int(time.time() * 1000) if now is None else now)
+        now = int(time.time() * 1000) if now is None else now
+        return summary(con, now) | dict(written=now)
 
 
 def summary(con, now):
     """What the page needs. groups: market, tf, region, signal, at least 5 points from 50%, then
-    candles, right guesses, expected right guesses, return along the guess (bps), flat candles."""
+    candles, right guesses, expected right guesses, return along the guess (bps), flat candles.
+
+    Only rows written by ON_TIME after the open count there; the later ones (after a restart, say)
+    are in `late`: [rows, scored candles that moved, right guesses]."""
     groups = con.execute(f"""SELECT market, tf, region, signal, signal AND abs(p - .5) >= .05 mark, sum(col != 0),
         sum(col != 0 AND (col > 0) = (p > .5)), round(sum((col != 0) * max(p, 1 - p)), 2),
         round(sum((col != 0) * (CASE WHEN p > .5 THEN 1 ELSE -1 END) * (c / o - 1) * 1e4), 1), sum(col = 0)
-        FROM ({SHOWN}) WHERE c IS NOT NULL GROUP BY market, tf, region, signal, mark""").fetchall()
+        FROM ({SHOWN}) WHERE c IS NOT NULL AND made - open <= {ON_TIME} GROUP BY market, tf, region, signal, mark""").fetchall()
+    late = con.execute(f"""SELECT count(*), coalesce(sum(c IS NOT NULL AND col != 0), 0),
+        coalesce(sum(c IS NOT NULL AND col != 0 AND (col > 0) = (p > .5)), 0) FROM ({SHOWN}) WHERE made - open > {ON_TIME}""").fetchone()
     last = con.execute(f"""SELECT market, tf, open, close, region, signal, round(p, 4), col FROM (
         SELECT *, row_number() OVER (PARTITION BY market, tf ORDER BY open DESC) k FROM ({SHOWN})
         WHERE c IS NOT NULL OR close > ?) WHERE k <= 24 ORDER BY open DESC, market""", (now,)).fetchall()
     first, end, n = con.execute("SELECT min(open), max(open), count(*) FROM prediction WHERE market='BTC' AND tf='15m'").fetchone()
     since, = con.execute("SELECT min(made) FROM prediction").fetchone()
-    return dict(since=since, kept=n / ((end - first) / S.M15 + 1) if n else None, groups=groups, last=last)
+    return dict(since=since, kept=n / ((end - first) / S.M15 + 1) if n else None, groups=groups, last=last, late=list(late))

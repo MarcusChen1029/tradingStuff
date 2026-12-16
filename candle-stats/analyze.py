@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import norm
+from scipy.stats import binom, norm
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
@@ -25,6 +25,8 @@ WINDOWS = [365, 180, 90, 30, 15, 7]
 COST = 10.0        # bps: OKX taker 0.05% in and 0.05% out
 SHUFFLES = 100
 SURE = 3           # standard errors above chance; strict because the check is repeated every day
+END_PRIOR = 20     # cases at the next row's rate added to each end row of a forming table
+SHORT_PRIOR = 200  # cases at the 全部 table's rate added to each row of the 7/15/30-day forming tables
 GRID = (.0003, .001, .003, .01, .03, .1)   # ridge strengths C tried by the walk-forward check
 STEP, WARM = 30, 180                       # days between refits; days of history before the first one
 TOO_FEW = 2000     # a period model learning from fewer rows is never trusted
@@ -80,6 +82,39 @@ def extreme(tab, min_n=10, level=.7):
     a = np.concatenate([v.reshape(-1, 3) for k, v in tab.items() if k.split("|")[0] in PICK])
     a = a[a[:, 0] >= min_n]
     return int((np.maximum(a[:, 1], a[:, 0] - a[:, 1]) / a[:, 0] >= level).sum()), len(a)
+
+
+def chances(tab, min_n=10, level=.7):
+    """(cells at `level` or more, cells, each cell's chance to get there in a market where the past
+    says nothing): binomial with the cell's cases and the green share of its timeframe in `tab`
+    (per session when the table is split by session, as S.window(..., kind) does for 15m and 1h)."""
+    real, tested, p = 0, 0, []
+    for k, v in tab.items():
+        if k.split("|")[0] not in PICK:
+            continue
+        s = tab[f"streak|{k.split('|')[1]}"]
+        by = s.shape[-2] if s.ndim == 3 else 1                     # sessions on the last axis, or one
+        s = s.reshape(-1, by, 3).sum(0)
+        b = np.where(s[:, 0] > 0, s[:, 1] / np.maximum(s[:, 0], 1), .5)
+        a = v.reshape(-1, by, 3)
+        for r in range(by):
+            x = a[:, r][a[:, r, 0] >= min_n]
+            real += int((np.maximum(x[:, 1], x[:, 0] - x[:, 1]) / x[:, 0] >= level).sum())
+            tested += len(x)
+            n = np.round(x[:, 0]).astype(int)
+            for m, times in zip(*np.unique(n, return_counts=True)):
+                g = np.arange(m + 1)
+                p += [float(binom.pmf(g, m, b[r])[np.maximum(g, m - g) / m >= level].sum())] * int(times)
+    return real, tested, p
+
+
+def spread(p, lo=5, hi=95):
+    """(mean, lo and hi percentiles) of the number of hits among independent chances p."""
+    d = np.ones(1)
+    for q in sorted(x for x in p if x > 1e-12):
+        d = np.r_[d * (1 - q), 0] + np.r_[0, d * q]
+    cdf = np.cumsum(d)
+    return float(sum(p)), int(np.searchsorted(cdf, lo / 100)), int(np.searchsorted(cdf, hi / 100))
 
 
 def shuffled(src, kind, rng):
@@ -346,23 +381,75 @@ def forming(x, end):
 
 
 def curve(v, least):
-    """Rows of one progress table: [typical u, chance of green, average return to the close, cases, candles]."""
-    return [[round(float(z), 4) for z in (r[3] / r[0], r[1] / r[0], r[2] / r[0], r[0], r[4])] for r in v if r[0] >= least]
+    """Rows of one progress table: [typical u, chance of green, average return to the close, cases, candles].
+
+    Each end row gets END_PRIOR cases at the next row's rate, so no row says exactly 0% or 100%."""
+    rows = [[r[3] / r[0], r[1] / r[0], r[2] / r[0], r[0], r[4]] for r in v if r[0] >= least]
+    ends = sorted({0, len(rows) - 1}) if rows else []
+    near = [.5 if len(rows) < 2 else (rows[j][1] * rows[j][3] + 1) / (rows[j][3] + 2) for j in (1 if e == 0 else e - 1 for e in ends)]
+    for e, q in zip(ends, near):
+        rows[e][1] = (rows[e][1] * rows[e][3] + END_PRIOR * q) / (rows[e][3] + END_PRIOR)
+    return [[round(float(z), 4) for z in r] for r in rows]
 
 
-def steps(v, least=30):
+def steps(v, least=30, ids=None):
     """curve() for a short period: neighbouring rows are joined until each has `least` candles
-    and the chance of green never falls while the price rises."""
+    and the chance of green never falls while the price rises.
+
+    ids: (bin, candle id) of every case; a joined row then counts each candle once."""
+    each = None if ids is None else [np.unique(ids[1][ids[0] == b]) for b in range(len(v))]
+
+    def join(a, b):
+        a[0] += b[0]
+        a[1] += b[1]
+        if each is not None:
+            a[0][4] = len(np.unique(np.concatenate([each[j] for j in a[1]])))
+
     out = []
-    for r in v[v[:, 0] > 0]:
-        out.append(r.copy())
-        while len(out) > 1 and (out[-2][4] < least or out[-2][1] / out[-2][0] >= out[-1][1] / out[-1][0]):
-            last = out.pop()
-            out[-1] += last
-    if len(out) > 1 and out[-1][4] < least:
-        last = out.pop()
-        out[-1] += last
-    return curve(out, 1)
+    for j in np.flatnonzero(v[:, 0] > 0):
+        out.append([v[j].copy(), [j]])
+        while len(out) > 1 and (out[-2][0][4] < least or out[-2][0][1] / out[-2][0][0] >= out[-1][0][1] / out[-1][0][0]):
+            join(out[-2], out.pop())
+    if len(out) > 1 and out[-1][0][4] < least:
+        join(out[-2], out.pop())
+    return curve([r for r, _ in out], 1)
+
+
+def shrink(forming, full, days=(30, 15, 7), prior=SHORT_PRIOR):
+    """The short-period forming tables pulled toward the 全部 table: each row gets `prior` cases at
+    the 全部 table's chance and return for its u (read between rows like closing() in core.js)."""
+    out = dict(forming)
+    for d in days:
+        if d not in forming:
+            continue
+        out[d] = {}
+        for pa, groups in forming[d].items():
+            out[d][pa] = []
+            for rows, ref in zip(groups, full.get(pa, [[]] * len(groups))):
+                if not ref:
+                    out[d][pa].append(rows)
+                    continue
+                u, p, r = (np.array([x[j] for x in ref]) for j in range(3))
+                out[d][pa].append([[x[0], round(float((x[1] * x[3] + prior * np.interp(x[0], u, p)) / (x[3] + prior)), 4),
+                                    round(float((x[2] * x[3] + prior * np.interp(x[0], u, r)) / (x[3] + prior)), 4), x[3], x[4]]
+                                   for x in rows])
+    return out
+
+
+def block(frames, child, parent, kind):
+    """Which part of the trading day inside() covers, in words for the page."""
+    n, a, full = S.scheduled(frames, child, parent, S.LENGTH[kind])
+    every, kept = sorted(set(a.tolist())), sorted(set(a[n == full].tolist()))
+    if kept == every:
+        return "全天"
+    opens, where = {"us": (9 * 60 + 30, "紐約"), "cme": (18 * 60, "紐約"), "utc": (0, "UTC")}[kind]
+
+    def hours(x):
+        m = (opens + x // S.MIN) % 1440
+        return f"{m // 60:02d}:{m % 60:02d}"
+
+    span = [f"{hours(x)}–{hours(min(x + S.TF[parent], S.LENGTH[kind]))}" for x in (kept if len(kept) <= 2 else sorted(set(every) - set(kept)))]
+    return f"{where} {'、'.join(span)}" if len(kept) <= 2 else f"不含{where} {'、'.join(span)}"
 
 
 def quick(ms, end):
@@ -370,16 +457,25 @@ def quick(ms, end):
     out = dict(end=end, windows=WINDOWS, regions=S.REGIONS, markets=[], win={}, inside={}, range={}, handoff={})
     year = end - 365 * S.DAY
     prog = {d: {} for d in WINDOWS}
-    for x in ms:
+    who = {d: {} for d in WINDOWS}             # (group, bin, candle id) of every case, to count candles once
+    since15 = []
+    for j, x in enumerate(ms):
+        length = S.LENGTH[x["m"]["session"]]
         for fr, ch, pa, kind in forming(x, end):
             for d in WINDOWS:
-                prog[d][pa] = prog[d].get(pa, 0) + S.progress(fr, ch, pa, end - d * S.DAY, end, kind).reshape(-1, len(S.U_EDGES) + 1, 5)
+                ids = []
+                prog[d][pa] = prog[d].get(pa, 0) + S.progress(fr, ch, pa, end - d * S.DAY, end, kind, length, ids).reshape(-1, len(S.U_EDGES) + 1, 5)
+                who[d].setdefault(pa, []).append((ids[0][0], ids[0][1], ids[0][2] * len(ms) + j))
+                if pa == "15m" and d == WINDOWS[0] and len(ids[0][2]):
+                    since15.append(int(ids[0][2].min()))
         m, main, short = x["m"], x["main"], x["short"]
         i = m["id"]
         out["win"][i] = {d: {k: ints(v) for k, v in S.window(x["cond"], end - d * S.DAY, end, m["session"]).items()} for d in WINDOWS}
         out["win"][i]["all"] = {k: ints(v) for k, v in S.window(x["cond"], 0, end, m["session"]).items()}
-        out["inside"][i] = {d: {pa: ints(S.inside(short if ch == "15m" else main, ch, pa, end - d * S.DAY, end))
+        out["inside"][i] = {d: {pa: ints(S.inside(short if ch == "15m" else main, ch, pa, end - d * S.DAY, end, length=length))
                                 for ch, pa in (("15m", "1h"), ("1h", "4h"), ("4h", "1d"))} for d in WINDOWS}
+        out.setdefault("inside_block", {})[i] = {pa: block(short if ch == "15m" else main, ch, pa, m["session"])
+                                                  for ch, pa in (("15m", "1h"), ("1h", "4h"), ("4h", "1d"))}
         out["range"][i] = {}
         for tf, f in (("15m", short["15m"]), ("1h", main["1h"])):   # typical high-low in bps over a year
             g, rng = S.candle_region(f["t"], tf, m["session"]), (f["h"] / f["l"] - 1) * 1e4
@@ -400,16 +496,19 @@ def quick(ms, end):
         d = main["1d"]
         info["year_move"] = round(float(d["c"][-1] / d["o"][np.searchsorted(d["t"], year)] - 1) * 100, 1)
         out["markets"].append(info)
-    out["forming"] = {d: {pa: [steps(t) for t in v] for pa, v in p.items()} for d, p in prog.items()}
+    def cases(d, pa, k):
+        a = [(b[g == k], c[g == k]) for g, b, c in who[d][pa]]
+        return np.concatenate([x[0] for x in a]), np.concatenate([x[1] for x in a])
+
+    out["forming"] = {d: {pa: [steps(t, 30, cases(d, pa, k)) for k, t in enumerate(v)] for pa, v in p.items()} for d, p in prog.items()}
+    out["since15"] = min(since15) if since15 else None    # the 5-minute history behind the 15m forming table is short
     return out
 
 
 def slow(ms, end):
     """Luck checks, confirmed rules, walk-forward test, models."""
-    halves, luck, daily = [], {d: np.zeros(2) for d in WINDOWS}, {}
-    sims = {d: np.zeros((SHUFFLES, 2)) for d in WINDOWS}
+    halves, luck, daily = [], {d: [0, 0, []] for d in WINDOWS}, {}
     prog = {p: np.zeros((2, 4 if p in ("15m", "1h") else 1, len(S.U_EDGES) + 1, 5)) for p in S.TFS}
-    rng = np.random.default_rng(7)
     for x in ms:
         m, main = x["m"], x["main"]
         tabs = [{}, {}]
@@ -424,15 +523,10 @@ def slow(ms, end):
         for fr, ch, pa, kind in forming(x, end):
             mid = (int(fr["base"]["ts"][0]) + end) // 2
             for j, (a, b) in enumerate(((mid, end), (0, mid))):
-                prog[pa][j] += S.progress(fr, ch, pa, a, b, kind)
-        for d in WINDOWS:
-            luck[d] += extreme(S.window(x["cond"], end - d * S.DAY, end))
-        for s in range(SHUFFLES):
-            sc = {}
-            for src in x["srcs"]:
-                sc |= shuffled(src, m["session"], rng)
-            for d in WINDOWS:
-                sims[d][s] += extreme(S.window(sc, end - d * S.DAY, end))
+                prog[pa][j] += S.progress(fr, ch, pa, a, b, kind, S.LENGTH[m["session"]])
+        for d in WINDOWS:                      # the tables the page shows: 15m and 1h split by session
+            for k, v in enumerate(chances(S.window(x["cond"], end - d * S.DAY, end, m["session"]))):
+                luck[d][k] += v
         print(m["id"], "checked", flush=True)
     out = dict(progress={}, checked=end)
     for k, v in prog.items():
@@ -440,8 +534,10 @@ def slow(ms, end):
         ok = (v[..., 0] >= 100).all(0)
         p = v[..., 1] / np.maximum(v[..., 0], 1)
         print("progress", k, "largest newer/older gap", np.abs(p[0] - p[1])[ok].max().round(3))
-    out["luck"] = {d: dict(real=int(luck[d][0]), tested=int(luck[d][1]), sim=round(float(sims[d][:, 0].mean()), 1),
-                           lo=int(np.percentile(sims[d][:, 0], 5)), hi=int(np.percentile(sims[d][:, 0], 95))) for d in WINDOWS}
+    out["luck"] = {}
+    for d in WINDOWS:                          # sim, lo, hi: expected count and 90% range if the past said nothing
+        mean, lo, hi = spread(luck[d][2])
+        out["luck"][d] = dict(real=luck[d][0], tested=luck[d][1], sim=round(mean, 1), lo=lo, hi=hi)
     conds = [(x["cond"], x["spans"]) for x in ms]
     out["walk"] = [walk(conds, end, look) for look in (7, 30, 90, 180)]
     out["rules"] = universal(halves)
@@ -456,12 +552,21 @@ def slow(ms, end):
         print(g, tf, "modelled", flush=True)
     btc = next(x for x in ms if x["m"]["id"] == "BTC")["main"]
     out["strategy"] = strategy.report(btc, {tf: rows["BTC", tf] for tf in ("15m", "1h")}, end)
-    ret, ids = {}, list(daily)
-    for i in ids:
-        days = sorted(k for k in daily[i] if k >= end // S.DAY - 365)
-        ret[i] = {b: daily[i][b] / daily[i][a] - 1 for a, b in zip(days, days[1:])}
-    out["corr"] = [[round(float(np.corrcoef(*zip(*[(ret[a][d], ret[b][d]) for d in ret[a].keys() & ret[b].keys()]))[0, 1]), 2)
-                    for b in ids] for a in ids]
+    out["corr"] = corr(daily, end)
+    return out
+
+
+def corr(daily, end):
+    """Correlation of daily returns over the last year; each pair uses returns between consecutive
+    days on which both markets have a close, so a Monday spans the same days for both."""
+    ids, since = list(daily), end // S.DAY - 365
+    out = []
+    for a in ids:
+        out.append([])
+        for b in ids:
+            days = sorted(k for k in daily[a].keys() & daily[b].keys() if k >= since)
+            x, y = ([daily[i][e] / daily[i][s] - 1 for s, e in zip(days, days[1:])] for i in (a, b))
+            out[-1].append(round(float(np.corrcoef(x, y)[0, 1]), 2))
     return out
 
 
@@ -472,23 +577,29 @@ def recent(ms, end):
     for x in ms:
         b = np.column_stack(x["srcs"][0][1])
         a = b[(b[:, 0] >= cut - 39 * S.DAY) & (b[:, 0] < cut)]
-        a = a[np.argmax(a[:, 0] % (2 * S.M15) == 0):]
-        a = a[:len(a) // 2 * 2].reshape(-1, 2, 5)      # 15-minute bars have no gaps
-        half = np.column_stack([a[:, 0, 0], a[:, 0, 1], a[:, :, 2].max(1), a[:, :, 3].min(1), a[:, 1, 4]])
+        # by time: a half hour whose two quarter hours are not both there is left out
+        _, i, n = np.unique(a[:, 0].astype(np.int64) // (2 * S.M15), return_index=True, return_counts=True)
+        i = i[n == 2]
+        half = np.column_stack([a[i, 0], a[i, 1], np.maximum(a[i, 2], a[i + 1, 2]), np.minimum(a[i, 3], a[i + 1, 3]), a[i + 1, 4]])
         out[x["m"]["id"]] = [[[int(r[0]), *(float(v) for v in r[1:])] for r in v] for v in (half, b[b[:, 0] >= cut])]
     return out
 
 
 def write(name, text):
     """Swap the file in one step, so the page never reads half of it."""
-    tmp = HERE / "web" / (name + ".tmp")
+    swap(HERE / "web" / name, text)
+
+
+def swap(path, text):
+    """Write `text` next to `path` and swap it in, so a stop half way never leaves half a file."""
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     for attempt in range(20):
         try:
-            return os.replace(tmp, HERE / "web" / name)
+            return os.replace(tmp, path)
         except PermissionError:               # the browser is reading it
             time.sleep(.2)
-    raise PermissionError(name)
+    raise PermissionError(path.name)
 
 
 def run(force=False):
@@ -496,29 +607,38 @@ def run(force=False):
     end = int(time.time() * 1000) // S.M15 * S.M15
     ms = gather(end)
     path = HERE / "data" / "slow.json"
-    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    try:
+        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    except ValueError:                         # a cut file: build it again
+        old = None
     if old and old.get("code") != CODE:        # made by another version of this program
         old = None
     tables = quick(ms, end)
     write("bars.js", "window.KBARS=" + json.dumps(recent(ms, end), separators=(",", ":")))
+    due = force or not old or old["checked"] // S.DAY < end // S.DAY
+    recorded = dict(log=None)                  # None: not written, True: written, else the error
 
-    def publish(checks):
+    def publish(checks, log=True):
         built = int(time.time() * 1000)
-        try:
-            write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
-        except Exception as e:                 # the statistics must not wait for it
-            print("predictions not recorded:", type(e).__name__, e, flush=True)
-        write("stats.js", "window.KSTATS=" + json.dumps(tables | checks | dict(built=built), separators=(",", ":"), ensure_ascii=False))
+        if log:
+            try:
+                write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
+                recorded["log"] = True
+            except Exception as e:             # the statistics must not wait for it
+                print("predictions not recorded:", type(e).__name__, e, flush=True)
+                recorded["log"] = f"{type(e).__name__}: {e}"
+        shown = tables | dict(forming=shrink(tables["forming"], checks["progress"]))
+        write("stats.js", "window.KSTATS=" + json.dumps(shown | checks | dict(built=built), separators=(",", ":"), ensure_ascii=False))
         write("version.js", f"window.KVERSION={built}")
 
     if old:
-        publish(old)
-    if force or not old or old["checked"] // S.DAY < end // S.DAY:
+        publish(old, log=not due)              # predictions wait for the model the page will show
+    if due:
         new = slow(ms, end) | dict(code=CODE)
-        path.write_text(json.dumps(new), encoding="utf-8")
+        swap(path, json.dumps(new))
         publish(new)
-        return tables | new
-    return tables | old
+        return tables | new | dict(recorded=recorded["log"])
+    return tables | old | dict(recorded=recorded["log"])
 
 
 if __name__ == "__main__":

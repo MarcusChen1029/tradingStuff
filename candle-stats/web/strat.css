@@ -19,4 +19,4 @@
 .stuse{margin:10px 0 0;padding-left:1.4em;max-width:56em}.stuse li+li{margin-top:10px}
 .cite{display:block;color:var(--soft);font-size:12px;margin-top:2px}
 @media(max-width:760px){#strows button{min-height:44px;padding-left:0}#stpanel .row{grid-template-columns:5.4em minmax(0,1fr) 7.6em}
-#stratverdict strong{font-size:15px}}
+#stratverdict strong{font-size:15px}#stcost th{white-space:nowrap}}

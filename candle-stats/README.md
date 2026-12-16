@@ -42,7 +42,7 @@ are not split.
 
 As of 2026-12-16, for BTC 15m and 1h the model beats chance in New York hours, in the
 weekday hours when all three are closed, and at weekends. It does not in Asia, Europe or
-the Europe/New York overlap, so the live table shows no next-candle odds there.
+the Europe/New York overlap, so the live table shows the market's plain rate there, in grey.
 
 ## What to know before trusting a number
 

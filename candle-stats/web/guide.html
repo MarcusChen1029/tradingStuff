@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用說明：K 線機率即時判斷</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1c,#eef1fb);--soft:light-dark(#4a5268,#a9b2cc);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#c9d2ee,#2c3555);--strip:light-dark(#1240e0,#1a3fc4);--up:light-dark(#0a8f5b,#2fc48a);--dn:light-dark(#d4304a,#ff6b80);--mark:light-dark(#1240e0,#8ea6ff);--cell:light-dark(#eef2ff,#171e34)}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 Inter,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+h1,h2{font-family:"Space Grotesk","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:700;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:clamp(23px,3vw,32px)}h3{font-size:18px;margin:36px 0 0}
+header{background:var(--strip);color:#fff;padding:clamp(28px,4vw,56px) max(5vw,16px)}header>*,main>*{max-width:1128px;margin-inline:auto}
+header p{margin:12px auto 0;max-width:1128px}header p span{display:block;max-width:42em}header a{color:#fff}
+main{padding:0 max(5vw,16px) 72px}section{padding-top:60px}
+p,ol,dl{max-width:42em}p{margin:14px 0 0}
+.toc{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:20px}.toc a{line-height:36px}
+figure{margin:20px 0 0;border:1px solid var(--line);overflow-x:auto;background:#fff}figure img{display:block;max-width:100%;height:auto}
+ol{margin:18px 0 0;padding:0}ol.plain{padding-left:1.5em}li+li{margin-top:10px}
+.n{list-style:none;counter-reset:n}.n li{counter-increment:n;position:relative;padding-left:40px}
+.n li::before{content:counter(n);position:absolute;left:0;top:2px;width:26px;height:26px;border-radius:50%;background:#c2410c;color:#fff;font:700 15px/26px Inter,sans-serif;text-align:center}
+.key{background:var(--zone);padding:16px 18px;margin-top:24px}.note{color:var(--soft);font-size:15px}
+code{font:600 .92em/1 Consolas,monospace;background:var(--zone);padding:2px 6px}
+.scroll{overflow-x:auto;margin-top:14px}table{border-collapse:collapse;width:100%;max-width:820px;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-size:14px}td:first-child{font-weight:600;width:38%}
+dt{font-weight:700;margin-top:16px}dd{margin:2px 0 0}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+@media(max-width:700px){figure img{max-width:none;width:820px}figure img[src*=streak]{width:560px}section{padding-top:48px}}
+</style></head><body>
+<header><h1>使用說明</h1>
+<p><span>圖上的橘色編號對應下面的說明。截圖時間是 2026 年 12 月 16 日早上 9 點半，你看到的數字會不同。</span></p>
+<p><a href="index.html">回到即時判斷頁</a></p>
+<div class="toc"><a href="#start">開啟和關閉</a><a href="#board">即時表</a><a href="#detail">點一格看細節</a><a href="#filter">篩選列</a><a href="#sessions">盤別</a><a href="#shapes">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">為什麼會看到 80%</a><a href="#trust">可信度</a><a href="#help">看到這些訊息怎麼辦</a><a href="#words">名詞</a></div></header>
+<main>
+<section id="start"><h2>開啟和關閉</h2>
+<ol class="plain"><li>打開 <code>candle-stats</code> 資料夾，雙擊 <code>start.bat</code>。</li>
+<li>瀏覽器會開啟頁面，工作列會多一個縮小的黑色視窗。那是更新器，每 15 分鐘重算一次統計，請讓它開著。</li>
+<li>不用時關掉黑色視窗就會停止。電腦重開機後，要再雙擊一次 <code>start.bat</code>。</li></ol>
+<p>每天第一次開啟時會多做一次完整檢查，約 2 分鐘後統計才會更新。這段時間報價和即時機率照常顯示。</p></section>
+<section id="board"><h2>即時表：先看這裡</h2><p>10 個標的、4 個時間軸，每格是一根正在走的 K 線。綠色越深，這根越可能收綠；紅色越深，越可能收紅。</p><figure tabindex="0" aria-label="即時表截圖，可左右捲動"><img src="guide/board.png" width="1128" height="774" alt="即時表截圖" loading="lazy"></figure><ol class="n"><li><b>現在是哪個盤</b>，以及多久後換盤。</li><li><b>更新狀態</b>。正常時寫「報價即時推送中」和「每 15 分鐘自動更新」。</li><li><b>今天的時段</b>（台灣時間），黑線是現在。深藍色的歐美重疊波動最大。</li><li><b>大字是這根 K 最後收綠的機率</b>。圖中比特幣 1 小時是 85%，代表照過去的統計，走到這個位置的 K 約有 85% 收綠。點一下這格，下面會顯示細節。</li><li><b>小字是再下一根收綠的機率</b>。粗體數字代表這個標的、這個時段通過驗證；寫 ≈50% 代表沒有可靠的訊號。粗體也可能剛好是 50%，意思是目前的情況不偏任何一邊。</li><li><b>「—」代表現在沒有正在走的 K</b>，例如美股休市，或這根還沒有成交。</li></ol><p class="key"><b>大字很高，不等於現在該進場。</b>85% 大多是因為價格已經先漲了一段。想知道進場後還剩多少，看下一節的第 4 點。</p></section>
+<section id="detail"><h2>點一格看細節</h2><figure tabindex="0" aria-label="單一標的的細節截圖，可左右捲動"><img src="guide/detail.png" width="1128" height="379" alt="單一標的的細節截圖" loading="lazy"></figure><ol class="n"><li><b>這根 K 的樣子</b>：型態、連續幾根同色、在近 20 根的高檔或低檔，以及大小和平常相比。</li><li><b>這根最後收綠的機率</b>和剩下的時間。越接近收盤，數字越接近 0% 或 100%。</li><li><b>再下一根收綠的機率</b>。下面的小字會說明有沒有通過驗證。圖中下一根在亞洲盤，沒有通過驗證，所以只顯示平常的比例。</li><li><b>從現價到這根收盤，過去平均還會漲跌多少</b>。圖中是 0.0 bp：雖然有 85% 會收綠，現在才買進，平均沒有賺。</li></ol><h3>和現在一樣的情況，過去怎麼走</h3><p>同一區的下方，列出過去一年出現同樣情況時，下一根收綠的比例。</p><figure tabindex="0" aria-label="相同情況的歷史統計截圖，可左右捲動"><img src="guide/match.png" width="1128" height="367" alt="相同情況的歷史統計截圖" loading="lazy"></figure><ol class="n"><li><b>下一根收綠的比例</b>。</li><li><b>過去發生幾次</b>。少於 30 次會變淡，並寫「樣本太少」，不要當真。</li><li><b>和平常比</b>。「差不多」代表看不出差別，「偏綠」或「偏紅」代表超出誤差範圍。</li></ol><p>右邊兩組是同樣的統計，一組只算下一根所在的時段，一組把 10 個標的合在一起。</p></section>
+<section id="filter"><h2>篩選列：選你要看的範圍</h2><p>往下捲時，這一列會固定在畫面上方，控制下面各區的統計。</p><figure tabindex="0" aria-label="篩選列截圖，可左右捲動"><img src="guide/filter.png" width="1128" height="92" alt="篩選列截圖" loading="lazy"></figure><ol class="n"><li><b>標的</b>：單一標的，或 10 個合計。</li><li><b>時段</b>：例如只看紐約盤。只對 15 分和 1 小時有效，4 小時和日線會跨好幾個盤。</li><li><b>時間軸</b>：15 分、1 小時、4 小時、日線。</li><li><b>期間</b>：過去一年到一週。期間越短樣本越少，極端數字越多，建議先看一年。</li></ol></section>
+<section id="sessions"><h2>盤別：哪個時段比較有規律</h2><figure tabindex="0" aria-label="各時段比較截圖，可左右捲動"><img src="guide/sessions.png" width="1128" height="408" alt="各時段比較截圖" loading="lazy"></figure><ol class="n"><li><b>一根 K 通常的高低差</b>，可以看出哪個時段波動大。</li><li><b>和前一根同色的比例</b>。接近 50% 是沒有規律，低於 50% 是容易反轉，高於 50% 是容易延續。</li><li><b>判斷</b>：把誤差算進去後的結論。</li><li><b>模型驗證</b>：用模型沒看過的資料測試的結果。15 分和 1 小時只有在寫「有訊號」的時段，即時表才會出現粗體數字。</li></ol><p>圖中的比特幣 1 小時，紐約盤、平日都沒開和週末有訊號，亞洲盤、歐洲盤和歐美重疊沒有。</p><p>同一區往下還有兩張圖表：前一個盤的漲跌會不會延續到下一個盤，以及一天 24 小時各自收綠的機率。</p></section>
+<section id="shapes"><h2>型態：長針、十字、一面倒之後</h2><figure tabindex="0" aria-label="K 線型態截圖，可左右捲動"><img src="guide/shapes.png" width="1128" height="772" alt="K 線型態截圖" loading="lazy"></figure><ol class="n"><li><b>點一種型態</b>，右邊會換成它的細節。</li><li><b>出現這種型態後，下一根收綠的比例</b>。</li><li><b>和平常比</b>：有寫偏紅或偏綠的，才值得往下看。</li><li><b>同樣的型態，出現在高檔、中間、低檔，或大時間軸是綠是紅時，有沒有差別</b>。</li></ol>
+<h3>型態怎麼分</h3><div class="scroll"><table><thead><tr><th>型態</th><th>條件（佔整根高低差的比例）</th></tr></thead><tbody>
+<tr><td>光頭光腳，一面倒</td><td>實體 80% 以上，幾乎沒有針</td></tr>
+<tr><td>長上針</td><td>上針 50% 以上，而且至少是下針的兩倍</td></tr>
+<tr><td>長下針</td><td>下針 50% 以上，而且至少是上針的兩倍</td></tr>
+<tr><td>十字，身體很扁</td><td>實體 10% 以下</td></tr>
+<tr><td>上下都長針</td><td>上針和下針各 30% 以上</td></tr>
+<tr><td>實體為主，短針</td><td>實體 50% 到 80%</td></tr>
+<tr><td>普通</td><td>以上都不是</td></tr></tbody></table></div><p class="note">由上往下判斷，符合第一個就歸到那一類。</p></section>
+<section id="streaks"><h2>連續：連漲或連跌幾根之後</h2><figure tabindex="0" aria-label="連續幾根的統計截圖，可左右捲動"><img src="guide/streak.png" width="711" height="599" alt="連續幾根的統計截圖" loading="lazy"></figure><ol class="n"><li><b>長條是下一根收綠的比例</b>。圖中連 3 根綠之後，下一根收綠只有 42.2%，也就是比較容易轉紅。</li><li><b>直線是平常的比例</b>，用來比較。</li><li><b>橫線是誤差範圍</b>。碰到直線代表和平常差不多，沒碰到才算有差別。</li><li><b>比例和次數</b>。淡色的列少於 30 次：連 8 根綠以上的 14.3% 只來自 7 次。</li></ol></section>
+<section id="combos"><h2>跨時間軸：大小 K 一起看</h2><p>例如「1 小時連 3 根綠，同時 15 分也連 3 根綠，下一根 15 分會怎樣」。</p><figure tabindex="0" aria-label="跨時間軸統計截圖，可左右捲動"><img src="guide/heat.png" width="1128" height="587" alt="跨時間軸統計截圖" loading="lazy"></figure><ol class="n"><li><b>選兩個時間軸的組合</b>。</li><li><b>直的找大時間軸，橫的找小時間軸</b>，交叉的格子就是答案。上面是小時間軸下一根收綠的比例，下面是次數。</li><li><b>點一格看六個期間</b>。比例在各期間都差不多才比較可信；圖中一週的 100% 只有 2 次。</li></ol></section>
+<section id="forming"><h2>為什麼會看到 80%</h2><p>大 K 還沒收，前幾根小 K 就全部同色時，大 K 同色的機率自然很高。</p><figure tabindex="0" aria-label="還沒收完的 K 線統計截圖，可左右捲動"><img src="guide/inside.png" width="1128" height="332" alt="還沒收完的 K 線統計截圖" loading="lazy"></figure><ol class="n"><li><b>大 K 最後同色的比例</b>。1 小時裡前兩根 15 分都是綠，這一小時有 82.5% 收綠。</li><li><b>從那一刻進場到收盤，平均還剩多少</b>。同一列是 -1.3 bp，順著買反而小賠，還沒扣手續費。</li></ol></section>
+<section id="trust"><h2>可信度：照著 70% 的格子做會怎樣</h2><p>這一區把過去命中率 70% 以上的條件挑出來，再看它們之後 30 天的表現。每一種挑法，之後都掉回 51% 左右，扣掉手續費是賠的。</p><figure tabindex="0" aria-label="高命中率條件的後續表現截圖，可左右捲動"><img src="guide/walk.png" width="1128" height="732" alt="高命中率條件的後續表現截圖" loading="lazy"></figure><p class="key"><b>看到一格 70% 或 80%，先看次數，再看「和平常比」，最後看這一區。</b></p></section>
+<section id="help"><h2>看到這些訊息怎麼辦</h2><div class="scroll"><table class="wrap"><thead><tr><th>畫面上寫</th><th>意思和做法</th></tr></thead><tbody>
+<tr><td>自動更新沒有在跑，請用 start.bat 開啟</td><td>更新器關掉了。雙擊 <code>start.bat</code>，約 2 分鐘內會恢復。</td></tr>
+<tr><td>推送中斷，改成每 15 秒更新</td><td>和 OKX 的即時連線斷了，頁面會自己重連，不用處理。</td></tr>
+<tr><td>連不到 OKX，下面的歷史統計仍可使用</td><td>檢查網路，再重新整理頁面。</td></tr>
+<tr><td>讀取失敗：某個標的</td><td>只有那個標的讀不到，重新整理頁面再試。</td></tr>
+<tr><td>休市中</td><td>該市場沒開，開盤後會自動恢復。</td></tr>
+<tr><td>黑色視窗寫 The updater is already running.</td><td>更新器已經在跑，不用重開。這個視窗 15 秒後會自己關掉。</td></tr></tbody></table></div></section>
+<section id="words"><h2>名詞</h2><dl><dt>綠 K、紅 K</dt><dd>收盤高於開盤是綠，低於開盤是紅。</dd>
+<dt>bp</dt><dd>0.01%。OKX 市價進出一趟的手續費約 10 bp，也就是 0.1%。</dd>
+<dt>平常的比例</dt><dd>不管任何條件，這個標的、時間軸和期間的 K 有多少收綠，通常接近 50%。</dd>
+<dt>通過驗證</dt><dd>模型在沒看過的資料上，明顯比亂猜好。每天重新測一次，所以有訊號的時段可能會變。</dd>
+<dt>盤別</dt><dd>亞洲盤是東京開盤到香港收盤，歐洲盤是倫敦股市時間，紐約盤是紐約股市時間。已算進夏令時間，沒有排除假日。</dd></dl>
+<p>這些都是過去的統計，不是投資建議。</p></section>
+</main></body></html>

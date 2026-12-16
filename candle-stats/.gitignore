@@ -3,3 +3,4 @@ web/stats.js
 web/bars.js
 web/version.js
 web/*.tmp
+web/record.js

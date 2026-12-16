@@ -26,7 +26,7 @@ button,select{font:inherit;color:var(--ink)}button{cursor:pointer}
 .views a:hover{color:var(--ink)}.views a[aria-current]{color:var(--ink);border-bottom-color:var(--mark)}
 .side{display:flex;align-items:center;gap:18px;flex:none}.side a,.side button{color:var(--soft);text-decoration:none;background:none;border:0;padding:0;min-height:32px;display:flex;align-items:center}.side a:hover,.side button:hover{color:var(--ink)}
 .filters{border-bottom:1px solid var(--line)}.filters .in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding-block:7px}
-main{padding-block:22px 72px}
+main{padding-block:22px 72px}main>section{scroll-margin-top:240px}
 .group{margin-top:36px}.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:22px}.half{grid-template-columns:repeat(2,minmax(0,1fr))}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px 20px}aside.panel{position:sticky;top:124px}
 
@@ -84,7 +84,7 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 
 @media(max-width:1400px){.desk{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.board th:first-child{width:17%}.board button{padding-inline:10px;column-gap:7px}.board thead th{padding-inline:10px}}
 @media(max-width:1160px){.desk,.two{grid-template-columns:minmax(0,1fr)}#chart{min-height:260px}aside.panel{position:static}.two{gap:28px}}
-@media(max-width:760px){.in{padding-inline:16px}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}.side{gap:16px}.side a,.side button{min-height:44px}.views{order:3;flex:0 0 calc(100% + 32px);margin-inline:-16px;padding-inline:16px;gap:8px;justify-content:space-between}.views a{min-height:44px}
+@media(max-width:760px){.in{padding-inline:16px}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}.side{gap:16px}.side a,.side button{min-height:44px}.views{order:3;flex:0 0 calc(100% + 32px);margin-inline:-16px;padding-inline:16px;gap:6px;justify-content:space-between;font-size:13px}.views a{min-height:44px}
 .filters .in{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.filters .in>*{flex:none}.seg{flex-wrap:nowrap}.seg button,select{min-height:44px}
 .pick-span{flex-wrap:wrap;gap:0;width:100%}.pick-span .seg{width:100%;gap:0 8px;justify-content:space-between}
 .board th:first-child{width:25%;padding-left:12px}.board thead th{padding-inline:6px}.board button{grid-template-columns:8px minmax(0,1fr);column-gap:6px;padding:6px 4px}.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.picks{flex-wrap:wrap;width:100%}
@@ -93,7 +93,7 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 </style></head><body>
 <div class="top"><div class="in bar">
 <a class="brand" href="#live"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><g fill="var(--dn)"><path d="M3 2h1v18H3z"/><path d="M1 6h5v10H1z"/></g><g fill="var(--up)"><path d="M12 0h1v17h-1z"/><path d="M10 3h5v10h-5z"/></g></svg>K 線機率</a>
-<nav class="views" id="views" aria-label="頁面"><a href="#live">即時</a><a href="#sessions">盤別</a><a href="#shape">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">進行中</a><a href="#trust">可信度</a><a href="#notes">資料</a></nav>
+<nav class="views" id="views" aria-label="頁面"><a href="#live">即時</a><a href="#sessions">盤別</a><a href="#shape">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">進行中</a><a href="#record">準確率</a><a href="#trust">可信度</a><a href="#notes">資料</a></nav>
 <div class="side"><a href="guide.html">使用說明</a><button id="theme" type="button"></button></div></div></div>
 <div class="filters" id="filters" hidden><div class="in"><select id="mk" aria-label="標的"></select><select id="ses" aria-label="時段"></select><div class="seg" id="tf" role="group" aria-label="時間軸"></div><div class="seg" id="win" role="group" aria-label="期間"></div></div></div>
 <main class="in">
@@ -132,6 +132,14 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 <div class="scroll" style="margin-top:18px"><table id="inside"></table></div>
 <p class="note" style="margin-top:12px">「剩下的平均漲跌」順著小 K 的方向計算，正數表示順勢進場有賺，還沒扣手續費。1 bp 是 0.01%。</p></section>
 
+<section id="record" hidden><h1>預測實際準不準</h1><p class="lead" id="recn"></p>
+<div id="recs"><div class="two half"><div><h2>有訊號的預測</h2><p class="lead" id="reca"></p><div id="recsig" style="margin-top:8px"></div></div>
+<div><h2>沒有訊號的灰色數字</h2><p class="lead">這些只是平常的比例，本來就該接近 50%，放在這裡當對照。</p><div id="recoff" style="margin-top:8px"></div></div></div>
+<p class="note" style="margin-top:14px">圓點是猜對的比例，橫線是 95% 誤差範圍，直線是照當時顯示的機率應該猜對的比例。橫線整條在 50% 以上才會變綠，整條在 50% 以下變紅。少於 30 筆的用淡色。要分辨 54% 和 50%，大約要 600 筆。</p>
+<div class="group"><h2 id="rech"></h2><div class="scroll" style="margin-top:8px"><table id="recall"></table></div></div>
+<div class="group"><h2 id="recl"></h2><div class="scroll" style="margin-top:8px"><table id="reclog"></table></div></div></div>
+<p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器就記下即時頁「下一根」用全部資料算出的機率，收盤後再對答案，記下的數字不會再改。機率高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。「這根」的機率沒有記。</p></section>
+
 <section id="trust" hidden><h1>這些機率能不能信</h1><p class="lead" id="find"></p>
 <div class="two half"><div><h2>即時機率準不準</h2><p class="lead">「下一根」的模型用舊資料訓練，再拿它沒看過的最新一段驗證。BTC 和其他標的分開。</p><div class="scroll" style="margin-top:8px"><table id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p>
 <h2 style="margin-top:36px">多少是運氣</h2><p class="lead">把 K 線隨機打亂 100 次，再數有幾格達到 70%。</p><div class="scroll" style="margin-top:8px"><table id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div>
@@ -149,4 +157,4 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 <li>一週和半個月的日線、4 小時樣本非常少，出現 80% 或 100% 沒有參考價值。</li>
 <li>報酬沒有扣手續費、滑價和資金費率。這是過去的統計，不是投資建議。</li></ul></div></section>
 </main>
-<script src="stats.js"></script><script src="bars.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>
+<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>

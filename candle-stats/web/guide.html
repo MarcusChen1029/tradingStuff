@@ -30,7 +30,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 @media(max-width:700px){.in{padding-inline:16px}figure img{max-width:none;width:820px}figure img[src*=streak],figure img[src*=detail],figure img[src*=walk]{width:480px}section{padding-top:44px}}
 </style></head><body>
 <div class="top"><div class="in"><strong>使用說明</strong><a href="index.html">回到 K 線機率</a></div></div>
-<div class="in page"><nav class="toc" aria-label="目錄"><a href="#start">開啟和關閉</a><a href="#board">即時</a><a href="#period">用多久的資料</a><a href="#detail">點一格看細節</a><a href="#filter">分頁和篩選</a><a href="#sessions">盤別</a><a href="#shapes">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">進行中</a><a href="#trust">可信度</a><a href="#help">看到這些訊息怎麼辦</a><a href="#words">名詞</a></nav>
+<div class="in page"><nav class="toc" aria-label="目錄"><a href="#start">開啟和關閉</a><a href="#board">即時</a><a href="#period">用多久的資料</a><a href="#detail">點一格看細節</a><a href="#filter">分頁和篩選</a><a href="#sessions">盤別</a><a href="#shapes">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">進行中</a><a href="#record">準確率</a><a href="#trust">可信度</a><a href="#help">看到這些訊息怎麼辦</a><a href="#words">名詞</a></nav>
 <main><h1>怎麼看 K 線機率</h1><p class="note">圖上的橘色編號對應下面的說明。截圖時間是 2026 年 12 月 16 日中午，你看到的數字會不同。</p>
 <section id="start"><h2>開啟和關閉</h2>
 <ol class="plain"><li>打開 <code>candle-stats</code> 資料夾，雙擊 <code>start.bat</code>。</li>
@@ -61,6 +61,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <section id="streaks"><h2>連續：連漲或連跌幾根之後</h2><figure tabindex="0" aria-label="連續幾根的統計截圖，可左右捲動"><img src="guide/streak.png" width="604" height="621" alt="連續幾根的統計截圖" loading="lazy"></figure><ol class="n"><li><b>圓點是下一根收綠的比例</b>。圖中連 3 根綠之後，下一根收綠只有 42.2%，也就是比較容易轉紅。</li><li><b>直線是平常的比例</b>，用來比較。</li><li><b>橫線是誤差範圍</b>。碰到直線代表和平常差不多，沒碰到才算有差別，也才會上色。</li><li><b>比例和次數</b>。淡色的列少於 30 次：連 8 根綠以上的 14.3% 只來自 7 次。</li></ol></section>
 <section id="combos"><h2>跨時間軸：大小 K 一起看</h2><p>例如「1 小時連 3 根綠，同時 15 分也連 3 根綠，下一根 15 分會怎樣」。</p><figure tabindex="0" aria-label="跨時間軸統計截圖，可左右捲動"><img src="guide/heat.png" width="1200" height="515" alt="跨時間軸統計截圖" loading="lazy"></figure><ol class="n"><li><b>選兩個時間軸的組合</b>。</li><li><b>直的找大時間軸，橫的找小時間軸</b>，交叉的格子就是答案。上面是小時間軸下一根收綠的比例，下面是次數。</li><li><b>點一格看六個期間</b>。比例在各期間都差不多才比較可信；圖中一週的 100% 只有 2 次。</li></ol></section>
 <section id="forming"><h2>進行中：為什麼會看到 80%</h2><p>大 K 還沒收，前幾根小 K 就全部同色時，大 K 同色的機率自然很高。</p><figure tabindex="0" aria-label="還沒收完的 K 線統計截圖，可左右捲動"><img src="guide/inside.png" width="1200" height="330" alt="還沒收完的 K 線統計截圖" loading="lazy"></figure><ol class="n"><li><b>大 K 最後同色的比例</b>。1 小時裡前兩根 15 分都是綠，這一小時有 82.5% 收綠。</li><li><b>從那一刻進場到收盤，平均還剩多少</b>。同一列是 -1.3 bp，順著買反而小賠，還沒扣手續費。</li></ol></section>
+<section id="record"><h2>準確率：記下來的預測對了幾次</h2><p>每根 K 開始後一分鐘左右，更新器就把下一根的機率記下來，收盤後再對答案。15 分和 1 小時分時段看。下圖是用過去兩週重播做出來的<b>示範資料</b>，不是真的紀錄；你的紀錄從更新後第一次開啟 <code>start.bat</code> 開始累積。</p><figure tabindex="0" aria-label="準確率示範截圖，可左右捲動"><img src="guide/record.png" width="1176" height="394" alt="準確率示範截圖" loading="lazy"></figure><ol class="n"><li><b>有訊號的預測</b>，也就是即時頁亮的數字，分時段算猜對幾成。沒有通過驗證的時段會寫「還沒有」。</li><li><b>圓點是猜對的比例，橫線是誤差範圍</b>。橫線整條在 50% 以上才會變綠，代表真的比亂猜好。</li><li><b>直線是照當時的機率應該猜對多少</b>。橫線碰到直線，代表顯示的機率是誠實的。</li><li><b>其中有色塊的</b>，單獨算一次。</li><li><b>沒有訊號的灰色數字</b>，拿來對照，長期應該在 50% 附近。</li></ol><p>要分辨 54% 和 50%，大約要 600 筆。比特幣 15 分每天大約記 96 筆，所以先看全部時段，各時段要等幾週才夠。再往下有各時間軸的合計，和最近每一筆預測的結果。</p><p>start.bat 的視窗關著時不會記，也不會事後補，因為補記的就不是預測了。紀錄存在 <code>data/predictions.db</code>，不要刪掉這個檔案。</p></section>
 <section id="trust"><h2>可信度：照著 70% 的格子做會怎樣</h2><p>這一頁把過去命中率 70% 以上的條件挑出來，再看它們之後 30 天的表現。每一種挑法，之後都掉回 51% 左右，扣掉手續費是賠的。</p><figure tabindex="0" aria-label="高命中率條件的後續表現截圖，可左右捲動"><img src="guide/walk.png" width="604" height="642" alt="高命中率條件的後續表現截圖" loading="lazy"></figure><p class="key"><b>看到一格 70% 或 80%，先看次數，再看「和平常比」，最後看這一頁。</b></p></section>
 <section id="help"><h2>看到這些訊息怎麼辦</h2><div class="scroll"><table class="wrap"><thead><tr><th>畫面上寫</th><th>意思和做法</th></tr></thead><tbody>
 <tr><td>自動更新沒有在跑，請用 start.bat 開啟</td><td>更新器關掉了。雙擊 <code>start.bat</code>，約 2 分鐘內會恢復。</td></tr>
@@ -68,6 +69,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <tr><td>連不到 OKX，歷史統計仍可使用</td><td>檢查網路，再重新整理頁面。</td></tr>
 <tr><td>讀取失敗：某個標的</td><td>只有那個標的讀不到，重新整理頁面再試。</td></tr>
 <tr><td>目前的統計檔沒有分期間</td><td>更新器還是舊版。關掉黑色視窗，再雙擊一次 <code>start.bat</code>，約 2 分鐘後重新整理頁面。</td></tr>
+<tr><td>準確率頁寫「還沒有紀錄」</td><td>更新器還是舊版。關掉黑色視窗，再雙擊一次 <code>start.bat</code>，幾分鐘後就會開始記。</td></tr>
 <tr><td>休市中</td><td>該市場沒開，開盤後會自動恢復。</td></tr>
 <tr><td>黑色視窗寫 The updater is already running.</td><td>更新器已經在跑，不用重開。這個視窗 15 秒後會自己關掉。</td></tr></tbody></table></div></section>
 <section id="words"><h2>名詞</h2><dl><dt>色塊標示</dt><dd>期間選全部時，BTC 15 分在沒看過的資料上，這種時候約 59% 猜對方向，平均一天約 9 次。平均每筆約 +2 bp，仍低於手續費，所以只適合當參考。</dd>

@@ -15,6 +15,7 @@ from scipy.stats import norm
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss, roc_auc_score
 
+import record
 import stats as S
 
 HERE = Path(__file__).parent
@@ -452,6 +453,10 @@ def run(force=False):
 
     def publish(checks):
         built = int(time.time() * 1000)
+        try:
+            write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
+        except Exception as e:                 # the statistics must not wait for it
+            print("predictions not recorded:", type(e).__name__, e, flush=True)
         write("stats.js", "window.KSTATS=" + json.dumps(tables | checks | dict(built=built), separators=(",", ":"), ensure_ascii=False))
         write("version.js", f"window.KVERSION={built}")
 

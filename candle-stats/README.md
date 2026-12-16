@@ -23,6 +23,7 @@ Everything uses public endpoints: no key, no orders.
 | File | Job |
 |---|---|
 | `markets.json` | The ten markets, their OKX and Yahoo symbols, and trading hours |
+| `web/guide.html` | User guide with screenshots (Chinese), linked from the page |
 | `start.bat`, `update.py` | Open the page and keep the statistics current |
 | `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (about 2 years) |
 | `stats.py` | Candles, shapes, patterns, streaks, timeframe combinations |

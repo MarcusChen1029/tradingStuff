@@ -214,13 +214,16 @@ function evaluate(id) {
   for (const t of TFS) l.tf[t] = cellOdds(id, t, now);
 }
 /* 這根開盤預測 is worked out once per candle and period, then kept: a stats.js reload in the middle of the
-   candle (every 15 minutes) must not move it. A value that could not be computed yet is not kept. */
+   candle (every 15 minutes) must not move it. A value that could not be computed yet is not kept. The key
+   also holds the last 15m bar before the candle: right after the roll that bar's close may still come from
+   tickers, and when the exchange's own candle corrects it, the prediction is worked out once more. */
 function openOdds(id, t, span) {
-  const l = L[id], key = `${span.from}|${st.win}`, keep = l.opens ??= {};
-  if (keep[t]?.key == key) return keep[t].o;
+  const l = L[id], prev = l.q.get(span.from - Q15), key = `${span.from}|${st.win}|${prev ? prev.join(',') : ''}`, keep = l.opens ??= {};
+  const had = keep[t];
+  if (had?.key == key) return had.o;
   const o = odds(id, t, span.from, bySession(t) ? K.candleRegion(span.from, M[id].session, t) : null, span.from);
-  if (o.p != null) rolled = true;     // a new candle: redraw the strip in this tick, not up to a second later
-  keep[t] = o.p == null ? null : { key, o };
+  if (o.p != null && had?.from != span.from) rolled = true;     // a new candle: redraw the strip in this tick, not up to a second later
+  keep[t] = o.p == null ? null : { key, from: span.from, o };
   return o;
 }
 let rolled = false;
@@ -338,17 +341,23 @@ function noMark(now, sts) {
     const rg = model(...x).regions, r = o(x)?.reg;
     return !rg?.length || r == null || !!rg[r]?.[4];
   };
-  // the session passes, but this candle's model chance could not be worked out (an input still unknown, too little history)
-  const none = rest.filter(x => o(x) && !near.includes(x) && (o(x).p == null || pass(x)));
-  const out = rest.filter(x => !near.includes(x) && !none.includes(x));
+  // no figure at all for this candle (too little history)
+  const none = rest.filter(x => o(x) && !near.includes(x) && o(x).p == null);
+  // the session passes, but a model input is still unknown: the cell shows the plain rate
+  const plain = rest.filter(x => o(x) && !near.includes(x) && o(x).p != null && pass(x));
+  const out = rest.filter(x => !near.includes(x) && !none.includes(x) && !plain.includes(x));
   const parts = [];
   if (near.length) parts.push(`${near.map(x => `${name(x)} ${pc(o(x).p)}`).join('、')} 離 50% 不到 5 個百分點`);
   if (none.length) parts.push(`${none.map(name).join('、')}這根算不出來`);
+  if (plain.length) parts.push(`${plain.map(name).join('、')}這根模型輸入還不齊，只有平常比例`);
   if (thin.length) parts.push(`${thin.map(name).join('、')}成交太少`);
-  if (out.length) {
-    const reg = o(out[0])?.reg;
-    parts.push(`${out.map(name).join('、')}在${reg == null ? '這個時段' : RG[reg]}沒有通過驗證`);
+  // one clause per session, so each pair is named with its own session
+  const bySes = new Map();
+  for (const x of out) {
+    const reg = o(x)?.reg ?? null;
+    bySes.set(reg, [...(bySes.get(reg) || []), x]);
   }
+  for (const [reg, xs] of bySes) parts.push(`${xs.map(name).join('、')}在${reg == null ? '這個時段' : RG[reg]}沒有通過驗證`);
   return `現在沒有訊號：${parts.join('；')}。${out.length ? nextValidated(out, now) : ''}`;
 }
 
@@ -363,21 +372,23 @@ const figure = (o, block = true) => o?.p == null ? '—' : block && isMark(o) ? 
 /* Why a cell has no figure, in a few characters (the detail card says it in full: nullWhy) */
 const shortWhy = (l, o) => l.flat ? '成交太少' : o?.s && Object.values(o.s).some(x => x) ? '樣本太少' : '歷史不足';
 function cellHtml(id, t, s, r, next) {
-  const l = L[id], blank = `<span class="gph"></span><b class="soft">—</b><small></small>${tilt(null)}`;
+  const l = L[id];
   if (s == 'loading') return `<span class="gph"></span><b><span class="ph"></span></b><small></small>${tilt(null)}`;
-  if (s != 'ok' || !r) return blank;
+  if (s != 'ok' || !r) return `<span class="gph"></span><b class="soft why">${s == 'gap' ? '補資料中' : s == 'ok' ? '—' : '讀取失敗'}</b><small></small>${tilt(null)}`;
   const g = glyph(r.cur, 34, 10), none = why => `<b class="soft why">${why}</b>`;
   if (t == '15m' && M[id].thin) return `${g}${none('成交太少')}<small></small>${tilt(null)}`;
-  const pre = '<span class="pre">開盤 </span>';
+  // 開盤 on wide screens, 開 on the phone (index.html: .pre)
+  const pre = '<span class="pre" aria-hidden="true"></span>';
   let small = r.open ? `<small>${pre}${r.open.p == null ? `<span class="soft">${shortWhy(l, r.open)}</span>` : figure(r.open)}</small>` :
     !l.open ? '<small>休市</small>' : '<small></small>';
   if (next) {
     const x = r.next;
     if (!x || x.p == null) return `${g}${none(x ? shortWhy(l, x) : '等成交')}${small}${tilt(null)}`;
-    // both figures are the plain rate and read the same: say so once instead of printing the number twice
-    if (r.open && !x.useful && !r.open.useful && r.open.p != null && pc(r.open.p) == pc(x.p)) small = '<small>平常比例<span class="pre">，開盤同</span></small>';
+    // both figures are the same plain rate: the second line stays empty (the note under the board says so once)
+    if (r.open && !x.useful && !r.open.useful && r.open.p != null && pc(r.open.p) == pc(x.p)) small = '<small></small>';
     if (x.firm) return `${g}<b>${figure(x, false)}</b>${small}${tilt(x.p, .15, !x.useful)}`;
-    return `${g}<b><span class="soft">${pc(x.p)}</span><i class="tag">暫</i></b>${small}${tilt(x.p, .15, true)}`;
+    // the plain rate does not move with the price, so only a model figure carries 暫
+    return `${g}<b><span class="soft">${pc(x.p)}</span>${x.useful ? '<i class="tag">暫</i>' : ''}</b>${small}${tilt(x.p, .15, true)}`;
   }
   const p = r.now?.p;
   if (p == null) return `${g}${none(r.forming ? shortWhy(l, r.open) : r.fresh ? '等成交' : '休市')}${small}${tilt(null)}`;
@@ -388,7 +399,7 @@ function cellLabel(id, t, s, r) {
   if (s != 'ok' || !r) return `${n}：${{ loading: '讀取中', failed: '讀取失敗', bad: '讀取失敗', gap: '資料不完整' }[s] || '—'}`;
   if (t == '15m' && M[id].thin) return `${n}：成交太少，不顯示機率`;
   const f = x => x?.p == null ? shortWhy(l, x) : pc(x.p);
-  return `${n}：這根開盤預測 ${r.open ? f(r.open) : '休市'}，這根現在 ${r.forming ? f(r.now) : '沒有進行中的 K'}，下一根${r.next?.firm ? '' : '暫估'} ${r.next ? f(r.next) : '等成交'}`;
+  return `${n}：這根開盤預測 ${r.open ? f(r.open) : '休市'}，這根現在 ${r.forming ? f(r.now) : '沒有進行中的 K'}，下一根${r.next?.firm ? '' : r.next?.useful ? '暫估' : '（平常比例）'} ${r.next ? f(r.next) : '等成交'}`;
 }
 function drawRow(id) {
   const l = L[id], s = rowState(l), next = st.lv != 'now', now = clockNow(), px = $('px-' + id);
@@ -408,7 +419,7 @@ function drawView() {
   const next = st.lv != 'now';
   put($('lv'), [['next', '下一根'], ['now', '這根']].map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${next == (v == 'next')}">${n}</button>`).join(''));
   put($('btitle'), next ? '下一根收綠的機率' : '這根收綠的機率');
-  put($('how'), next ? '大字是下一根暫估（收盤前會變），小字是這根開盤預測（整根不變）。色塊只標通過驗證、離 50% 5 個百分點以上的開盤預測。細條中間是 50%，兩端是 35% 和 65%。' :
+  put($('how'), next ? '大字是下一根：帶「暫」的是模型暫估，收盤前會變；不帶「暫」的灰字是平常比例，不隨價格變。小字是這根開盤預測（整根不變），和大字是同一個平常比例時留空。色塊只標通過驗證、離 50% 5 個百分點以上的開盤預測。細條中間是 50%，兩端是 35% 和 65%。' :
     '大字是這根最後收綠的機率，大多來自價格已經走掉的幅度；小字是這根開盤預測。細條中間是 50%，兩端是 0% 和 100%。');
 }
 function drawLiveSub() {
@@ -500,6 +511,8 @@ function drawDetail() {
   if (!x) rows.push(line('下一根暫估', '<span class="soft">—</span>', '等這根第一筆成交後才能估。'));
   else if (x.firm) rows.push(line('開盤後第一根', x.p == null ? '<span class="soft">—</span>' : figure(x, false),
     x.p == null ? nullWhy(l, x) : `${statusOf(id, t, x)}。用已收完的 K 算好，${left(x.at - now)}後開盤時就是那根的開盤預測。`));
+  else if (x.p != null && !x.useful) rows.push(line('下一根', `<span class="soft">${pc(x.p)}</span>`,
+    `下一根${x.reg == null ? '' : `在${RG[x.reg]}，`}沒有通過驗證，這是平常的比例，不隨價格變；這根收盤時定案，成為下一根的開盤預測。`));
   else rows.push(line('下一根暫估 <i class="tag">暫</i>', x.p == null ? '<span class="soft">—</span>' : `<span class="soft">${pc(x.p)}</span>`,
     x.p == null ? nullWhy(l, x) : `把這根當成現在就收盤來算，價格一動就變；這根收盤時定案，成為下一根的開盤預測。下一根${x.reg == null ? '' : `在${RG[x.reg]}，`}${x.useful ? '通過驗證' : '沒有通過驗證，這是平常的比例'}。`));
   const what = desc ? `<p class="note">${r.forming ? '這根目前是' : '最後一根是'}${SH[desc.shape]}（${gr(desc.g)}），連續 ${run(desc.streak, 99)}，在${CT[desc.ctx]}，大小是平常的${SZ[desc.size]}。</p>` :

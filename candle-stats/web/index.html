@@ -48,7 +48,7 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 .head .lead{max-width:none}
 .strip{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 20px 8px}
 .strip header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 20px}.strip header span{color:var(--soft);font-size:13px}.strip header strong{color:var(--ink);font-weight:600}
-#nowrows{height:84px;overflow-y:auto;margin-top:4px;display:flex;flex-direction:column}#nowrows>.hit{flex:none}
+#nowrows{height:84px;overflow-y:auto;margin-top:4px;display:flex;flex-direction:column}#nowrows>.hit{flex:none}#nowrows>:first-child{margin-top:auto}#nowrows>:last-child{margin-bottom:auto}
 .hit{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;width:100%;min-height:40px;background:none;border:0;border-bottom:1px solid var(--rule);padding:6px 0;text-align:left}
 .hit:hover{background:var(--raised)}.hit .who{font-weight:600}.hit .fig{font-size:16px;font-weight:600}.hit .meta{color:var(--soft);font-size:13px}
 .say{margin-block:auto;max-width:none}
@@ -68,7 +68,7 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 .board th small{display:block;color:var(--soft);font-weight:400;font-size:12px;line-height:16px}
 .board button{display:grid;grid-template-columns:10px minmax(0,1fr);grid-template-rows:20px 16px 4px;column-gap:10px;row-gap:3px;align-items:center;width:100%;height:62px;padding:6px 14px;background:none;border:0;border-bottom:2px solid transparent;text-align:left}
 .board button *{pointer-events:none}.board button>svg{grid-row:1/4}.board button b{font-size:16px;line-height:20px;font-weight:600;white-space:nowrap}
-.board button small{font-size:12px;line-height:16px;color:var(--soft);white-space:nowrap;overflow:hidden}.board button small mark{font-size:12px;line-height:16px;padding:0 4px}
+.board button small{font-size:12px;line-height:16px;color:var(--soft);white-space:nowrap;overflow:hidden}.board button small mark{font-size:12px;line-height:16px;padding:0 4px}.board .pre::before{content:"開盤 "}
 .board button:hover{background:var(--raised)}.board button[aria-pressed=true]{background:var(--raised);border-bottom-color:var(--mark)}
 .board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board b .soft,.board b .reg{font-weight:400}.board b.why{font-size:13px;font-weight:400}
 .tag{display:inline-block;font-style:normal;font-size:11px;line-height:14px;padding:0 3px;margin-left:3px;border:1px solid var(--line);border-radius:3px;color:var(--soft);font-weight:400;vertical-align:1px}
@@ -118,7 +118,7 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 #winnote{grid-column:1/3}.seg button,.seg a{min-height:44px;min-width:44px;justify-content:center}.sub{gap:0;justify-content:space-between}.retry{min-height:44px}
 .head{display:block}.cardhead{padding-inline:12px}.strip{padding-inline:14px}#nowrows{height:124px}.hit{min-height:44px}
 .board th:first-child{width:18%;padding-left:8px;white-space:normal;line-height:1.3}.board thead th{padding-inline:2px}.board button{grid-template-columns:6px minmax(0,1fr);column-gap:4px;padding:6px 2px;height:64px}
-.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.board button small .pre{display:none}.board button small mark{padding:0 2px}.tag{margin-left:1px;padding:0 1px;border:0;background:var(--raised)}
+.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.board .pre::before{content:"開 "}.board th small{font-size:11px;padding-right:4px;overflow:hidden}.board button small mark{padding:0 2px}.tag{margin-left:1px;padding:0 1px;border:0;background:var(--raised)}
 .foot,.info{padding-inline:14px}.day div{padding-inline:4px}.day small{display:none}.row{grid-template-columns:6.6em minmax(0,1fr) 8.6em;gap:8px;font-size:13px}th,td{padding-inline:8px}.hours div:nth-child(3n+2) span,.hours div:nth-child(3n) span{display:none}
 .three{grid-template-columns:7.4em minmax(0,1fr)}.three .fig{text-align:left}.three .why{grid-column:1/3}.three .why+.why{grid-column:1/3}.gloss{grid-template-columns:minmax(0,1fr);gap:2px}.gloss dd{margin-bottom:8px}
 #shapes button{min-height:44px}.heat th:first-child{position:sticky;left:0;z-index:1}}

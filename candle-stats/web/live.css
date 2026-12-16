@@ -1,1 +1,19 @@
 /* 即時: the rows of 現在看這裡, the marks in the board, the detail card. Owner: stream X. */
+#nowrows{display:block;height:auto;min-height:124px;overflow:visible;margin-top:4px}
+.nhead{max-width:none;margin:4px 0 2px}
+.nrow{gap:0 16px}                                   /* .hit is already a wrapping flex row: the parts wrap, nothing overflows */
+.nrow .c{white-space:nowrap}.nrow .c>small{margin-right:6px;font-size:12px;color:var(--soft)}
+.nrow .c .ink{font-weight:600}.nrow .c .w{margin-left:6px;font-size:12px;color:var(--soft)}
+.nrow .meta{flex:1 1 100%;margin:0}.nmore{max-width:none;padding-top:4px;font-size:13px;color:var(--soft)}
+.board b .sq{margin-right:4px}.board small .ink{font-weight:600}
+#lv button{min-width:64px}
+.three{grid-template-columns:8.5em 5.8em minmax(0,1fr)}.three .fig .ink{font-weight:600}.three .fig .sq{margin-right:3px}
+.info .order{max-width:none;margin-top:6px;font-size:12px;color:var(--soft)}
+.three .lab .vt{display:block;margin-top:2px}
+.three .why .q{display:block;font-weight:600;color:var(--ink)}
+.info>.note{margin-top:8px}
+@media(max-width:760px){#nowrows{min-height:150px}.nrow{gap:0 12px}.nrow .c .w,.nrow .wide{display:none}#lv button{min-height:44px}
+ .board .sq{width:5px;height:5px;margin-right:2px}.board small .sq{display:none}
+ .board .tag{margin-left:1px;padding:0;font-size:10px;background:none}.board button{column-gap:3px}
+ .three{grid-template-columns:9em minmax(0,1fr)}}
+@media(max-width:380px){.board .sq{width:4px;height:4px}.board button{column-gap:2px}.board th:first-child{width:16%}}

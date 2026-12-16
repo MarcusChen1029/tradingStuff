@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>K 線機率即時判斷</title>
+<title>K 線機率</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600&family=Noto+Sans+TC:wght@400;600&display=swap">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('ktheme')||'dark'}catch(e){}</script>
@@ -10,10 +10,11 @@
 :root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--ground);color:var(--ink);font:14px/1.55 "Public Sans","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:1.3;font-weight:600}h2{font-size:18px;line-height:1.35;font-weight:600}h3{font-size:15px;font-weight:600;margin-bottom:10px}
+h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:1.3;font-weight:600}h2{font-size:16px;line-height:1.4;font-weight:600}h3{font-size:14px;font-weight:600;margin-bottom:8px}
 p{max-width:52em}.note{color:var(--soft);font-size:13px}.lead{color:var(--soft);margin-top:4px}.lead strong{color:var(--ink);font-weight:600}
+.soft{color:var(--soft)}.ink{color:var(--ink)}.empty{color:var(--soft);padding:10px 0}
 a{color:inherit}:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-.up{color:var(--up)}.dn{color:var(--dn)}.thin{opacity:.5}
+.up{color:var(--up)}.dn{color:var(--dn)}
 button,select{font:inherit;color:var(--ink)}button{cursor:pointer}
 
 /* shell */
@@ -21,140 +22,189 @@ button,select{font:inherit;color:var(--ink)}button{cursor:pointer}
 .in{max-width:1560px;margin:auto;padding-inline:24px}
 .bar{display:flex;align-items:stretch;gap:28px;height:50px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
-.views{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;flex:1}
+.views{display:flex;gap:26px;flex:1}
 .views a{display:flex;align-items:center;flex:none;color:var(--soft);text-decoration:none;border-bottom:2px solid transparent;border-top:2px solid transparent}
 .views a:hover{color:var(--ink)}.views a[aria-current]{color:var(--ink);border-bottom-color:var(--mark)}
 .side{display:flex;align-items:center;gap:18px;flex:none}.side a,.side button{color:var(--soft);text-decoration:none;background:none;border:0;padding:0;min-height:32px;display:flex;align-items:center}.side a:hover,.side button:hover{color:var(--ink)}
-.filters{border-bottom:1px solid var(--line)}.filters .in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding-block:7px}
-main{padding-block:22px 72px}main>section{scroll-margin-top:240px}
-.group{margin-top:36px}.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:22px}.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* the filter bar: four fixed slots; a slot that does not apply is disabled and says why */
+.filters{border-bottom:1px solid var(--line)}.filters .in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 32px;padding-block:6px}
+.slot{display:flex;align-items:center;gap:10px}.slot>.lab{color:var(--soft);font-size:12px;white-space:nowrap}
+.slot .pick{display:none}#winnote{font-size:12px;color:var(--soft);white-space:nowrap}
+main{padding-block:22px 72px}main>section{scroll-margin-top:110px}
+.group{margin-top:40px}.group>h2+.lead,.group>h2+p{margin-top:2px}.group>.lead+*{margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:14px}.half{grid-template-columns:repeat(2,minmax(0,1fr))}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px 20px}aside.panel{position:sticky;top:124px}
+.cap{max-width:900px}.fdr{margin-top:10px}
 
 /* controls: the chosen one is a line as wide as its label */
-.seg{display:flex;flex-wrap:wrap;gap:0 18px}.seg button{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:4px 0;min-height:34px;color:var(--soft);white-space:nowrap}
-.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--mark)}
-button:disabled,select:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;gap:0 18px}.seg button,.seg a{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:4px 0;min-height:34px;color:var(--soft);white-space:nowrap;text-decoration:none;display:flex;align-items:center}
+.seg button:hover,.seg a:hover{color:var(--ink)}.seg button[aria-pressed=true],.seg a[aria-current]{color:var(--ink);border-bottom-color:var(--mark)}
+button:disabled,select:disabled{opacity:.5;cursor:default}.seg button:disabled:hover{color:var(--soft)}
 select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.sub{margin-top:14px;gap:0 26px;border-bottom:1px solid var(--line)}
+.retry{background:none;border:1px solid var(--line);border-radius:4px;padding:0 12px;min-height:32px;margin-left:8px}
 
-/* live */
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 32px}
-.head>:first-child{flex:1 1 320px}.picks{display:flex;gap:6px 36px}.pick-span{display:flex;align-items:center;gap:16px}.pick-span>*{flex:none}.pick-span>span{color:var(--soft);white-space:nowrap}
-.now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;margin:16px 0 6px;color:var(--soft);font-size:13px}.now strong{color:var(--ink);font-weight:600}
+/* 即時 */
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 32px}
+.strip{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 20px 8px}
+.strip header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 20px}.strip header span{color:var(--soft);font-size:13px}.strip header strong{color:var(--ink);font-weight:600}
+#nowrows{height:84px;overflow-y:auto;margin-top:4px}
+.hit{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;width:100%;min-height:40px;background:none;border:0;border-bottom:1px solid var(--rule);padding:6px 0;text-align:left}
+.hit:hover{background:var(--raised)}.hit .who{font-weight:600}.hit .fig{font-size:16px;font-weight:600}.hit .meta{color:var(--soft);font-size:13px}
+.say{padding-top:8px;max-width:none}
+#soon{height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:none;font-size:13px}
+.state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;color:var(--soft);font-size:13px;border-top:1px solid var(--rule);padding-top:6px;margin-top:4px;max-width:none}.state strong{color:var(--ink)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--soft);margin-right:6px}.dot.ok{background:var(--up)}.dot.bad{background:var(--dn)}
-.day{display:flex;position:relative;gap:2px;margin-bottom:18px}
+.day{display:flex;position:relative;gap:2px;margin:12px 0 18px}
 .day div{background:var(--raised);padding:3px 8px;font-size:12px;line-height:20px;overflow:hidden;white-space:nowrap;color:var(--soft)}.day small{font-size:12px;margin-left:6px}
 .day .on{color:var(--ink);font-weight:600}.day .s3{background:light-dark(#d3d3d9,#3b3b43);color:var(--ink)}.day .s5,.day .s6{background:light-dark(#f0f0f2,#1c1c1f)}
 .day i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--mark)}
 .desk{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:20px}
-.board{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--surface)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.cardhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 20px;padding:8px 20px 0}
+.board{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--surface)}
 .board th,.board td{border:0;padding:0;text-align:left}.board thead th{font-size:12px;font-weight:400;color:var(--soft);padding:9px 14px 7px}
 .board tbody tr{border-top:1px solid var(--rule)}.board th:first-child{width:19%;padding-left:20px;font-weight:600;white-space:nowrap}.board thead th:first-child{font-weight:400}
 .board th small{display:block;color:var(--soft);font-weight:400;font-size:12px;line-height:16px}
-.board button{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:10px;row-gap:5px;align-items:center;width:100%;height:50px;padding:6px 14px;background:none;border:0;border-bottom:2px solid transparent;text-align:left}
-.board button *{pointer-events:none}.board button>svg{grid-row:1/3}.board button b{font-size:16px;line-height:20px;font-weight:600}
+.board button{display:grid;grid-template-columns:10px minmax(0,1fr);grid-template-rows:20px 16px 4px;column-gap:10px;row-gap:3px;align-items:center;width:100%;height:62px;padding:6px 14px;background:none;border:0;border-bottom:2px solid transparent;text-align:left}
+.board button *{pointer-events:none}.board button>svg{grid-row:1/4}.board button b{font-size:16px;line-height:20px;font-weight:600;white-space:nowrap}
+.board button small{font-size:12px;line-height:16px;color:var(--soft);white-space:nowrap;overflow:hidden}.board button small mark{font-size:12px;line-height:16px;padding:0 4px}
 .board button:hover{background:var(--raised)}.board button[aria-pressed=true]{background:var(--raised);border-bottom-color:var(--mark)}
-.board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board .off b{color:var(--soft);font-weight:400}
-/* the lean: 50% in the middle, green grows to the right, red to the left */
-.tilt{display:block;position:relative;height:4px;background:var(--track)}.tilt i{position:absolute;top:0;bottom:0}.tilt i.up{left:50%;background:var(--up)}.tilt i.dn{right:50%;background:var(--dn)}.tilt::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--soft)}
+.board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board b .soft,.board b .reg{font-weight:400}
+.tag{display:inline-block;font-style:normal;font-size:11px;line-height:14px;padding:0 3px;margin-left:3px;border:1px solid var(--line);border-radius:3px;color:var(--soft);font-weight:400;vertical-align:1px}
+.ph{display:inline-block;width:3.2em;height:10px;border-radius:2px;background:var(--raised)}
+/* the lean: 50% in the middle, green grows to the right, red to the left; grey when the figure is not final */
+.tilt{display:block;position:relative;height:4px;background:var(--track)}.tilt i{position:absolute;top:0;bottom:0}.tilt i.r{left:50%}.tilt i.l{right:50%}.tilt i.up{background:var(--up)}.tilt i.dn{background:var(--dn)}.tilt i.nt{background:var(--soft)}.tilt::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--soft)}
 mark{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}mark.up{background:light-dark(#d9f1e6,#17392f);color:light-dark(#0c5a3d,#7fdcba)}mark.dn{background:light-dark(#fbe0e4,#43202a);color:light-dark(#94182f,#ffa3b2)}
 .foot{border-top:1px solid var(--rule);padding:10px 20px 12px;margin-top:auto}
-.info{padding:16px 20px 14px}.info header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.info header span{font-size:16px}
-.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 12px}.duo>div+div{border-left:1px solid var(--line);padding-left:20px}.duo>div:first-child{padding-right:20px}
-.duo .big{margin:2px 0 8px}.duo .tilt+.note{margin-top:8px}.big{font-size:30px;line-height:1.15;font-weight:600}
+.info{padding:16px 20px 12px}.info header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}.info header span{font-size:14px;color:var(--soft)}
+.info>.note{margin-top:6px}
+.three{display:grid;grid-template-columns:8.5em 5.2em minmax(0,1fr);gap:2px 14px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule)}.three:last-child{border-bottom:0}
+.three .lab{font-weight:600}.three .fig{font-size:22px;line-height:1.2;font-weight:600;text-align:right}.three .fig mark{font-size:20px;line-height:1.3}.three .fig .soft,.three .fig .reg{font-weight:400}
+.three .why{color:var(--soft);font-size:13px}.three .why+.why{grid-column:3}
 #chart{position:relative;flex:1;min-height:230px;border-top:1px solid var(--rule)}#chart svg{position:absolute;inset:0}
 svg{display:block;max-width:100%}svg .g{fill:var(--up);stroke:var(--up)}svg .r{fill:var(--dn);stroke:var(--dn)}svg text{font-size:11px;fill:var(--soft)}
 
 /* tables and bars */
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
 th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:0}
-th{font-weight:400;color:var(--soft);font-size:12px}td strong{font-weight:600}td small{color:var(--soft);font-size:12px;display:inline-block;min-width:5.6em}td .verdict{display:inline-block;min-width:3em;text-align:right;font-size:13px}
-.row{display:grid;grid-template-columns:7em minmax(0,1fr) 9em;gap:14px;align-items:center;padding:5px 0}.row>:last-child{text-align:right}.row small{color:var(--soft);font-size:12px;display:inline-block;min-width:5.4em}
+th{font-weight:400;color:var(--soft);font-size:12px}td strong{font-weight:600}td small{color:var(--soft);font-size:12px}
+tr.none td{text-align:left;white-space:normal;color:var(--soft)}
+tr.few td,td .few{color:var(--soft)}tr.few td strong{font-weight:400}
+.mini{margin-top:12px}
+.row{display:grid;grid-template-columns:8em minmax(0,1fr) 9em;gap:14px;align-items:center;padding:5px 0}.row>:last-child{text-align:right}.row small{color:var(--soft);font-size:12px;display:inline-block;min-width:5.4em}
+.row.few{color:var(--soft)}.row.few strong{font-weight:400}.row.few .span i{background:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--soft);font-size:12px;margin-bottom:4px}.legend i{display:inline-block;vertical-align:middle;margin-right:6px;background:var(--soft)}.legend .ld{width:8px;height:8px;border-radius:50%;background:var(--ink)}.legend .lr{width:16px;height:2px}.legend .lt{width:1px;height:12px}
+.gap{height:12px}.note.sub{margin:12px 0 2px}
 .track{position:relative;height:8px;background:var(--track)}.track i{position:absolute;inset:0 auto 0 0}.track i.n{background:var(--ink)}.track i.n2{background:var(--soft)}
-
 .span{position:relative;height:20px}.span::before{content:"";position:absolute;left:0;right:0;top:10px;height:1px;background:var(--rule)}.span b{position:absolute;top:2px;bottom:2px;width:1px;background:var(--soft)}.span u{position:absolute;top:9px;height:2px;background:var(--soft)}.span i{position:absolute;top:6px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--ink)}.span.up i,.span.up u{background:var(--up)}.span.dn i,.span.dn u{background:var(--dn)}
 .axis{padding:0;color:var(--soft);font-size:12px}.axis>div{display:flex;justify-content:space-between}
-.heat{border-collapse:separate;border-spacing:2px;min-width:620px;table-layout:fixed}.heat th,.heat td{border:0;padding:0;text-align:center}.heat th:first-child{width:96px;text-align:left;white-space:normal;line-height:1.3}
-.heat button{width:100%;min-height:46px;padding:0;border:0;line-height:1.25}.heat button small{display:block;min-width:0;font-size:12px;opacity:.75}.heat button[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-2px}
+.heat{border-collapse:separate;border-spacing:2px;min-width:620px;table-layout:fixed}.heat th,.heat td{border:0;padding:0;text-align:center}.heat th:first-child{width:96px;text-align:left;white-space:normal;line-height:1.3;background:var(--ground)}
+.heat button{width:100%;min-height:46px;padding:0;border:0;line-height:1.25}.heat button small{display:block;font-size:12px;color:var(--soft)}.heat button.few{color:var(--soft)}.heat button[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-2px}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;height:130px;margin-top:12px;position:relative}.hours::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
-.hours div{position:relative;height:100%}.hours i{position:absolute;left:0;right:0}.hours span{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:12px;color:var(--soft)}
-.gl{display:flex;align-items:center;gap:12px}.gl svg{flex:none}.pick{cursor:pointer}.pick td:first-child{padding-block:2px}.pick button{border:0;background:none;padding:0 0 0 10px;text-align:left;min-height:42px}.pick:hover{background:var(--raised)}.pick[aria-selected=true]{background:var(--raised);box-shadow:inset 2px 0 var(--mark)}
-.pick td:last-child,#shapes th:last-child{padding-right:10px}
+.hours div{position:relative;height:100%}.hours i{position:absolute;left:0;right:0;background:var(--track)}.hours i.up{background:var(--up)}.hours i.dn{background:var(--dn)}.hours i.nt{background:var(--soft)}.hours span{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:12px;color:var(--soft)}
+.gl{display:flex;align-items:center;gap:12px}.gl svg{flex:none}
+#shapes tr[data-s]{cursor:pointer}#shapes td:first-child{padding-block:2px}#shapes button{border:0;background:none;padding:0 0 0 10px;text-align:left;min-height:42px}#shapes tr[data-s]:hover{background:var(--raised)}#shapes tr[aria-selected=true]{background:var(--raised);box-shadow:inset 2px 0 var(--mark)}
+#shapes td:last-child,#shapes th:last-child{padding-right:10px}
 ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
+.gloss{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 20px;margin:12px 0 0;max-width:60em}.gloss dt{font-weight:600}.gloss dd{margin:0;color:var(--soft)}
+.closing{margin-top:40px;padding-top:12px;border-top:1px solid var(--rule)}
 
 @media(max-width:1400px){.desk{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.board th:first-child{width:17%}.board button{padding-inline:10px;column-gap:7px}.board thead th{padding-inline:10px}}
 @media(max-width:1160px){.desk,.two{grid-template-columns:minmax(0,1fr)}#chart{min-height:260px}aside.panel{position:static}.two{gap:28px}}
-@media(max-width:760px){.in{padding-inline:16px}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}.side{gap:16px}.side a,.side button{min-height:44px}.views{order:3;flex:0 0 calc(100% + 32px);margin-inline:-16px;padding-inline:16px;gap:6px;justify-content:space-between;font-size:13px}.views a{min-height:44px}
-.filters .in{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.filters .in>*{flex:none}.seg{flex-wrap:nowrap}.seg button,select{min-height:44px}
-.pick-span{flex-wrap:wrap;gap:0;width:100%}.pick-span .seg{width:100%;gap:0 8px;justify-content:space-between}
-.board th:first-child{width:25%;padding-left:12px}.board thead th{padding-inline:6px}.board button{grid-template-columns:8px minmax(0,1fr);column-gap:6px;padding:6px 4px}.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.picks{flex-wrap:wrap;width:100%}
-.foot,.info{padding-inline:14px}.day div{padding-inline:4px}.day small{display:none}.row{grid-template-columns:6.9em minmax(0,1fr) 9.4em;gap:8px;font-size:13px}th,td{padding-inline:8px}.hours div:nth-child(3n+2) span,.hours div:nth-child(3n) span{display:none}}
-@media(max-width:380px){.board th:first-child{width:21%;padding-left:8px}.board button{padding-inline:3px}}
+@media(max-width:760px){.in{padding-inline:16px}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}.side{gap:16px}.side a,.side button{min-height:44px}
+.views{order:3;flex:0 0 100%;gap:0;justify-content:space-between}.views a{min-height:44px;padding-inline:4px}
+.filters .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding-block:8px}.slot{gap:6px}.slot select{flex:1;min-height:44px;width:100%}.slot .seg{display:none}.slot .pick{display:block}
+#winnote{grid-column:1/3}.seg button,.seg a{min-height:44px}.sub{gap:0;justify-content:space-between}.retry{min-height:44px}
+.head{display:block}.cardhead{padding-inline:12px}.strip{padding-inline:14px}#nowrows{height:124px}.hit{min-height:44px}
+.board th:first-child{width:21%;padding-left:10px;white-space:normal;line-height:1.3}.board thead th{padding-inline:4px}.board button{grid-template-columns:6px minmax(0,1fr);column-gap:5px;padding:6px 3px;height:64px}
+.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.board button small .pre{display:none}.board button small mark{padding:0 2px}.tag{margin-left:1px;padding:0 1px}
+.foot,.info{padding-inline:14px}.day div{padding-inline:4px}.day small{display:none}.row{grid-template-columns:6.6em minmax(0,1fr) 8.6em;gap:8px;font-size:13px}th,td{padding-inline:8px}.hours div:nth-child(3n+2) span,.hours div:nth-child(3n) span{display:none}
+.three{grid-template-columns:7.4em minmax(0,1fr)}.three .fig{text-align:left}.three .why{grid-column:1/3}.three .why+.why{grid-column:1/3}.gloss{grid-template-columns:minmax(0,1fr);gap:2px}.gloss dd{margin-bottom:8px}
+#shapes button{min-height:44px}.heat th:first-child{position:sticky;left:0;z-index:1}}
+/* phone tables: the label and the verdict stay on the first line, the rest goes under them with its own label */
+@media(max-width:640px){
+table.rows tr{display:flex;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--rule)}table.rows tr::after{content:"";order:1;flex-basis:100%}
+table.rows th,table.rows td{border:0;flex:0 0 5.6em;padding:9px 0 4px 8px;white-space:nowrap}table.rows th:first-child,table.rows td:first-child{flex:1 1 0;padding-left:0;white-space:normal}
+table.rows .l2{order:2;flex:0 0 auto;padding:0 14px 8px 0;font-size:12px;text-align:left}table.rows th.l2{display:none}table.rows td.l2::before{content:attr(data-l) "\00a0";color:var(--soft)}
+table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom:0}}
+@media(max-width:380px){.board th:first-child{width:20%;padding-left:6px}.board button{padding-inline:2px}}
 </style></head><body>
 <div class="top"><div class="in bar">
 <a class="brand" href="#live"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><g fill="var(--dn)"><path d="M3 2h1v18H3z"/><path d="M1 6h5v10H1z"/></g><g fill="var(--up)"><path d="M12 0h1v17h-1z"/><path d="M10 3h5v10h-5z"/></g></svg>K 線機率</a>
-<nav class="views" id="views" aria-label="頁面"><a href="#live">即時</a><a href="#sessions">盤別</a><a href="#shape">型態</a><a href="#streaks">連續</a><a href="#combos">跨時間軸</a><a href="#forming">進行中</a><a href="#record">準確率</a><a href="#trust">可信度</a><a href="#notes">資料</a></nav>
+<nav class="views" id="views" aria-label="頁面"><a href="#live">即時</a><a href="#strategy">策略</a><a href="#check">驗證</a><a href="#stats">統計</a><a href="#data">資料</a></nav>
 <div class="side"><a href="guide.html">使用說明</a><button id="theme" type="button"></button></div></div></div>
-<div class="filters" id="filters" hidden><div class="in"><select id="mk" aria-label="標的"></select><select id="ses" aria-label="時段"></select><div class="seg" id="tf" role="group" aria-label="時間軸"></div><div class="seg" id="win" role="group" aria-label="期間"></div></div></div>
+<div class="filters" id="filters" hidden><div class="in">
+<div class="slot" id="slot-mk"><label class="lab" for="mk">標的</label><select id="mk"></select></div>
+<div class="slot" id="slot-ses"><label class="lab" for="ses">時段</label><select id="ses"></select></div>
+<div class="slot" id="slot-tf"><span class="lab" id="tfl">時間軸</span><div class="seg" id="tf" role="group" aria-labelledby="tfl"></div><select class="pick" id="tfp" aria-labelledby="tfl"></select></div>
+<div class="slot" id="slot-win"><span class="lab" id="winl">期間</span><div class="seg" id="win" role="group" aria-labelledby="winl"></div><select class="pick" id="winp" aria-labelledby="winl"></select></div>
+<span id="winnote" hidden>準確率紀錄只記「全部」</span>
+</div></div>
 <main class="in">
 
-<section id="live"><div class="head"><div><h1 id="title">下一根收綠的機率</h1><p id="marks" class="lead"></p></div>
-<div class="picks"><div class="seg" id="lv" role="group" aria-label="看哪一根"></div><div class="pick-span"><span id="lwl">用多久的資料</span><div class="seg" id="lwin" role="group" aria-labelledby="lwl"></div></div></div></div>
-<div class="now"><span id="daynow"></span><span><span id="stat">正在連線 OKX…</span> <span id="fresh"></span></span></div>
-<div class="day" id="day" aria-label="今天的盤別，台灣時間"></div>
-<div class="desk"><div class="card"><table class="board" id="board"></table>
-<div class="foot note"><p id="how"></p><p id="lwn"></p></div></div>
-<aside class="card"><div class="info" id="detail"></div><div id="chart"></div></aside></div>
-<div class="group"><h2>和現在一樣的情況，過去怎麼走</h2><p class="lead">下一根收綠的比例和次數。標出偏綠或偏紅的，才是和平常明顯不同。</p><div class="scroll" style="margin-top:8px"><table id="match"></table></div></div></section>
+<section id="live"><div class="head"><h1>即時</h1><p class="lead" id="livesub"></p></div>
+<div class="strip" id="nowstrip" aria-live="polite"><header><h2>現在</h2><span id="daynow"></span></header>
+<div id="nowrows"><p class="say soft">讀取中…</p></div><p id="soon" class="soft"></p>
+<p class="state"><span id="stat">正在連線 OKX…</span><span id="fresh"></span></p></div>
+<div class="day" id="day" aria-label="今天的時段，台灣時間"></div>
+<div class="desk"><div class="card"><div class="cardhead"><h2 id="btitle">下一根收綠的機率</h2><div class="seg" id="lv" role="group" aria-label="看哪一根"></div></div>
+<table class="board" id="board"></table>
+<div class="foot note"><p id="how"></p></div></div>
+<aside class="card" id="side"><div class="info" id="detail"></div><div id="chart"></div></aside></div>
+<div class="group"><h2>和現在一樣的情況，過去怎麼走</h2><p class="lead">下一根收綠的比例和次數；標出偏綠或偏紅的，才是和平常明顯不同。</p><div class="scroll"><table class="rows" id="match"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></section>
 
-<section id="sessions" hidden><h1>哪個盤比較有規律</h1><p class="lead" id="sesfind"></p>
-<div class="group"><h3 id="sesh"></h3><div class="scroll"><table id="sest"></table></div>
-<p class="note" style="margin-top:12px">亞洲盤是東京開盤到香港收盤，歐洲盤是倫敦 8:00 到 16:30，紐約盤是 9:30 到 16:00，已算進夏令時間，沒有排除各國假日。一根 1 小時 K 用它的中間時刻決定屬於哪個盤。4 小時和日線會跨好幾個盤，所以不分。</p></div>
-<div class="group"><h3 id="handh"></h3><div class="scroll"><table id="hand"></table></div></div>
-<div class="group"><h3>一天中的每個小時，1 小時 K 收綠的機率（台灣時間）</h3><p class="note">中線是 50%，上下緣是 35% 和 65%。</p><div class="hours" id="hours"></div><p class="note" id="hn" style="margin-top:34px"></p></div></section>
+<section id="strategy" hidden><h1>策略</h1><p class="lead" id="stratverdict">結論整理中。</p>
+<div class="group" id="stratbt"><p class="empty">回測數字整理中</p></div>
+<div class="group"><h2>基準：照 70% 的格子下單</h2><p class="lead">每 30 天用過去一段挑出命中率 70% 以上的條件，看它們在後面 30 天的表現，10 個標的合計。</p><div class="cap" id="walk"></div></div>
+<div class="group"><h2>檢定後還站得住的規律</h2><p class="lead">10 個標的合起來，用較新的一半資料找，再用較舊的一半確認。</p>
+<div class="scroll"><table class="rows" id="rules"></table></div><p class="note" id="rn" style="margin-top:12px"></p></div>
+<div class="group"><h2 id="handh">盤與盤的接續</h2><p class="lead">一個盤收漲或收跌，下一個盤同方向的比例。</p><div class="scroll cap"><table class="rows" id="hand"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div>
+<p class="note closing">這裡是歷史回測，不是投資建議。</p></section>
 
-<section id="shape" hidden><h1>每種 K 線型態的下一根</h1><p class="lead" id="scope"></p>
-<div class="two"><div class="scroll"><table id="shapes"></table></div><aside class="panel" id="ctx"></aside></div>
-<div class="group"><h3>兩三根組成的型態和突破</h3><div class="scroll"><table id="pats"></table></div></div></section>
+<section id="check" hidden><h1>驗證</h1><p class="lead">這些機率能不能信。</p>
+<div class="group"><h2>目前的發現</h2><p id="find"></p></div>
+<div class="group" id="modelhow"><h2>機率怎麼算</h2><p class="empty">說明整理中。</p></div>
+<div class="group"><h2>沒看過的資料上的表現</h2><p class="lead">模型用舊資料訓練，再拿它沒看過的最新一段驗證；比特幣和其他標的分開。</p><div class="scroll cap"><table class="rows" id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></div>
+<div class="group" id="record"><h2>實際紀錄</h2><p class="lead" id="recn"></p>
+<div id="recbody"><div class="two half"><div><h3>有訊號的預測，依時段</h3><div id="recsig"></div></div><div><h3>沒有訊號的平常比例，依時段</h3><div id="recoff"></div></div></div>
+<p class="note" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆。</p>
+<h3 id="rech" style="margin-top:28px"></h3><div class="scroll"><table class="rows" id="recall"></table></div>
+<h3 id="recl" style="margin-top:28px"></h3><div class="scroll cap"><table class="rows" id="reclog"></table></div></div>
+<p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。</p></div>
+<div class="group"><h2>多少是運氣</h2><p class="lead">把 K 線隨機打亂 100 次，再數有幾格達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></section>
 
-<section id="streaks" hidden><h1>連續幾根之後，下一根收綠的機率</h1>
-<p class="lead">圓點是下一根收綠的比例，橫線是 95% 誤差範圍，直線是平常的綠 K 比例。橫線碰到直線，代表和平常差不多；沒碰到才會上色。樣本少於 30 次的用淡色，超出 30% 到 70% 的畫在邊上。</p>
-<div class="two half"><div><h3>連續幾根</h3><div id="streak"></div></div><div><h3>上一根的大小</h3><p class="note" style="margin-bottom:8px">高低差和前 20 根的中位數相比。</p><div id="size"></div></div></div></section>
+<section id="stats" hidden><h1>統計</h1><p class="lead" id="scope"></p>
+<nav class="seg sub" id="subs" aria-label="統計分類"><a href="#stats/streaks">連續</a><a href="#stats/shape">型態</a><a href="#stats/combos">跨時間軸</a><a href="#stats/sessions">時段</a><a href="#stats/forming">這根</a></nav>
+<div class="subv" id="sub-streaks"><div class="group"><h2>連續幾根之後，下一根收綠的機率</h2><p class="lead" id="streaklead"></p><div class="cap" id="streak"></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></div>
+<div class="subv" id="sub-shape"><div class="group"><h2>每種 K 線型態的下一根</h2><p class="lead">點一列，右邊看它出現在高檔或低檔、大 K 是什麼顏色時的差別。</p>
+<div class="two"><div><div class="scroll"><table class="rows" id="shapes"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div><aside class="panel" id="ctx"></aside></div></div>
+<div class="group"><h2>兩三根組成的型態和突破</h2><div class="scroll"><table class="rows" id="pats"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div>
+<div class="group"><h2>上一根的大小</h2><p class="lead">高低差和前 20 根的中位數相比。</p><div class="cap" id="size"></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></div>
+<div class="subv" id="sub-combos"><div class="group"><h2>兩個時間軸一起看</h2><p class="lead">直的是大時間軸已收完的連續 K，橫的是小時間軸的；格子是小時間軸下一根收綠的機率，點一格看各期間。</p>
+<div class="seg" id="pair" role="group" aria-label="時間軸組合" style="margin-top:10px"></div>
+<div class="two"><div><div class="scroll"><table class="heat" id="heat"></table></div><p class="note fdr" id="heatnote"></p></div><aside class="panel" id="combo"></aside></div></div>
+<div class="group cap"><h2 id="alt"></h2><div id="align"></div></div></div>
+<div class="subv" id="sub-sessions"><div class="group"><h2 id="sesh"></h2><p class="lead" id="sesfind"></p><div class="scroll"><table class="rows" id="sest"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p>
+<p class="note" style="margin-top:8px">亞洲盤是東京開盤到香港收盤，歐洲盤是倫敦 8:00 到 16:30，紐約盤是 9:30 到 16:00，已算進夏令時間，沒有排除各國假日。一根 K 用它的中間時刻決定屬於哪個時段。</p></div>
+<div class="group"><h2>一天中的每個小時，1 小時 K 收綠的機率</h2><p class="lead">台灣時間；中線是 50%，上下緣是 35% 和 65%。</p><div class="hours" id="hours"></div><p class="note" id="hn" style="margin-top:34px"></p></div></div>
+<div class="subv" id="sub-forming"><div class="group"><h2>「80% 收綠」通常是這樣來的</h2><p class="lead" id="insidelead"></p>
+<p class="note" style="margin-top:6px">大 K 還沒收、前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。</p><div id="inside"></div><p class="note" id="formspan" style="margin-top:12px"></p></div></div></section>
 
-<section id="combos" hidden><h1>兩個時間軸一起看</h1>
-<p class="lead">直的是大時間軸已收完的連續 K，橫的是小時間軸已收完的連續 K，格子裡是小時間軸下一根收綠的機率和樣本數。點一格看六個期間。</p>
-<div class="seg" id="pair" role="group" aria-label="時間軸組合" style="margin-top:14px;overflow-x:auto"></div>
-<div class="two" style="margin-top:14px"><div class="scroll"><table class="heat" id="heat"></table></div><aside class="panel" id="combo"></aside></div>
-<div class="group" style="max-width:860px"><h3 id="alt"></h3><div id="align"></div></div></section>
-
-<section id="forming" hidden><h1>「80% 收綠」通常是這樣來的</h1>
-<p class="lead">大 K 還沒收，但前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。要看的是從這一刻進場到大 K 收盤，平均還剩多少。</p>
-<div class="scroll" style="margin-top:18px"><table id="inside"></table></div>
-<p class="note" style="margin-top:12px">「剩下的平均漲跌」順著小 K 的方向計算，正數表示順勢進場有賺，還沒扣手續費。1 bp 是 0.01%。</p></section>
-
-<section id="record" hidden><h1>預測實際準不準</h1><p class="lead" id="recn"></p>
-<div id="recs"><div class="two half"><div><h2>有訊號的預測</h2><p class="lead" id="reca"></p><div id="recsig" style="margin-top:8px"></div></div>
-<div><h2>沒有訊號的灰色數字</h2><p class="lead">這些只是平常的比例，本來就該接近 50%，放在這裡當對照。</p><div id="recoff" style="margin-top:8px"></div></div></div>
-<p class="note" style="margin-top:14px">圓點是猜對的比例，橫線是 95% 誤差範圍，直線是照當時顯示的機率應該猜對的比例。橫線整條在 50% 以上才會變綠，整條在 50% 以下變紅。少於 30 筆的用淡色。要分辨 54% 和 50%，大約要 600 筆。</p>
-<div class="group"><h2 id="rech"></h2><div class="scroll" style="margin-top:8px"><table id="recall"></table></div></div>
-<div class="group"><h2 id="recl"></h2><div class="scroll" style="margin-top:8px"><table id="reclog"></table></div></div></div>
-<p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器就記下即時頁「下一根」用全部資料算出的機率，收盤後再對答案，記下的數字不會再改。機率高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。「這根」的機率沒有記。</p></section>
-
-<section id="trust" hidden><h1>這些機率能不能信</h1><p class="lead" id="find"></p>
-<div class="two half"><div><h2>即時機率準不準</h2><p class="lead">「下一根」的模型用舊資料訓練，再拿它沒看過的最新一段驗證。BTC 和其他標的分開。</p><div class="scroll" style="margin-top:8px"><table id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p>
-<h2 style="margin-top:36px">多少是運氣</h2><p class="lead">把 K 線隨機打亂 100 次，再數有幾格達到 70%。</p><div class="scroll" style="margin-top:8px"><table id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div>
-<div><h2>照著 70% 的格子下單，接下來會怎樣</h2><p class="lead">每 30 天做一次：從過去一段時間挑出命中率 70% 以上的條件，再看它們在後面 30 天的表現。10 個標的合計。</p><div id="walk"></div></div></div>
-<div class="group"><h2>檢定後還站得住的規律</h2><p class="lead">10 個標的合起來檢定，用較新的一半資料找，再用較舊的一半確認。報酬是順著規律方向的平均，OKX 市價進出一趟手續費約 10 bp。</p>
-<div class="scroll" style="margin-top:8px"><table id="rules"></table></div><p class="note" id="rn" style="margin-top:12px"></p></div></section>
-
-<section id="notes" hidden><h1>標的和資料</h1><div class="scroll" style="margin-top:14px"><table id="mkts"></table></div>
-<div class="group"><h2 style="margin-bottom:10px">怎麼讀這些數字</h2><ul>
-<li>15 分 K 來自 OKX 永續合約，從上市日算起，所以有些標的沒有一年。1 小時以上來自 Yahoo 的期貨或股票，約兩年。BTC 全部用 OKX，約三年。</li>
-<li>商品和指數用芝加哥期貨時段，日線在台灣早上 6 點或 7 點換日。美股只算正常盤，1 小時 K 從開盤那刻起算。BTC 日線在台灣早上 8 點換日。OKX 圖上的換日時間不同，顏色可能不一樣。</li>
-<li>報價由 OKX 即時推送。統計在每根 15 分 K 收完後重算，前提是用 start.bat 開啟。可信度檢查和模型每天重算一次。</li>
-<li>休市時段 OKX 還會跳動，但這裡不算，因為沒有對應的統計。</li>
-<li>「連續 3 根」是剛好 3 根。最後一級包含更多根。收平的 K 會中斷連續，也不算進比例。</li>
-<li>一週和半個月的日線、4 小時樣本非常少，出現 80% 或 100% 沒有參考價值。</li>
-<li>報酬沒有扣手續費、滑價和資金費率。這是過去的統計，不是投資建議。</li></ul></div></section>
+<section id="data" hidden><h1>資料</h1><p class="lead">10 個標的的資料長度，和這頁用的詞。</p>
+<div class="group"><h2>標的和資料</h2><div class="scroll"><table class="rows" id="mkts"></table></div></div>
+<div class="group"><h2>怎麼讀這些數字</h2><ul>
+<li>15 分 K 來自 OKX 永續合約，從上市日算起；1 小時以上來自 Yahoo 的期貨或股票，約兩年；比特幣全部用 OKX。</li>
+<li>報價由 OKX 即時推送；統計在每根 15 分 K 收完後重算，模型和驗證每天重算一次，前提是用 start.bat 開啟。</li>
+<li>報酬沒有扣手續費、滑價和資金費率。這是過去的統計，不是投資建議。</li></ul></div>
+<div class="group"><h2>這頁用的詞</h2><dl class="gloss">
+<dt>期間</dt><dd>統計用多久的資料：全部、一年、半年、三個月、一個月、半個月、一週。即時和統計共用同一個選擇。</dd>
+<dt>時段</dt><dd>依股市開盤分成七段：亞洲盤、亞歐重疊、歐洲盤、歐美重疊、紐約盤、盤後、週末。一根 K 看它的中間時刻；4 小時和日線不分時段。</dd>
+<dt>通過驗證</dt><dd>模型在沒看過的資料上，排序能力比亂猜好三個標準誤以上；分標的、時間軸和時段，每天重新檢查。</dd>
+<dt>訊號</dt><dd>通過驗證、而且離 50% 至少 5 個百分點的機率。只有這種數字會標色塊。</dd>
+<dt>這根／下一根</dt><dd>這根是還沒收盤的 K，下一根是它收盤後的那一根。這根開盤預測在這根開始時就算好，整根不變；下一根暫估在這根收盤前會一直變。</dd>
+<dt>偏綠／偏紅</dt><dd>用 10% 錯誤發現率控制後，比例和平常明顯不同。沒標記不代表沒有差別。</dd>
+<dt>每筆平均</dt><dd>每一次之後的平均漲跌，單位 bp（0.01%），負數用 − 號，還沒扣手續費。</dd>
+<dt>次數／筆數</dt><dd>次數是歷史統計裡發生的次數；筆數是實際記下、對完答案的預測。</dd></dl></div></section>
 </main>
-<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>
+<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="ui.js"></script><script src="live.js"></script><script src="views.js"></script><script src="app.js"></script></body></html>

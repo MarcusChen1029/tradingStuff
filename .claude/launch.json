@@ -2,18 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "frontend",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
-      "port": 5173
-    },
-    {
-      "name": "gex-lab",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5180", "--directory", "gex-lab/web"],
-      "port": 5180
-    },
-    {
       "name": "candle-stats",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5181", "--directory", "candle-stats/web"],

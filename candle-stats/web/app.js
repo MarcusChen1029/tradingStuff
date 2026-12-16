@@ -29,7 +29,7 @@ function rules() {
     fix('tf', '全部時間軸', '即時表列出全部時間軸');
   }
   if (v == 'strategy') {
-    fix('ses', '依盤別', '盤與盤的接續本身就是分盤的');
+    fix('ses', '依時段', '盤與盤的接續本身就是依時段分的');
     fix('tf', '全部時間軸', '回測和規律涵蓋全部時間軸');
     fix('win', '全部歷史', '每個回測各自說明用了多久的資料');
   }
@@ -78,10 +78,12 @@ function drawFilters() {
   drawSelect($('mk'), R.mk, [['ALL', '10 個標的合計'], ...D.markets.map(m => [m.id, m.name])], st.mk);
   drawSelect($('ses'), R.ses, [['all', '全部時段'], ...RG.map((n, i) => [i, n])], st.ses);
   const tfs = TFS.map(t => [t, TFN[t]]), wins = periods().map(w => [w, WN[w]]);
+  // a stored value this view cannot use: show the one it really uses (統計 › 這根 at 全部 uses one year)
+  const win = R.win?.off?.includes(st.win) ? Math.max(...WS) : st.win;
   drawSeg($('tf'), R.tf, tfs, st.tf);
   drawSelect($('tfp'), R.tf, tfs, st.tf);
-  drawSeg($('win'), R.win, wins, st.win);
-  drawSelect($('winp'), R.win, wins, st.win);
+  drawSeg($('win'), R.win, wins, win);
+  drawSelect($('winp'), R.win, wins, win);
   for (const k of ['mk', 'ses', 'tf', 'win']) $('slot-' + k).title = R[k]?.why || '';
   $('winnote').hidden = !(here.view == 'live' && st.win != 'all');
 }

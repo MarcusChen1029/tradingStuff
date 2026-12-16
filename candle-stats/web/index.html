@@ -48,10 +48,10 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 .head .lead{max-width:none}
 .strip{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 20px 8px}
 .strip header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 20px}.strip header span{color:var(--soft);font-size:13px}.strip header strong{color:var(--ink);font-weight:600}
-#nowrows{height:84px;overflow-y:auto;margin-top:4px}
+#nowrows{height:84px;overflow-y:auto;margin-top:4px;display:flex;flex-direction:column}#nowrows>.hit{flex:none}
 .hit{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;width:100%;min-height:40px;background:none;border:0;border-bottom:1px solid var(--rule);padding:6px 0;text-align:left}
 .hit:hover{background:var(--raised)}.hit .who{font-weight:600}.hit .fig{font-size:16px;font-weight:600}.hit .meta{color:var(--soft);font-size:13px}
-.say{padding-top:8px;max-width:none}
+.say{margin-block:auto;max-width:none}
 #soon{height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:none;font-size:13px}
 .state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;color:var(--soft);font-size:13px;border-top:1px solid var(--rule);padding-top:6px;margin-top:4px;max-width:none}.state strong{color:var(--ink)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--soft);margin-right:6px}.dot.ok{background:var(--up)}.dot.bad{background:var(--dn)}
@@ -70,7 +70,7 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 .board button *{pointer-events:none}.board button>svg{grid-row:1/4}.board button b{font-size:16px;line-height:20px;font-weight:600;white-space:nowrap}
 .board button small{font-size:12px;line-height:16px;color:var(--soft);white-space:nowrap;overflow:hidden}.board button small mark{font-size:12px;line-height:16px;padding:0 4px}
 .board button:hover{background:var(--raised)}.board button[aria-pressed=true]{background:var(--raised);border-bottom-color:var(--mark)}
-.board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board b .soft,.board b .reg{font-weight:400}
+.board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board b .soft,.board b .reg{font-weight:400}.board b.why{font-size:13px;font-weight:400}
 .tag{display:inline-block;font-style:normal;font-size:11px;line-height:14px;padding:0 3px;margin-left:3px;border:1px solid var(--line);border-radius:3px;color:var(--soft);font-weight:400;vertical-align:1px}
 .ph{display:inline-block;width:3.2em;height:10px;border-radius:2px;background:var(--raised)}
 /* the lean: 50% in the middle, green grows to the right, red to the left; grey when the figure is not final */

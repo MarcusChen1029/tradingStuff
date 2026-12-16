@@ -35,7 +35,7 @@ function sessionTable([g, t]) {
     cells: [RG[i], num(s.n), verdict(s), num(s.marks?.n ?? 0), saidRight(s.marks)],
   }));
   const all = pooled(ss);
-  rows.push({ cls: 'sum', cells: ['全部時段（含沒通過的）', num(c.n), md.useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', all.n ? num(all.n) : '—', saidRight(all)] });
+  rows.push({ cls: 'sum', cells: ['全部時段', num(c.n), md.useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', all.n ? num(all.n) : '—', saidRight(all)] });
   rows.push({ cls: 'sum2' + (r9.marks?.n < 30 ? ' few' : ''), cells: ['最近 90 天', r9.n ? num(r9.n) : '—', bothTests(r9), r9.marks ? num(r9.marks.n ?? 0) : '—', saidRight(r9.marks)] });
   return `<div><h3>${modelName([g, t])}</h3><div class="scroll"><table class="rows sesv">` + grid([
     { h: '時段', k: 1 },
@@ -75,7 +75,7 @@ function drawModelHow() {
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
       !split.length ? '<p class="empty">目前通過驗證的只有 4 小時或日線的模型，它們不分時段，所以沒有分時段的表。</p>' :
         !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA()}</p>` :
-          `<div class="two half">${split.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。` +
+          `<div class="two half">${split.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。「全部時段」那一列也算進沒通過的時段，所以訊號次數比上面「到底多準？」第一列多。` +
           (split.some(m => mdl(m).check.recent90) ? '最近 90 天那一列用同樣兩項標準（排序、機率準度）只看最近 90 天；資料短，比較難達標。「通過驗證」是照全部期間判的，不會因為這一列改變。' : '') +
           (split.length < ok.length ? '4 小時和日線的模型不分時段，所以不在表裡。' : '') + '</p>'));
 }

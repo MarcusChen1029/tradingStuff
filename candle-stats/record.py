@@ -166,10 +166,11 @@ def day_files(folder):
 
 def read_day(path):
     """Rows of one day file as tuples in COLS order, every value checked for its type."""
+    raw = path.read_bytes()
     try:
-        lines = path.read_bytes().decode("utf-8").split("\n")
-    except UnicodeDecodeError:
-        raise Malformed(f"{path}: not UTF-8")
+        lines = raw.decode("utf-8").split("\n")
+    except UnicodeDecodeError as e:
+        raise Malformed(f"{path} line {raw[:e.start].count(b'\n') + 1}: not UTF-8")
     if lines[0] != HEAD:
         raise Malformed(f"{path} line 1: the header is not {HEAD}")
     if lines[-1] != "":

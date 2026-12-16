@@ -4,6 +4,8 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import time
+import types
 from contextlib import closing
 from pathlib import Path
 
@@ -159,6 +161,16 @@ def test_import_leaves_a_conflicting_row_alone(db, tmp_path, capsys):
     assert after["'BTC'", "'4h'", repr(T0)] == {r[:3]: r for r in kept}["'BTC'", "'4h'", repr(T0)]
 
 
+def test_import_never_fills_or_changes_a_score_of_a_row_it_keeps(db, tmp_path, capsys):
+    db("a.db", ROWS)
+    log = tmp_path / "log"
+    run(capsys, "export", log)
+    mine = [r[:7] + (.7, r[8], None, None) if r[1] == "4h" else r[:9] + (5.0, 6.0) if r[0] == "XAU" else r for r in ROWS]
+    kept = db("b.db", mine)
+    assert run(capsys, "import", log) == (0, "import: 6 rows read, 0 added, 0 scores filled, 1 conflicts")
+    assert db.read() == kept
+
+
 @pytest.mark.parametrize("bad", [
     lambda t: t.replace(b"market,", b"mkt,", 1),
     lambda t: t.replace(b"\n", b"\r\n"),
@@ -166,6 +178,7 @@ def test_import_leaves_a_conflicting_row_alone(db, tmp_path, capsys):
     lambda t: t + b"BTC,15m,1,2,3,0,1,0.5,0.5,,\nBTC,15m,4,5,6,0,1,0.5\n",
     lambda t: t + b"BTC,15m,1,2,3,0,1,0.5,0.5,,\nBTC,15m,x,5,6,0,1,0.5,0.5,,\n",
     lambda t: t + b"BTC,15m,1,2,3,0,1,0.5,,,\n",
+    lambda t: t + b"BTC,15m,1,2,3,0,1,0.5,0.5,\xff,\n",
     lambda t: t[:-1]])
 def test_a_malformed_file_changes_nothing(bad, db, tmp_path, capsys):
     db("a.db", ROWS)
@@ -197,6 +210,19 @@ def test_import_with_nothing_to_read(db, tmp_path, capsys):
     (900 * 10 + 5, 420, 0), (900 * 10 + 450, 420, 0), (900 * 10 + 450, 600, 453)])
 def test_waiting_rule(now, most, wait):
     assert update.pause(now + .0, most) == pytest.approx(wait)
+
+
+def test_once_runs_the_cycle_3_s_after_the_quarter_hour(monkeypatch):
+    for start, most, at in ((900 * 10 - 420, 420, 900 * 10 + 3), (900 * 10 - 1, 420, 900 * 10 + 3),
+                            (900 * 10 + 1, 420, 900 * 10 + 3), (900 * 10 - 421, 420, 900 * 10 - 421)):
+        clock, ran = [float(start)], []
+
+        def sleep(s):
+            clock[0] += s
+        monkeypatch.setattr(update, "time", types.SimpleNamespace(time=lambda: clock[0], sleep=sleep,
+                                                                    strftime=time.strftime, gmtime=time.gmtime))
+        monkeypatch.setattr(update, "cycle", lambda: ran.append(clock[0]))
+        assert update.once(most) == 0 and ran == [at]
 
 
 def free_port():
@@ -240,3 +266,11 @@ def test_stats_carry_cloud_only_in_the_cloud(monkeypatch):
     assert analyze.stamp(5) == dict(built=5, cloud=True)
     monkeypatch.setenv("CANDLE_CLOUD", "0")
     assert "cloud" not in analyze.stamp(5)
+
+
+def test_the_cloud_mark_reaches_stats_js(tmp_path, monkeypatch):
+    from test_fixes import fake_run
+    fake_run(monkeypatch, tmp_path, checked=int(time.time() * 1000))
+    monkeypatch.setenv("CANDLE_CLOUD", "1")
+    analyze.run()
+    assert '"cloud":true' in (tmp_path / "web" / "stats.js").read_text(encoding="utf-8")

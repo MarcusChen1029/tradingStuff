@@ -1,6 +1,6 @@
 /* 驗證 and 資料 additions drawn by check.js (and the few views.js blocks of this agent). Uses the tokens of index.html. */
 .howto{margin-top:10px}
-#sesval .two{margin-top:14px}#sesval h3{margin-bottom:4px}
+#sesval .two{margin-top:14px;max-width:1000px;gap:32px}#sesval h3{margin-bottom:4px}
 .sesv tr.sum{border-top:1px solid var(--line)}.sesv tr.sum2 td{color:var(--soft)}.sesv tr.sum2 td strong{color:var(--ink)}
 #reclate{margin-top:6px;max-width:60em}#reclate strong{color:var(--dn)}
 #walk .wk+.wk{margin-top:26px}#walk .wk .note{margin-top:4px}.wkall{margin-bottom:14px}

@@ -198,7 +198,10 @@ function drawInside() {
       '</table></div></div>';
   }).join(''));
   const from = D.since15 ?? FORMING_FROM(), months = Math.max(1, Math.round((D.end - from) / (30 * K.DAY)));
-  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(from, { year: 'numeric', month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K，所以一年、半年、三個月和全部的數字相同。`);
+  // only the periods that start on or before the first 5-minute candle hold the same numbers ("全部" shows one year)
+  const same = WS.filter(d => D.end - d * K.DAY <= from).map(d => WN[d]);
+  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(from, { year: 'numeric', month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K` +
+    (same.length > 1 ? `，所以${[...same, '全部'].join('、')}的數字相同。` : '。'));
 }
 /* Which part of the trading day a parent's inside table covers (stats.js inside_block); nothing when it is the whole day */
 function blockNote(u) {

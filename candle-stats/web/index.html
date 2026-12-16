@@ -130,7 +130,10 @@ table.rows .l2{order:2;flex:0 0 auto;min-width:0;padding:0 14px 8px 0;font-size:
 table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom:0}}
 @media(max-width:380px){.board th:first-child{width:17%;padding-left:6px}.board button{padding-inline:1px;column-gap:3px}}
 .swipe{display:none}@media(max-width:640px){.swipe{display:block;margin-top:10px}}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="check.css">
+<link rel="stylesheet" href="strat.css">
+</head><body>
 <div class="top"><div class="in bar">
 <a class="brand" href="#live"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><g fill="var(--dn)"><path d="M3 2h1v18H3z"/><path d="M1 6h5v10H1z"/></g><g fill="var(--up)"><path d="M12 0h1v17h-1z"/><path d="M10 3h5v10h-5z"/></g></svg>K 線機率</a>
 <nav class="views" id="views" aria-label="頁面"><a href="#live">即時</a><a href="#strategy">策略</a><a href="#check">驗證</a><a href="#stats">統計</a><a href="#data">資料</a></nav>
@@ -208,4 +211,4 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <dt>每筆平均</dt><dd>每一次之後的平均漲跌，單位 bp（0.01%），負數用 − 號，還沒扣手續費。</dd>
 <dt>次數／筆數</dt><dd>次數是歷史統計裡發生的次數；筆數是實際記下、對完答案的預測。</dd></dl></div></section>
 </main>
-<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="chance.js"></script><script src="ui.js"></script><script src="live.js"></script><script src="views.js"></script><script src="app.js"></script></body></html>
+<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="chance.js"></script><script src="ui.js"></script><script src="live.js"></script><script src="views.js"></script><script src="strat.js"></script><script src="app.js"></script></body></html>

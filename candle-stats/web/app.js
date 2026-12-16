@@ -90,9 +90,10 @@ function drawFilters() {
 function drawHere() {
   drawFilters();
   if (here.view == 'stats') drawStats();
-  if (here.view == 'strategy') drawStrategy();
-  if (here.view == 'check') drawCheck();
-  if (here.view == 'data') drawData();
+  // strat.js and check.js add to these three views; each is optional so a missing file never blanks a tab
+  if (here.view == 'strategy') { drawStrategy(); if (typeof drawStrat == 'function') drawStrat(); }
+  if (here.view == 'check') { drawCheck(); if (typeof drawCheckMore == 'function') drawCheckMore(); }
+  if (here.view == 'data') { drawData(); if (typeof drawDataMore == 'function') drawDataMore(); }
   if (here.view == 'live') {
     drawLiveSub();
     drawDetail();

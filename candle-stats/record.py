@@ -84,8 +84,11 @@ def predictions(m, fr, md, win, closed):
         yield tf, o, c, region, int(signal), predict(md[tf], cols, pat, num) if known else None, float(g / n) if n else .5
 
 
-def step(ms, res, now=None):
-    """Score what has closed, write down the next candles, and refresh web/record.js data."""
+def step(ms, res, now=None, asof=None):
+    """Score what has closed, write down the next candles, and refresh web/record.js data.
+
+    asof: when the bars in `ms` were read (ms UTC). A row's `made` is that time, since nothing later went
+    into it; a slow model refit between the reading and the writing then does not make the row late."""
     closed = holidays()
     with closing(sqlite3.connect(DB)) as con, con:
         con.execute(TABLE)
@@ -100,7 +103,7 @@ def step(ms, res, now=None):
                                 (float(f["o"][i]), float(f["c"][i]), m["id"], tf, o))
             md = res["model"]["BTC" if m["id"] == "BTC" else "rest"]
             for tf, o, c, *rest in predictions(m, fr, md, res["win"][m["id"]]["all"], closed[m["session"]]):
-                made = int(time.time() * 1000) if now is None else now
+                made = asof if asof is not None else int(time.time() * 1000) if now is None else now
                 if made < c and o - made <= EARLY:     # earlier, the model may still change before the open
                     con.execute("INSERT OR IGNORE INTO prediction VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)", (m["id"], tf, o, c, made, *rest))
         now = int(time.time() * 1000) if now is None else now

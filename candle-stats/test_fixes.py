@@ -134,7 +134,7 @@ def fake_run(monkeypatch, tmp_path, checked):
     monkeypatch.setattr(A, "recent", lambda ms, end: {})
     monkeypatch.setattr(A, "slow", lambda ms, end: dict(checked=end, progress={}, model="new"))
     calls = []
-    monkeypatch.setattr(record, "step", lambda ms, res: calls.append(res["model"]) or {})
+    monkeypatch.setattr(record, "step", lambda ms, res, **kw: calls.append(res["model"]) or {})
     if checked is not None:
         (tmp_path / "data" / "slow.json").write_text(json.dumps(dict(checked=checked, progress={}, model="old", code=A.CODE)))
     return calls
@@ -312,3 +312,96 @@ def test_holiday_lists_reach_60_days_past_the_newest_bar():
         assert int(np.datetime64("2028-12-25", "D").astype(np.int64)) in closed[kind]       # Christmas 2028
         days = closed[kind].astype("datetime64[D]")
         assert (np.diff(closed[kind]) > 0).all() and ((closed[kind] + 3) % 7 < 5).all(), days   # sorted weekdays
+
+
+# ---------- verifier follow-ups ----------
+
+def rule_days(start=2026, stop=2028):
+    """NYSE full closures and CME no-session days from the exchange rules, made without core.js."""
+    D = lambda y, m, d: int(np.datetime64(f"{y:04d}-{m:02d}-{d:02d}", "D").astype(np.int64))
+    wd = lambda d: (d + 3) % 7                               # 0 = Monday
+
+    def nth(y, m, weekday, k):                               # k-th weekday of the month; k = -1: the last
+        if k > 0:
+            d = D(y, m, 1)
+            return d + (weekday - wd(d)) % 7 + 7 * (k - 1)
+        d = D(y + m // 12, m % 12 + 1, 1) - 1
+        return d - (wd(d) - weekday) % 7
+
+    def observed(d):                                         # Saturday -> Friday, Sunday -> Monday
+        return d - 1 if wd(d) == 5 else d + 1 if wd(d) == 6 else d
+
+    def easter(y):
+        a, b, c = y % 19, y // 100, y % 100
+        d, e = b // 4, b % 4
+        g = (8 * b + 13) // 25
+        h = (19 * a + b - d - g + 15) % 30
+        i, k = c // 4, c % 4
+        l = (32 + 2 * e + 2 * i - h - k) % 7
+        m = (a + 11 * h + 22 * l) // 451
+        return D(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)
+
+    us, cme = set(), set()
+    for y in range(start, stop + 1):
+        new_year = D(y, 1, 1)
+        common = {new_year + (wd(new_year) == 6), easter(y) - 2, observed(D(y, 12, 25))} - {new_year - 1}
+        common = {d for d in common if wd(d) < 5}            # a Saturday New Year's Day is not made up
+        cme |= common
+        us |= common | {nth(y, 1, 0, 3), nth(y, 2, 0, 3), nth(y, 5, 0, -1), observed(D(y, 6, 19)), observed(D(y, 7, 4)),
+                        nth(y, 9, 0, 1), nth(y, 11, 3, 4)}
+    return sorted(us), sorted(cme)
+
+
+def test_holiday_lists_are_the_rule_days_from_january_2026():
+    us, cme = rule_days()
+    day = lambda s: int(np.datetime64(s, "D").astype(np.int64))
+    cme_extra = [day("2026-05-25"), day("2026-09-07")]       # no Yahoo bars for any cme market on these days
+    closed = record.holidays()
+    assert closed["us"].tolist() == us
+    assert closed["cme"].tolist() == sorted(cme + cme_extra)
+    assert day("2026-09-07") in closed["us"] and day("2026-09-07") in closed["cme"]       # Labor Day 2026
+    first = int(np.datetime64("2026-01-01", "D").astype(np.int64))
+    assert closed["us"][0] == first and closed["cme"][0] == first
+
+
+def test_the_rule_maker_knows_the_tricky_days():
+    us, cme = rule_days(2021, 2023)
+    names = {str(np.datetime64(d, "D")) for d in us}
+    assert {"2021-12-24", "2022-06-20", "2022-12-26", "2023-01-02", "2022-04-15", "2023-04-07"} <= names
+    assert "2021-12-31" not in names                         # New Year's Day 2022 was a Saturday
+
+
+def test_a_row_takes_the_time_its_bars_were_read(db):
+    m, bars = market("BTC")
+    res = result()
+    stop = S.DAY * (int(np.datetime64("2026-09-29", "D").astype(np.int64)))
+    record.step(at(m, bars, stop), res, stop + 40_000 + 95_000, asof=stop + 40_000)   # a 95 s refit before the write
+    rows = db(f"open = {stop}")
+    assert {r["tf"] for r in rows} == set(S.TFS) and {r["made"] for r in rows} == {stop + 40_000}
+    out = record.step(at(m, bars, stop + Q), res, stop + Q + 11_000)
+    assert out["late"][0] == 0
+
+
+def test_run_hands_record_the_time_before_the_refit(tmp_path, monkeypatch):
+    fake_run(monkeypatch, tmp_path, checked=int(time.time() * 1000) - 2 * S.DAY)
+    seen = []
+    monkeypatch.setattr(record, "step", lambda ms, res, **kw: seen.append((kw.get("asof"), time.time())) or {})
+    slow = A.slow
+    monkeypatch.setattr(A, "slow", lambda ms, end: time.sleep(.3) or slow(ms, end))
+    t0 = time.time()
+    out = A.run()
+    (asof, wrote), = seen
+    assert asof is not None and t0 * 1000 - 1 <= asof <= t0 * 1000 + 200 and wrote * 1000 - asof >= 300
+    assert out["recorded"] is True and out["log_wait"] is not None
+
+
+def test_a_market_that_fails_twice_is_named_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "get", lambda url, pick=None: dict(data=[dict(instId=m["okx"], listTime="0") for m in fetch.MARKETS]))
+
+    def fail(*a):
+        raise ValueError("down")
+
+    monkeypatch.setattr(fetch, "yahoo", lambda m: fail() if m["id"] == "XAU" else None)
+    monkeypatch.setattr(fetch, "okx", lambda m, minutes, days, listed: fail() if m["id"] in ("XAU", "NVDA") else None)
+    assert fetch.refresh() == ["NVDA", "XAU"]

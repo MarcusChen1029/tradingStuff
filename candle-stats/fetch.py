@@ -143,7 +143,7 @@ def refresh(days=1100):
             return job[1]["id"]
 
     with ThreadPoolExecutor(6) as pool:
-        return [i for i in pool.map(one, jobs) if i]
+        return sorted({i for i in pool.map(one, jobs) if i})
 
 
 if __name__ == "__main__":

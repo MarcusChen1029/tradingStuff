@@ -313,12 +313,12 @@ function noMark(now, sts) {
   if (!live.length) return `現在沒有訊號：通過驗證的${cands.map(name).join('、')}都在休市。`;
   const near = live.filter(([id, t]) => L[id].tf[t]?.open?.useful), out = live.filter(([id, t]) => !L[id].tf[t]?.open?.useful);
   const parts = [];
-  if (near.length) parts.push(`${near.map(x => `${name(x)} ${L[x[0]].tf[x[1]].open.p == null ? '—' : pc(L[x[0]].tf[x[1]].open.p)}`).join('、')}離 50% 都不到 5 個百分點`);
+  if (near.length) parts.push(`${near.map(x => `${name(x)} ${L[x[0]].tf[x[1]].open.p == null ? '—' : pc(L[x[0]].tf[x[1]].open.p)}`).join('、')} 離 50% 不到 5 個百分點`);
   if (out.length) {
     const reg = L[out[0][0]].tf[out[0][1]]?.open?.reg;
     parts.push(`${out.map(name).join('、')}在${reg == null ? '這個時段' : RG[reg]}沒有通過驗證`);
   }
-  return `現在沒有訊號：${parts.join('；')}。${near.length ? '' : nextValidated(out, now)}`;
+  return `現在沒有訊號：${parts.join('；')}。${out.length ? nextValidated(out, now) : ''}`;
 }
 
 /* ---- the board: cells stay in place and only their contents change, so a click is never lost between two prices ---- */
@@ -374,9 +374,10 @@ function drawView() {
 function drawLiveSub() {
   const sig = [['BTC', '比特幣'], ['XAU', '其他 9 個標的']].flatMap(([id, n]) => TFS.flatMap(t => {
     const m = model(id, t), r = RG.filter((_, i) => m.regions?.[i]?.[4]);
-    return !m.useful || bySession(t) && !r.length ? [] : [`${n} ${TFN[t]}${r.length ? `（${r.join('、')}）` : ''}`];
+    const rs = RS.filter((_, i) => m.regions?.[i]?.[4]);
+    return !m.useful || bySession(t) && !r.length ? [] : [`${n} ${TFN[t]}${rs.length ? `（${rs.join('、')}）` : ''}`];
   }));
-  put($('livesub'), `${spanName(st.win)}的模型裡，通過驗證的是${sig.length ? sig.join('、') : '……沒有'}。`);
+  put($('livesub'), sig.length ? `通過驗證（${WN[st.win]}期間的模型）：${sig.join('、')}。其他是平常的比例。` : `${spanName(st.win)}的模型沒有一個通過驗證，表上都是平常的比例。`);
 }
 
 /* ---- the detail card ---- */
@@ -448,7 +449,8 @@ function drawDetail() {
   // 這根現在
   if (r.forming) {
     const c = r.now, err = c?.n ? Math.max(1, Math.round(50 * (([a, b]) => b - a)(ci(c.p * c.n, c.n)))) : null;
-    const span15 = t == '15m' ? `15 分的這個機率只用 ${tpe(FORMING_FROM(), { month: 'numeric', day: 'numeric' })} 起的 5 分 K。` : '';
+    const months = Math.max(1, Math.round((D.end - FORMING_FROM()) / (30 * K.DAY)));
+    const span15 = t == '15m' ? `15 分的這個機率只用 ${tpe(FORMING_FROM(), { month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K。` : '';
     const mv = moveLeft(l, t, r.cur, now);
     rows.push(line('這根現在', c ? `<span class="reg">${pc(c.p)}</span>` : '<span class="soft">—</span>',
       c ? `依這根到現在走的幅度；還有 ${left(r.cur.end - now)}收盤，收盤時定案。${err ? `參考約 ${num(c.n)} 根，誤差約 ±${err} 個百分點。` : ''}${span15}` : `這段期間樣本太少；還有 ${left(r.cur.end - now)}收盤。`,

@@ -24,10 +24,18 @@ const markedLabels = (items, mk) => items.map((x, i) => mk[i] == 'up' || mk[i] =
 
 /* ---- 統計 ---- */
 function drawStats() {
-  const { mk, win, tf } = st, z = ses(tf), b = base(mk, win, tf, z);
-  const short = tf == '15m' && win != 'all' ? (mk == 'ALL' ? D.markets : [M[mk]]).filter(m => m.days15 < win * .97) : [];
-  put($('scope'), `${mname(mk)}・${TFN[tf]}・${z == 'all' ? '全部時段' : RG[z]}・${spanName(win)}，平常收綠 ${pc(b)}。` +
-    (short.length ? `15 分資料不滿${WN[win]}：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''));
+  const { mk, win, tf, sub } = st, z = ses(tf), b = base(mk, win, tf, z), small = st.pair.split('|')[0];
+  const used = sub == 'combos' ? small : tf, zs = sub == 'combos' ? ses(small) : z;
+  const short = used == '15m' && win != 'all' ? (mk == 'ALL' ? D.markets : [M[mk]]).filter(m => m.days15 < win * .97) : [];
+  const parts = {
+    streaks: [mname(mk), TFN[tf], zs == 'all' ? '全部時段' : RG[zs], spanName(win)],
+    shape: [mname(mk), TFN[tf], zs == 'all' ? '全部時段' : RG[zs], spanName(win)],
+    combos: [mname(mk), st.pair.split('|').reverse().map(t => TFN[t]).join(' + '), zs == 'all' ? '全部時段' : RG[zs], spanName(win)],
+    sessions: [mname(mk), TFN[tf], '依時段分列', spanName(win)],
+    forming: [mname(mk), spanName(insideWin())],
+  }[sub];
+  const usual = sub == 'forming' || sub == 'sessions' ? '' : `，平常收綠 ${pc(base(mk, win, used, zs))}`;
+  put($('scope'), parts.join('・') + usual + '。' + (short.length && sub != 'forming' ? `15 分資料不滿${WN[win]}：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''));
   drawStreaks(b, z);
   drawShape(b, z);
   drawHeat();
@@ -39,9 +47,15 @@ function drawStats() {
 function drawStreaks(b, z) {
   const { mk, win, tf } = st, sk = 'streak|' + tf, ns = [1, 2, 3, 4, 5, 6, 7, 8];
   const run8 = n => `連續 ${run(n, 8)}`;
-  const items = [...[...ns].reverse().map(n => [run8(n), at(mk, win, sk, 8 + n, z), b]), '<div class="gap"></div>', ...ns.map(n => [run8(-n), at(mk, win, sk, 8 - n, z), b])];
-  const real = items.filter(x => typeof x != 'string'), mks = marks(real.map(([, c]) => [c, b])), hit = markedLabels(real.map(x => x[0]), mks);
-  put($('streaklead'), hit.length ? `和平常明顯不同的：${hit.join('、')}。` : '這個範圍裡，沒有哪個連續長度和平常明顯不同。');
+  const order = [...[...ns].reverse(), ...ns.map(n => -n)];
+  const items = [...order.slice(0, 8).map(n => [run8(n), at(mk, win, sk, 8 + n, z), b]), '<div class="gap"></div>', ...order.slice(8).map(n => [run8(n), at(mk, win, sk, 8 + n, z), b])];
+  const real = items.filter(x => typeof x != 'string'), mks = marks(real.map(([, c]) => [c, b]));
+  const list = (k, col) => order.filter((n, i) => mks[i] == k && (n > 0) == col).map(n => Math.abs(n) + (Math.abs(n) == 8 ? '+' : '')).sort((x, y) => parseInt(x) - parseInt(y));
+  const say = [['up', 1], ['up', 0], ['dn', 1], ['dn', 0]].map(([k, col]) => {
+    const a = list(k, col);
+    return a.length ? `連續 ${a.join('、')} 根${gr(col)}之後${WORD[k]}` : '';
+  }).filter(Boolean);
+  put($('streaklead'), say.length ? say.join('；') + '。' : '這個範圍裡，沒有哪個連續長度和平常明顯不同。');
   put($('streak'), legend() + dotList(items));
 }
 const run = (k, max) => k ? `${Math.abs(k)}${Math.abs(k) == max ? '+' : ''} 根${gr(k > 0)}` : '收平';
@@ -58,7 +72,8 @@ function drawShape(b, z) {
   put($('ctx'), `<h3 class="gl">${shapeGlyph(s, g)}${SH[s]}（${gr(g)}）</h3>` + dotList(items) + fdrNote());
   const prow = PT.map((t, i) => [t, at(mk, win, 'pattern|' + tf, i, z), at(mk, win, 'pattern3|' + tf, i, z)]);
   put($('pats'), grid([{ ...statCols[0], h: '型態或突破' }, ...statCols.slice(1)], statRows(prow, b), '這個範圍裡沒有 K 線。'));
-  put($('size'), legend() + [1, 0].map(c => `<h3>${gr(c)} K</h3>` + dotList(SZ.map((t, i) => [`大小${t}`, at(mk, win, 'size|' + tf, c * 5 + i, z), b]))).join(''));
+  // one table: both colours are marked together
+  put($('size'), legend() + dotList([1, 0].flatMap(c => [`<h3 class="sub">上一根是${gr(c)} K，大小是平常的</h3>`, ...SZ.map((t, i) => [t.trim(), at(mk, win, 'size|' + tf, c * 5 + i, z), b])])));
 }
 function drawHeat() {
   const { mk, win } = st, [c, p] = st.pair.split('|'), key = 'combo|' + st.pair, z = ses(c), b = base(mk, win, c, z);
@@ -116,7 +131,6 @@ const TURN = { up: '<strong>容易延續</strong>', dn: '<strong>容易反轉</s
 function drawSessions() {
   const { mk, win, tf } = st;
   if (!bySession(tf)) {
-    put($('sesh'), `${TFN[tf]}不分時段`);
     put($('sesfind'), '');
     put($('sest'), `<tbody><tr class="none"><td>4 小時和日線會跨好幾個時段，沒有分時段的統計；請在上面選 15 分或 1 小時。</td></tr></tbody>`);
     return;
@@ -128,7 +142,6 @@ function drawSessions() {
   };
   const rows = RG.map((name, i) => ({ name, i, a: same(mk, win, tf, i), c: same(mk, win, tf, i, 3) })).filter(x => x.a.n);
   const mks = marks(rows.map(x => [x.a, .5]));
-  put($('sesh'), `${mname(mk)}・${TFN[tf]}・${spanName(win)}`);
   const turn = rows.filter((x, k) => mks[k] == 'dn').map(x => x.name), keep = rows.filter((x, k) => mks[k] == 'up').map(x => x.name);
   put($('sesfind'), turn.length || keep.length ? `${turn.length ? `容易反轉：${turn.join('、')}。` : ''}${keep.length ? `容易延續：${keep.join('、')}。` : ''}` : '這個範圍裡，沒有哪個時段的同色比例和 50% 明顯不同。');
   const model = i => {
@@ -174,7 +187,8 @@ function drawInside() {
       grid([{ h: `目前（${TFN[u]}還沒收）`, k: 1 }, { h: `${TFN[u]}最後同色`, k: 1, n: 1 }, { h: `下一根 ${TFN[c]}同色`, n: 1, l: '下一根同色' }, { h: '次數', n: 1 }], rows, '這個範圍裡沒有發生。') +
       '</table></div></div>';
   }).join(''));
-  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(FORMING_FROM(), { year: 'numeric', month: 'numeric', day: 'numeric' })} 起的 5 分 K，所以一年、半年和三個月的數字相同。`);
+  const months = Math.max(1, Math.round((D.end - FORMING_FROM()) / (30 * K.DAY)));
+  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(FORMING_FROM(), { year: 'numeric', month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K，所以一年、半年和三個月的數字相同。`);
 }
 
 /* ---- 策略 ---- */
@@ -298,7 +312,7 @@ function drawRecord() {
   put($('rech'), `各時間軸合計（${mname(mk)}）`);
   const trows = TFS.map(t => {
     const a = sum(g => g[1] == t && g[3] == 1), m = sum(g => g[1] == t && g[4] == 1), o = sum(g => g[1] == t && g[3] == 0);
-    return a.n + o.n ? [TFN[t], ...cells(a), a.n ? pc(a.e / a.n) : '—', a.n ? bp(a.r / a.n) : '—', ...cells(m), ...cells(o)] : null;
+    return a.n + o.n ? [TFN[t], ...cells(a), a.n >= 5 ? pc(a.e / a.n) : '—', a.n >= 5 ? bp(a.r / a.n) : '—', ...cells(m), ...cells(o)] : null;
   }).filter(Boolean);
   put($('recall'), grid([
     { h: '時間軸', k: 1 },
@@ -307,9 +321,9 @@ function drawRecord() {
     { h: '照機率應該猜對', n: 1, l: '應該' },
     { h: '順著猜每筆平均', n: 1, l: '每筆平均' },
     { h: '有色塊猜對', n: 1, l: '色塊' },
-    { h: '筆數', n: 1 },
+    { h: '筆數', n: 1, l: '色塊筆數' },
     { h: '平常比例猜對', n: 1, l: '平常比例' },
-    { h: '筆數', n: 1 },
+    { h: '筆數', n: 1, l: '平常筆數' },
   ], trows, `${mname(mk)}還沒有對完的紀錄。`));
   put($('recl'), `最近的預測（${mname(mk)}，${TFN[tf]}）`);
   const last = R.last.filter(x => (mk == 'ALL' || x[0] == mk) && x[1] == tf).slice(0, 24);

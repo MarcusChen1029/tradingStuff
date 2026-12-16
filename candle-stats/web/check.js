@@ -53,16 +53,25 @@ function drawModelHow() {
     '放進去的：最近幾根 K 的顏色、型態和大小（和平常的高低差比），下一根落在哪個時段，以及更大、更小時間軸的 K。',
     '把這些加權相加，換算成「下一根收綠」的機率。',
     `每月重新訓練，只用之前的資料；分數只算沒看過的月份（比特幣 15 分${c.first ? `從 ${tpe(c.first, { year: 'numeric', month: 'numeric' })} 起，` : ''}共 ${num(c.n)} 根）。`,
-    '「通過驗證」要排序（會收綠的排在前面）和機率準度，都比平常的收綠比例好三個標準誤以上。',
+    `「通過驗證」有兩關：一、模型說比較會收綠的那些 K，真的比較常收綠（${term('rank')}）；二、它說的機率比「只用平常的比例」更接近實際（${term('calib')}）。兩關都要贏得很明顯，不能用運氣解釋（三個${term('err', '標準誤')}以上）。`,
     !ok.length ? '目前沒有模型通過。' : ok.length == all.length ? '目前全部通過。' : `目前通過：${ok.map(modelName).join('、')}；其他都沒有通過。`,
-    all.some(m => mdl(m).sessions?.length) ? '時段也分開檢查：排序要好三個標準誤以上、機率不能比平常差；只有通過的時段才標色塊，見下表。' : '',
+    all.some(m => mdl(m).sessions?.length) ? '每個時段再分開考一次：排序要明顯贏、機率不能比平常差；只有通過的時段才會有訊號，見上面「哪個時段比較準？」。' : '',
     yahoo.length ? `其他 9 個標的的 ${yahoo.join('、')}模型用 Yahoo 價格訓練，即時看的是 OKX，所以從不當成訊號。` : '',
     all.some(m => mdl(m).check.recent90) ? '每張表最後一列是最近 90 天單獨算的結果，看它最近有沒有變差。' : '',
   ].filter(Boolean);
-  put($('modelhow'), `<h2>機率怎麼算</h2><ul class="howto">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`);
+  // the fold's summary holds the title now: only the list is written
+  put($('modelhow'), `<ul class="howto">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`);
   // 4 小時 and 日線 are never split by session (analyze.py judge), so a passing one has no table and is not old data
   const split = ok.filter(([, t]) => bySession(t));
-  put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；訊號是離 50% 至少 5 個百分點的機率。</p>` +
+  // one sentence per split model: its signals in 盤後 and 週末, and in the other passing sessions (passing sessions only)
+  const says = split.filter(m => mdl(m).sessions?.length).map(m => {
+    const ss = mdl(m).sessions, x = sigPool(ss.slice(5)), y = sigPool(ss.slice(0, 5)), nm = modelName(m);
+    return x.n && y.n ? `${nm}的訊號在盤後和週末猜對 ${pc(x.right)}，其他通過的時段 ${pc(y.right)}。`
+      : x.n ? `${nm}的訊號在盤後和週末猜對 ${pc(x.right)}。` : y.n ? `${nm}的訊號在盤後和週末以外的通過時段猜對 ${pc(y.right)}。` : '';
+  }).join('');
+  const r90 = split.some(m => mdl(m).check.recent90);
+  put($('sesval'), `<h2>哪個時段比較準？</h2><p class="lead">通過驗證的模型，依下一根所在的${term('ses')}分開考；${term('signal')}是離 50% 至少 5 個百分點的機率。${says}</p>` +
+    readLine(`看最右邊一欄「訊號：說 → 實際」：箭頭左邊是模型說的機率，右邊粗體是實際猜對的比例。「驗證」欄寫沒有通過的時段，在即時頁只是歷史。${r90 ? `最後一列「最近 90 天」看的是兩項標準最近有沒有達標：${term('rank')}和${term('calib')}。` : ''}`) +
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
       !split.length ? '<p class="empty">目前通過驗證的只有 4 小時或日線的模型，它們不分時段，所以沒有分時段的表。</p>' :
         !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA()}</p>` :
@@ -86,12 +95,54 @@ function drawRecLate() {
   if (!Array.isArray(R.late)) parts.push('這份紀錄沒有分開晚記下的筆數。');
   else {
     const [n, done, right] = R.late;
-    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（${CLOUD() ? 'GitHub 的排程晚了' : '更新器剛重開或漏跑'}，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
+    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（${CLOUD() ? 'GitHub 的排程晚了' : '自動更新剛重開或漏跑'}，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
   }
   put(el, parts.join(''));
 }
+/* 到底多準？ every "how often right" figure of the passing models, one row each, with what it means.
+   The first three rows count the signals of passing sessions only (sigPool, ui.js), like the main figure of 即時 */
+function drawRates() {
+  const el = $('rates'), note = $('ratesnote');
+  if (!el) return;
+  const ok = passing(), R = window.KRECORD;
+  const fig = z => z && z.n ? `<strong>${pc(z.right)}</strong> <small>${num(z.n)} 次</small>` : '—';
+  const cols = [{ h: '量法', k: 1 }, ...ok.map(m => ({ h: modelName(m), n: 1 })), { h: '這是什麼', l: '說明' }];
+  // the record's signals of this model: its timeframe, marked rows, 比特幣 alone or the other nine markets together
+  const rec = ([g, t]) => {
+    if (!R?.since || !Array.isArray(R.groups)) return '還沒有';
+    const z = R.groups.filter(x => x[1] == t && x[4] == 1 && (g == 'BTC' ? x[0] == 'BTC' : x[0] != 'BTC')).reduce((a, x) => ({ n: a.n + x[5], g: a.g + x[6] }), { n: 0, g: 0 });
+    return z.n ? `${num(z.n)} 筆裡猜對 ${num(z.g)} 筆` : '還沒有';
+  };
+  const win = ([g, t]) => {
+    const w = g == 'BTC' && D.strategy?.all?.[t]?.S1?.all?.win;
+    return Array.isArray(w) && w[1] != null ? pc(w[1]) : '—';
+  };
+  const ss = m => mdl(m).sessions || [];
+  const rows = [
+    ['有訊號時（主要看這個）', m => fig(sigPool(ss(m))), '機率離 50% 至少 5 個百分點時，方向猜對的比例。只算通過驗證的時段：沒通過的時段不會有訊號，它們的成績在下面「哪個時段比較準？」'],
+    ['　其中：盤後和週末', m => fig(sigPool(ss(m).slice(5))), '市場比較安靜的時候'],
+    ['　其中：其他通過的時段', m => fig(sigPool(ss(m).slice(0, 5))), '盤後和週末以外、有通過驗證的時段'],
+    ['最近 90 天的訊號', m => fig(mdl(m).check?.recent90?.marks), '只看最近 90 天，看它有沒有變差。這一列沒有分時段，沒通過的時段也算在內'],
+    ['每一根都猜', m => { const c = mdl(m).check; return c?.hit != null ? `<strong>${pc(c.hit)}</strong> <small>${num(c.n)} 根</small>` : '—'; }, '不管有沒有訊號，每根都照機率猜'],
+    ['最有把握的 10%', m => { const c = mdl(m).check; return c?.top_hit != null ? `<strong>${pc(c.top_hit)}</strong>` : '—'; }, '機率離 50% 最遠的十分之一'],
+    ['上線後的實際紀錄（訊號）', rec, '開盤時記下、收盤後對答案；筆數少時不能下結論'],
+    ['策略頁的「賺錢的比例」', win, '不是猜對的比例：是扣掉手續費後賺錢的交易占幾成'],
+  ];
+  put(el, grid(cols, ok.length ? rows.map(([l, f, w]) => [l, ...ok.map(f), w]) : [], '目前沒有模型通過驗證，所以沒有「多常猜對」可以比。'));
+  // older data: the per-session rows are empty; say why (only when some passing model is split by session at all)
+  const split = ok.filter(([, t]) => bySession(t));
+  if (note) {
+    note.hidden = !(split.length && !split.some(m => mdl(m).sessions?.length));
+    put(note, note.hidden ? '' : OLDDATA());
+  }
+}
 function drawCheckMore() {
   drawModelHow();
+  try { drawRates(); } catch (e) {
+    console.warn('check.js: #rates', e);
+    put($('rates'), '<tbody><tr class="none"><td>這張表現在算不出來。</td></tr></tbody>');
+    if ($('ratesnote')) $('ratesnote').hidden = true;
+  }
   drawRecLate();
 }
 /* 資料: models whose ridge strength sits on the edge of the tried grid */

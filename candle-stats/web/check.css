@@ -8,3 +8,7 @@
 @media(max-width:640px){
 #recall thead th,table.rows.sesv thead th{flex-basis:auto;min-width:5.6em;white-space:nowrap}
 }
+/* 到底多準？ (#rates, drawRates): the last column is a sentence, so it wraps and stays grey; on the phone it takes its own line */
+#rates td:last-child,#rates th:last-child{text-align:left;white-space:normal;font-size:13px;color:var(--soft)}
+#rates td:first-child{white-space:nowrap}
+@media(max-width:640px){#rates td:last-child{flex:1 1 100%;padding:0 0 8px}#rates td:first-child{white-space:normal}}

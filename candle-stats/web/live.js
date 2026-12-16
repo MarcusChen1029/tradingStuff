@@ -219,9 +219,11 @@ function openOdds(id, t, span) {
   const l = L[id], key = `${span.from}|${st.win}`, keep = l.opens ??= {};
   if (keep[t]?.key == key) return keep[t].o;
   const o = odds(id, t, span.from, bySession(t) ? K.candleRegion(span.from, M[id].session, t) : null, span.from);
+  if (o.p != null) rolled = true;     // a new candle: redraw the strip in this tick, not up to a second later
   keep[t] = o.p == null ? null : { key, o };
   return o;
 }
+let rolled = false;
 function cellOdds(id, t, now) {
   const m = M[id], l = L[id], a = l.fr[t], cur = a[a.length - 1];
   const forming = l.open && cur.end > now;
@@ -373,7 +375,7 @@ function cellHtml(id, t, s, r, next) {
     const x = r.next;
     if (!x || x.p == null) return `${g}${none(x ? shortWhy(l, x) : '等成交')}${small}${tilt(null)}`;
     // both figures are the plain rate and read the same: say so once instead of printing the number twice
-    if (r.open && !x.useful && !r.open.useful && r.open.p != null && pc(r.open.p) == pc(x.p)) small = `<small>${pre}同，平常比例</small>`;
+    if (r.open && !x.useful && !r.open.useful && r.open.p != null && pc(r.open.p) == pc(x.p)) small = '<small>平常比例<span class="pre">，開盤同</span></small>';
     if (x.firm) return `${g}<b>${figure(x, false)}</b>${small}${tilt(x.p, .15, !x.useful)}`;
     return `${g}<b><span class="soft">${pc(x.p)}</span><i class="tag">暫</i></b>${small}${tilt(x.p, .15, true)}`;
   }
@@ -576,7 +578,8 @@ function tick(force) {
       console.warn('evaluate', id, e);
     }
   }
-  if (full) {
+  if (full || rolled) {
+    rolled = false;
     settleClock();
     drawBoard();
     drawStrip();

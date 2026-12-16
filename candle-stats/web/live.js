@@ -168,11 +168,12 @@ function usual(id, t, md) {
   for (let i = 0; i < 17; i++) n += at(id, w, 'streak|' + t, i).n;
   return n < 30 ? null : base(id, w, t);
 }
-/* Chance of green for the candle that follows the state at T. reg: the session of that candle */
-function odds(id, t, T, reg) {
-  const md = model(id, t), s = K.state(L[id].fr, T), f = K.features(s, t);
-  const useful = !!md.useful && (reg == null || !!md.regions?.[reg]?.[4]);
-  return { s, reg, useful, p: !f ? null : useful ? K.predict(md, f) : usual(id, t, md) };
+/* Chance of green for the candle that opens at `next`, from the candles closed by T. reg: the session of
+   that candle. The model's numeric inputs are added (chance.js); while one is unknown, the plain rate. */
+function odds(id, t, T, reg, next) {
+  const md = model(id, t), c = KChance.inputs(L[id].fr, t, T, next, M[id].session, md), p = KChance.chance(md, c);
+  const useful = !!md.useful && p != null && (reg == null || !!md.regions?.[reg]?.[4]);
+  return { s: c.s, reg, useful, p: !c.f ? null : useful ? p : usual(id, t, md) };
 }
 // Worth a mark: a checked opening prediction at least 5 points from 50%.
 const isMark = o => !!o && o.useful && o.p != null && Math.abs(o.p - .5) >= .05;
@@ -214,7 +215,7 @@ function cellOdds(id, t, now) {
   if (forming || fresh) {
     const span = forming ? cur : spanAt(now, m.session, t);
     r.span = span;
-    r.open = odds(id, t, span.from, bySession(t) ? K.candleRegion(span.from, m.session, t) : null);
+    r.open = odds(id, t, span.from, bySession(t) ? K.candleRegion(span.from, m.session, t) : null, span.from);
   }
   if (forming) {
     const d = K.describe(a, a.length - 1);
@@ -227,7 +228,7 @@ function cellOdds(id, t, now) {
   }
   if (!fresh) {
     const at = K.nextOpen(Math.max(cur.end, Math.floor(now / Q15) * Q15), m.session);
-    r.next = { ...odds(id, t, cur.end, bySession(t) ? K.candleRegion(at, m.session, t) : null), firm: !forming, at };
+    r.next = { ...odds(id, t, cur.end, bySession(t) ? K.candleRegion(at, m.session, t) : null, at), firm: !forming, at };
   }
   return r;
 }

@@ -320,7 +320,8 @@ def progress(frames, child, parent, start, end, kind=None):
     """Chance that a forming candle closes green, from how far it has moved and the time left.
 
     u = (move since the open / usual range) / sqrt(share of the candle still to come).
-    [bin of u] -> cases, green, summed return from now to the close, summed u.
+    [bin of u] -> cases, green, summed return from now to the close, summed u, candles. One candle
+    can be several cases, so the last column is the real sample size.
     With `kind` a first axis is added: the group (PROGRESS) of the parent's region.
     """
     f, g = frames[child], frames[parent]
@@ -335,7 +336,10 @@ def progress(frames, child, parent, start, end, kind=None):
     grp = PROGRESS[candle_region(g["t"][p], parent, kind)] if kind else np.zeros(len(p), int)
     groups = PROGRESS.max() + 1 if kind else 1
     out = tally((grp, bins), g["col"][p], (g["c"][p] / now - 1) * 1e4, (groups, size))
-    out = np.concatenate([out, np.bincount(grp * size + bins, u, groups * size).reshape(groups, size, 1)], -1)
+    cell = grp * size + bins
+    once = np.unique(cell * (len(g["t"]) + 1) + p) // (len(g["t"]) + 1)
+    out = np.concatenate([out, *(np.bincount(a, b, groups * size).reshape(groups, size, 1)
+                                 for a, b in ((cell, u), (once, None)))], -1)
     return out if kind else out[0]
 
 

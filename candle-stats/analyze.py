@@ -173,6 +173,64 @@ def fit(x, y, w, c):
     return LogisticRegression(C=c, max_iter=500).fit(x, y, sample_weight=w)
 
 
+def verdicts(p, y, by, tf):
+    """Does the ranking beat chance by more than SURE standard errors, overall and per region?"""
+    up = int(y.sum())
+    auc = float(roc_auc_score(y, p))
+    se = float(np.sqrt((len(y) + 1) / (12 * up * (len(y) - up))))
+    regions = []
+    for k in range(len(S.REGIONS)) if tf in ("15m", "1h") else ():
+        m, a = by == k, [0, 0, 0, 0, False]
+        g = int(y[m].sum())
+        if min(g, m.sum() - g) >= 100:
+            x1, s1 = roc_auc_score(y[m], p[m]), np.sqrt((m.sum() + 1) / (12 * g * (m.sum() - g)))
+            a = [int(m.sum()), round(float(x1), 4), round(float(s1), 4),
+                 round(float((y == (p > .5))[m].mean()), 4), bool(auc - .5 > SURE * se and x1 - .5 > SURE * s1)]
+        regions.append(a)
+    return auc, se, regions
+
+
+def weights(final, sizes):
+    co, cuts = final.coef_[0], np.cumsum([0] + sizes)
+    return dict(b0=round(float(final.intercept_[0]), 5), pat=[round(float(v), 5) for v in co[cuts[-1]:]],
+                coef=[[round(float(v), 5) for v in co[a:b]] for a, b in zip(cuts, cuts[1:])])
+
+
+def recent_models(x, y, t, w, by, tf, end, cut, sizes):
+    """{days: model that only learns from the last so many days}.
+
+    Checked the way it is used: learn from the days before, predict the next stretch, move on,
+    over the same check period as the main model.
+    """
+    out = {}
+    for look in WINDOWS:
+        def rows(stop, start=None):
+            return (t >= (stop - look * S.DAY if start is None else start)) & (t < stop)
+
+        def learnable(m):
+            return m.sum() >= 200 and 20 <= y[m].sum() <= m.sum() - 20
+
+        mid = int(cut - .3 * look * S.DAY)
+        a, b, now = rows(mid, cut - look * S.DAY), rows(cut, mid), rows(end)
+        out[look] = dict(useful=False, regions=[])
+        if not (learnable(a) and b.any() and learnable(now)):
+            continue
+        c = min((.0003, .001, .003, .01, .03), key=lambda c: log_loss(
+            y[b], fit(x[a], y[a], w[a], c).predict_proba(x[b])[:, 1], labels=[0, 1]))
+        p, step = np.full(len(y), np.nan), min(look, 30) * S.DAY
+        for start in range(cut, end, step):
+            tr, te = rows(start), rows(min(start + step, end), start)
+            if te.any() and learnable(tr):
+                p[te] = fit(x[tr], y[tr], w[tr], c).predict_proba(x[te])[:, 1]
+        ok = ~np.isnan(p)
+        if min(y[ok].sum(), (1 - y[ok]).sum()) < 100:
+            continue
+        auc, se, regions = verdicts(p[ok], y[ok], by[ok], tf)
+        out[look] = dict(useful=auc - .5 > SURE * se, regions=regions, n=int(ok.sum()), auc=round(auc, 4), se=round(se, 4),
+                         hit=round(float((y[ok] == (p[ok] > .5)).mean()), 4), **weights(fit(x[now], y[now], w[now], c), sizes))
+    return out
+
+
 def model(sources, tf, end):
     """Ridge logistic model over `sources`. Scored on the newest part, which it never saw.
 
@@ -204,25 +262,11 @@ def model(sources, tf, end):
     d = np.sign(p - .5)
     sure = np.abs(p - .5) >= np.quantile(np.abs(p - .5), .9)
     final = fit(x, y, w, best)
-    up = int(y[te].sum())
-    auc = float(roc_auc_score(y[te], p))
-    se = float(np.sqrt((te.sum() + 1) / (12 * up * (te.sum() - up))))
-    by = np.concatenate(reg)[te]
-    regions = []                              # the same check inside each trading region
-    for k in range(len(S.REGIONS)) if tf in ("15m", "1h") else ():
-        m, a = by == k, [0, 0, 0, 0, False]
-        g = int(y[te][m].sum())
-        if min(g, m.sum() - g) >= 100:
-            x1, s1 = roc_auc_score(y[te][m], p[m]), np.sqrt((m.sum() + 1) / (12 * g * (m.sum() - g)))
-            a = [int(m.sum()), round(float(x1), 4), round(float(s1), 4),
-                 round(float((y[te] == (p > .5))[m].mean()), 4), bool(auc - .5 > SURE * se and x1 - .5 > SURE * s1)]
-        regions.append(a)
-    co = final.coef_[0]
-    cuts = np.cumsum([0] + sizes)
+    by = np.concatenate(reg)
+    auc, se, regions = verdicts(p, y[te], by[te], tf)
     return dict(
         base=round(float(np.average(y, weights=w)), 4), useful=auc - .5 > SURE * se, regions=regions,
-        b0=round(float(final.intercept_[0]), 5), coef=[[round(float(v), 5) for v in co[a:b]] for a, b in zip(cuts, cuts[1:])],
-        pat=[round(float(v), 5) for v in co[cuts[-1]:]],
+        **weights(final, sizes), recent=recent_models(x, y, t, w, by, tf, end, cut, sizes),
         check=dict(days=120 if tf == "15m" else 365, n=int(te.sum()), C=best, auc=round(auc, 4), se=round(se, 4),
                    gain=round(float(log_loss(y[te], flat) - log_loss(y[te], p)), 6), bins=bins,
                    hit=round(float((y[te] == (p > .5)).mean()), 4), bps=round(float((d * r[te]).mean()), 2),
@@ -247,14 +291,49 @@ def gather(end):
     return out
 
 
+FORMING = (("5m", "15m"), ("15m", "1h"), ("1h", "4h"), ("1h", "1d"))
+
+
+def forming(x, end):
+    """Frames to follow a candle while it forms: (frames, child, parent, kind)."""
+    five = S.build(*read(f"{x['m']['id']}_5m"), x["m"]["session"], ["5m", "15m"], x["days"], end)
+    for ch, pa in FORMING:
+        yield {"5m": five, "15m": x["short"]}.get(ch, x["main"]), ch, pa, x["m"]["session"] if pa in ("15m", "1h") else None
+
+
+def curve(v, least):
+    """Rows of one progress table: [typical u, chance of green, average return to the close, cases, candles]."""
+    return [[round(float(z), 4) for z in (r[3] / r[0], r[1] / r[0], r[2] / r[0], r[0], r[4])] for r in v if r[0] >= least]
+
+
+def steps(v, least=30):
+    """curve() for a short period: neighbouring rows are joined until each has `least` candles
+    and the chance of green never falls while the price rises."""
+    out = []
+    for r in v[v[:, 0] > 0]:
+        out.append(r.copy())
+        while len(out) > 1 and (out[-2][4] < least or out[-2][1] / out[-2][0] >= out[-1][1] / out[-1][0]):
+            last = out.pop()
+            out[-1] += last
+    if len(out) > 1 and out[-1][4] < least:
+        last = out.pop()
+        out[-1] += last
+    return curve(out, 1)
+
+
 def quick(ms, end):
     """Tables of every period and trading region."""
     out = dict(end=end, windows=WINDOWS, regions=S.REGIONS, markets=[], win={}, inside={}, range={}, handoff={})
     year = end - 365 * S.DAY
+    prog = {d: {} for d in WINDOWS}
     for x in ms:
+        for fr, ch, pa, kind in forming(x, end):
+            for d in WINDOWS:
+                prog[d][pa] = prog[d].get(pa, 0) + S.progress(fr, ch, pa, end - d * S.DAY, end, kind).reshape(-1, len(S.U_EDGES) + 1, 5)
         m, main, short = x["m"], x["main"], x["short"]
         i = m["id"]
         out["win"][i] = {d: {k: ints(v) for k, v in S.window(x["cond"], end - d * S.DAY, end, m["session"]).items()} for d in WINDOWS}
+        out["win"][i]["all"] = {k: ints(v) for k, v in S.window(x["cond"], 0, end, m["session"]).items()}
         out["inside"][i] = {d: {pa: ints(S.inside(short if ch == "15m" else main, ch, pa, end - d * S.DAY, end))
                                 for ch, pa in (("15m", "1h"), ("1h", "4h"), ("4h", "1d"))} for d in WINDOWS}
         out["range"][i] = {}
@@ -277,6 +356,7 @@ def quick(ms, end):
         d = main["1d"]
         info["year_move"] = round(float(d["c"][-1] / d["o"][np.searchsorted(d["t"], year)] - 1) * 100, 1)
         out["markets"].append(info)
+    out["forming"] = {d: {pa: [steps(t) for t in v] for pa, v in p.items()} for d, p in prog.items()}
     return out
 
 
@@ -284,7 +364,7 @@ def slow(ms, end):
     """Luck checks, confirmed rules, walk-forward test, models."""
     halves, luck, daily = [], {d: np.zeros(2) for d in WINDOWS}, {}
     sims = {d: np.zeros((SHUFFLES, 2)) for d in WINDOWS}
-    prog = {p: np.zeros((2, 4 if p in ("15m", "1h") else 1, len(S.U_EDGES) + 1, 4)) for p in S.TFS}
+    prog = {p: np.zeros((2, 4 if p in ("15m", "1h") else 1, len(S.U_EDGES) + 1, 5)) for p in S.TFS}
     rng = np.random.default_rng(7)
     for x in ms:
         m, main = x["m"], x["main"]
@@ -297,12 +377,10 @@ def slow(ms, end):
             tabs[1] |= S.window(sub, first, mid)
         halves.append(tabs)
         daily[m["id"]] = dict(zip(((main["1d"]["t"] + 8 * S.HOUR) // S.DAY).tolist(), main["1d"]["c"].tolist()))
-        five = S.build(*read(f"{m['id']}_5m"), m["session"], ["5m", "15m"], x["days"], end)
-        for ch, pa in (("5m", "15m"), ("15m", "1h"), ("1h", "4h"), ("1h", "1d")):
-            fr = {"5m": five, "15m": x["short"]}.get(ch, main)
+        for fr, ch, pa, kind in forming(x, end):
             mid = (int(fr["base"]["ts"][0]) + end) // 2
             for j, (a, b) in enumerate(((mid, end), (0, mid))):
-                prog[pa][j] += S.progress(fr, ch, pa, a, b, m["session"] if pa in ("15m", "1h") else None)
+                prog[pa][j] += S.progress(fr, ch, pa, a, b, kind)
         for d in WINDOWS:
             luck[d] += extreme(S.window(x["cond"], end - d * S.DAY, end))
         for s in range(SHUFFLES):
@@ -313,9 +391,8 @@ def slow(ms, end):
                 sims[d][s] += extreme(S.window(sc, end - d * S.DAY, end))
         print(m["id"], "checked", flush=True)
     out = dict(progress={}, checked=end)
-    for k, v in prog.items():   # per group: [typical u, chance of green, average return to the close, cases]
-        out["progress"][k] = [[[round(float(z), 4) for z in (r[3] / r[0], r[1] / r[0], r[2] / r[0], r[0])] for r in t if r[0] >= 100]
-                              for t in v.sum(0)]
+    for k, v in prog.items():
+        out["progress"][k] = [curve(t, 100) for t in v.sum(0)]
         ok = (v[..., 0] >= 100).all(0)
         p = v[..., 1] / np.maximum(v[..., 0], 1)
         print("progress", k, "largest newer/older gap", np.abs(p[0] - p[1])[ok].max().round(3))
@@ -400,6 +477,9 @@ if __name__ == "__main__":
         for tf, m in ms.items():
             print(g, tf, "useful" if m["useful"] else "no signal", m["base"], m["check"])
             print("   ", {n: r for n, r in zip(S.REGIONS, m["regions"]) if r[0]})
+            for d, q in m["recent"].items():
+                print("    last", d, "days:", "useful" if q["useful"] else "no signal", {k: q.get(k) for k in ("n", "auc", "se", "hit")},
+                      [n for n, r in zip(S.REGIONS, q["regions"]) if r[4]])
     r = res["rules"]
     print("rules tested", r["tested"], "found", r["found"], "hold", sum(x["hold"] for x in r["rows"]))
     for x in r["rows"][:45]:

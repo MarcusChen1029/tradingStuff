@@ -102,13 +102,14 @@ function predict(model, f) {
   return 1 / (1 + Math.exp(-z));
 }
 /* Chance that a forming candle closes green and the average return until then.
-   table rows: [u, chance, return, cases] ascending; straight lines between rows */
+   table rows: [u, chance, return, cases, candles] ascending; straight lines between rows.
+   n: candles behind the nearest row */
 function closing(table, move, usual, part) {
   const u = move / usual / Math.sqrt(Math.max(.02, 1 - part)), last = table.length - 1;
-  if (u <= table[0][0]) return { p: table[0][1], r: table[0][2] };
-  if (u >= table[last][0]) return { p: table[last][1], r: table[last][2] };
+  if (u <= table[0][0]) return { p: table[0][1], r: table[0][2], n: table[0][4] };
+  if (u >= table[last][0]) return { p: table[last][1], r: table[last][2], n: table[last][4] };
   const i = table.findIndex(x => x[0] > u), a = table[i - 1], b = table[i], w = (u - a[0]) / (b[0] - a[0]);
-  return { p: a[1] + w * (b[1] - a[1]), r: a[2] + w * (b[2] - a[2]) };
+  return { p: a[1] + w * (b[1] - a[1]), r: a[2] + w * (b[2] - a[2]), n: (w < .5 ? a : b)[4] };
 }
 const api = { TF, TFS, LENGTH, HOUR, MIN, DAY, REGIONS, PROGRESS, region, candleRegion, nextOpen, session, candles, shape, describe, state, features, predict, digit, clip, closing };
 if (typeof module != 'undefined') module.exports = api; else root.KCore = api;

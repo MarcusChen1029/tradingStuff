@@ -421,23 +421,29 @@ def recent(ms, end):
     for x in ms:
         b = np.column_stack(x["srcs"][0][1])
         a = b[(b[:, 0] >= cut - 39 * S.DAY) & (b[:, 0] < cut)]
-        a = a[np.argmax(a[:, 0] % (2 * S.M15) == 0):]
-        a = a[:len(a) // 2 * 2].reshape(-1, 2, 5)      # 15-minute bars have no gaps
-        half = np.column_stack([a[:, 0, 0], a[:, 0, 1], a[:, :, 2].max(1), a[:, :, 3].min(1), a[:, 1, 4]])
+        # by time: a half hour whose two quarter hours are not both there is left out
+        _, i, n = np.unique(a[:, 0].astype(np.int64) // (2 * S.M15), return_index=True, return_counts=True)
+        i = i[n == 2]
+        half = np.column_stack([a[i, 0], a[i, 1], np.maximum(a[i, 2], a[i + 1, 2]), np.minimum(a[i, 3], a[i + 1, 3]), a[i + 1, 4]])
         out[x["m"]["id"]] = [[[int(r[0]), *(float(v) for v in r[1:])] for r in v] for v in (half, b[b[:, 0] >= cut])]
     return out
 
 
 def write(name, text):
     """Swap the file in one step, so the page never reads half of it."""
-    tmp = HERE / "web" / (name + ".tmp")
+    swap(HERE / "web" / name, text)
+
+
+def swap(path, text):
+    """Write `text` next to `path` and swap it in, so a stop half way never leaves half a file."""
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     for attempt in range(20):
         try:
-            return os.replace(tmp, HERE / "web" / name)
+            return os.replace(tmp, path)
         except PermissionError:               # the browser is reading it
             time.sleep(.2)
-    raise PermissionError(name)
+    raise PermissionError(path.name)
 
 
 def run(force=False):
@@ -445,29 +451,37 @@ def run(force=False):
     end = int(time.time() * 1000) // S.M15 * S.M15
     ms = gather(end)
     path = HERE / "data" / "slow.json"
-    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    try:
+        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    except ValueError:                         # a cut file: build it again
+        old = None
     if old and old.get("code") != CODE:        # made by another version of this program
         old = None
     tables = quick(ms, end)
     write("bars.js", "window.KBARS=" + json.dumps(recent(ms, end), separators=(",", ":")))
+    due = force or not old or old["checked"] // S.DAY < end // S.DAY
+    recorded = dict(log=None)                  # None: not written, True: written, else the error
 
-    def publish(checks):
+    def publish(checks, log=True):
         built = int(time.time() * 1000)
-        try:
-            write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
-        except Exception as e:                 # the statistics must not wait for it
-            print("predictions not recorded:", type(e).__name__, e, flush=True)
+        if log:
+            try:
+                write("record.js", "window.KRECORD=" + json.dumps(record.step(ms, tables | checks), separators=(",", ":")))
+                recorded["log"] = True
+            except Exception as e:             # the statistics must not wait for it
+                print("predictions not recorded:", type(e).__name__, e, flush=True)
+                recorded["log"] = f"{type(e).__name__}: {e}"
         write("stats.js", "window.KSTATS=" + json.dumps(tables | checks | dict(built=built), separators=(",", ":"), ensure_ascii=False))
         write("version.js", f"window.KVERSION={built}")
 
     if old:
-        publish(old)
-    if force or not old or old["checked"] // S.DAY < end // S.DAY:
+        publish(old, log=not due)              # predictions wait for the model the page will show
+    if due:
         new = slow(ms, end) | dict(code=CODE)
-        path.write_text(json.dumps(new), encoding="utf-8")
+        swap(path, json.dumps(new))
         publish(new)
-        return tables | new
-    return tables | old
+        return tables | new | dict(recorded=recorded["log"])
+    return tables | old | dict(recorded=recorded["log"])
 
 
 if __name__ == "__main__":

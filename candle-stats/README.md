@@ -63,7 +63,7 @@ so `data/predictions.db` is the only copy of the laptop's prediction record. The
 keeps is a separate one (branch `cloud-data`); neither is copied into the other.
 
 Tests: `python -m pytest` in `candle-stats` (the comparison with `core.js` needs node and
-`data/`). On 2026-12-17 all 113 pass in about 55 seconds.
+`data/`). On 2026-12-17 all 117 pass in about a minute.
 
 ## Trading sessions
 

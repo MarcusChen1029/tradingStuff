@@ -37,7 +37,7 @@ function sessionTable([g, t]) {
     { h: '次數', n: 1 },
     { h: '驗證', k: 1 },
     { h: '標記次數', n: 1 },
-    { h: '標記：模型說 → 實際', k: 1, n: 1 },
+    { h: '標記：說 → 實際', k: 1, n: 1 },
   ], rows) + '</table></div></div>';
 }
 function drawModelHow() {
@@ -56,7 +56,7 @@ function drawModelHow() {
   ].filter(Boolean);
   put($('modelhow'), `<h2>機率怎麼算</h2><ul class="howto">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`);
   put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；標記是離 50% 至少 5 個百分點的機率。</p>` +
-    (ok.length ? `<div class="two half">${ok.map(sessionTable).join('')}</div><p class="note fdr">淡色：標記少於 30 次。「模型說」是標記平均說的機率，「實際」是方向猜對的比例。</p>` :
+    (ok.length ? `<div class="two half">${ok.map(sessionTable).join('')}</div><p class="note fdr">淡色：標記少於 30 次。「說」是標記平均說的機率，「實際」是方向猜對的比例。</p>` :
       '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>'));
 }
 /* 實際紀錄: rows written late are counted apart; when the log was last written */
@@ -70,7 +70,7 @@ function drawRecLate() {
     parts.push(`更新器最後一次寫入紀錄是 ${when(R.written)}（${left(ago).replace(/ \d+ 秒$/, '')}前）。` + (ago > 20 * K.MIN ? '<strong>超過 20 分鐘沒有寫入，更新器可能停了。</strong>' : ''));
   }
   const [n, done, right] = R.late || [0, 0, 0];
-  parts.push(n ? `只有 K 線開始後兩分鐘內記下的才算進下面的統計；另有 ${num(n)} 筆是晚記下的（更新器剛重開或漏跑一輪，全部標的合計），其中 ${num(done)} 筆已對完${done ? `，猜對 ${num(right)} 筆（${pc(right / done)}）` : ''}。` :
+  parts.push(n ? `只有 K 線開始後兩分鐘內記下的才算進下面的統計；另有 ${num(n)} 筆是晚記下的（更新器剛重開或漏跑一輪，全部標的合計），${done ? `其中 ${num(done)} 筆已對完，猜對 ${num(right)} 筆（${pc(right / done)}）` : '都還沒對完'}。` :
     '只有 K 線開始後兩分鐘內記下的才算進下面的統計；目前沒有晚記下的。');
   put(el, parts.join(''));
 }

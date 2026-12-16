@@ -9,12 +9,13 @@ import numpy as np
 
 MIN = 60_000
 M15, HOUR, DAY = 15 * MIN, 60 * MIN, 1440 * MIN
-TF = {"15m": M15, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY}
-TFS = list(TF)
+TF = {"5m": 5 * MIN, "15m": M15, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY}
+TFS = ["15m", "1h", "4h", "1d"]
 PAIRS = [("15m", "1h"), ("15m", "4h"), ("15m", "1d"), ("1h", "4h"), ("1h", "1d"), ("4h", "1d")]
 NEXT_UP = {"15m": "1h", "1h": "4h", "4h": "1d"}
 MAX_STREAK, MAX_PARENT, MAX_CHILD = 8, 4, 5   # the last step means "or more"
 LOOK = 20                                     # candles used for usual size and recent high/low
+PROGRESS = np.array([0, 0, 0, 1, 2, 3, 0])     # region -> table of the forming-candle odds
 SIZE_EDGES = [0.5, 0.8, 1.25, 2]              # range / median range of the 20 candles before
 U_EDGES = [-1.6, -1.1, -0.8, -0.55, -0.35, -0.2, -0.07, 0.07, 0.2, 0.35, 0.55, 0.8, 1.1, 1.6]
 SHAPES = ["full", "upper", "lower", "doji", "both", "body", "plain"]
@@ -22,7 +23,10 @@ PATTERNS = ["bull_engulf", "bear_engulf", "inside", "outside", "morning", "eveni
             "two_lower", "two_upper", "break_high", "break_low"]
 
 
-# ---------- sessions ----------
+# ---------- trading hours ----------
+
+LENGTH = {"utc": DAY, "cme": 23 * HOUR, "us": 6 * HOUR + 30 * MIN}
+
 
 def ny_offset(ts):
     """New York offset from UTC in ms (US rule: 2nd Sunday of March to 1st Sunday of November)."""
@@ -53,6 +57,41 @@ def sessions(ts, kind):
     return day, off, ok & ((day + 3) % 7 < 5)
 
 
+REGIONS = ["asia", "asia_eu", "eu", "eu_ny", "ny", "none", "weekend"]
+
+
+def london_offset(ts):
+    """London offset from UTC in ms (last Sunday of March to last Sunday of October, 01:00 UTC)."""
+    y = ts.astype("datetime64[ms]").astype("datetime64[Y]")
+
+    def sunday(month):
+        end = (y.astype("datetime64[M]") + month + 1).astype("datetime64[D]") - 1
+        return (end - (end.astype(int) + 4) % 7).astype("datetime64[ms]").astype(np.int64) + HOUR
+
+    return np.where((ts >= sunday(2)) & (ts < sunday(9)), HOUR, 0)
+
+
+def regions(ts):
+    """Which stock markets are open at `ts` (index into REGIONS).
+
+    Asia: Tokyo open to Hong Kong close, 00:00-08:00 UTC. Europe: London 8:00-16:30.
+    New York: 9:30-16:00. Exchange holidays are ignored.
+    """
+    lon, ny = (ts + london_offset(ts)) % DAY, (ts + ny_offset(ts)) % DAY
+    a = ts % DAY < 8 * HOUR
+    e = (lon >= 8 * HOUR) & (lon < 16 * HOUR + 30 * MIN)
+    n = (ny >= 9 * HOUR + 30 * MIN) & (ny < 16 * HOUR)
+    weekend = (ts // DAY + 3) % 7 > 4
+    return np.select([weekend, a & e, a, e & n, e, n], [6, 1, 0, 3, 2, 4], 5)
+
+
+def candle_region(t, tf, kind):
+    """Region at the middle of the candle that opens at `t`; known before it opens."""
+    off, step = sessions(t, kind)[1], TF[tf]
+    start = off // step * step
+    return regions(t - off + (start + np.minimum(start + step, LENGTH[kind])) // 2)
+
+
 # ---------- candles ----------
 
 def streaks(col):
@@ -79,15 +118,26 @@ def rolling(x, n, fn):
     return out
 
 
-def candles(base, step):
-    """Group base bars into candles of one timeframe and describe each candle."""
+def candles(base, step, kind, end=None):
+    """Group base bars into candles of one timeframe and describe each candle.
+
+    A last candle that is still open at `end` is left out, but `of` keeps its number.
+    """
     key = base["day"] * 1000 + (0 if step == DAY else base["off"] // step)
     first = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
     last = np.r_[first[1:], len(key)] - 1
+    of = np.repeat(np.arange(len(first)), last - first + 1)
+    if end is not None and len(first):
+        i = first[-1]
+        n = LENGTH[kind] if step == DAY else min((base["off"][i] // step + 1) * step, LENGTH[kind])
+        if base["ts"][i] - base["off"][i] + n > end:
+            first, last = first[:-1], last[:-1]
+    if not len(first):
+        raise ValueError("no finished candle")
     o, c = base["o"][first], base["c"][last]
-    h, l = np.maximum.reduceat(base["h"], first), np.minimum.reduceat(base["l"], first)
-    f = dict(t=base["ts"][first], first=first, last=last, o=o, h=h, l=l, c=c,
-             of=np.repeat(np.arange(len(first)), last - first + 1))
+    stop = last[-1] + 1
+    h, l = np.maximum.reduceat(base["h"][:stop], first), np.minimum.reduceat(base["l"][:stop], first)
+    f = dict(t=base["ts"][first], first=first, last=last, o=o, h=h, l=l, c=c, of=of)
     f["col"] = np.sign(c - o).astype(int)
     f["ret"] = (c / o - 1) * 1e4  # basis points
     f["streak"] = streaks(f["col"])
@@ -131,13 +181,13 @@ def patterns(f, hi, lo):
     return out
 
 
-def build(ts, o, h, l, c, kind, tfs, only_days=None):
-    """Candles of every timeframe from base bars, keeping only full trading sessions."""
+def build(ts, o, h, l, c, kind, tfs, only_days=None, end=None):
+    """Finished candles of every timeframe from base bars inside trading hours."""
     day, off, ok = sessions(ts, kind)
     if only_days is not None:
         ok &= np.isin(day, only_days)
     base = dict(ts=ts[ok], day=day[ok], off=off[ok], o=o[ok], h=h[ok], l=l[ok], c=c[ok])
-    frames = {tf: candles(base, TF[tf]) for tf in tfs}
+    frames = {tf: candles(base, TF[tf], kind, end) for tf in tfs}
     frames["base"] = base
     return frames
 
@@ -222,12 +272,24 @@ def tally(keys, col, ret, shape):
                      np.bincount(flat, ret * w, size)], -1).reshape(*shape, 3)
 
 
-def window(cond, start, end):
+def window(cond, start, end, kind=None):
+    """Tables of the candles that opened in [start, end).
+
+    With `kind`, 15m and 1h tables get a last axis: the region of the next candle.
+    """
     out = {}
     for k, (t, keys, shape, col, ret) in cond.items():
         m = (t >= start) & (t < end)
-        out[k] = tally(tuple(a[m] for a in keys), col[m], ret[m], shape)
+        keys = tuple(a[m] for a in keys)
+        if kind and split(k):
+            keys, shape = (*keys, candle_region(t[m], k.split("|")[1], kind)), (*shape, len(REGIONS))
+        out[k] = tally(keys, col[m], ret[m], shape)
     return out
+
+
+def split(key):
+    group, tf = key.split("|")[:2]
+    return tf in ("15m", "1h") and group != "hour"
 
 
 def inside(frames, child, parent, start, end, kmax=5):
@@ -254,22 +316,61 @@ def inside(frames, child, parent, start, end, kmax=5):
     return out
 
 
-def progress(frames, child, parent, start, end):
+def progress(frames, child, parent, start, end, kind=None):
     """Chance that a forming candle closes green, from how far it has moved and the time left.
 
     u = (move since the open / usual range) / sqrt(share of the candle still to come).
     [bin of u] -> cases, green, summed return from now to the close, summed u.
+    With `kind` a first axis is added: the group (PROGRESS) of the parent's region.
     """
     f, g = frames[child], frames[parent]
     p = g["of"][f["first"]]
+    p = p[p < len(g["t"])]                     # the parent must have finished
     k = np.arange(len(p)) - f["of"][g["first"]][p]
     n = (f["of"][g["last"]] - f["of"][g["first"]] + 1)[p]
     ok = (k > 0) & g["ready"][p] & (g["col"][p] != 0) & (g["t"][p] >= start) & (g["t"][p] < end)
-    p, k, n, now = p[ok], k[ok], n[ok], f["o"][ok]
+    p, k, n, now = p[ok], k[ok], n[ok], f["o"][:len(p)][ok]
     u = (now / g["o"][p] - 1) / g["usual"][p] / np.sqrt(1 - k / n)
     bins, size = np.digitize(u, U_EDGES), len(U_EDGES) + 1
-    out = tally((bins,), g["col"][p], (g["c"][p] / now - 1) * 1e4, (size,))
-    return np.column_stack([out, np.bincount(bins, u, size)])
+    grp = PROGRESS[candle_region(g["t"][p], parent, kind)] if kind else np.zeros(len(p), int)
+    groups = PROGRESS.max() + 1 if kind else 1
+    out = tally((grp, bins), g["col"][p], (g["c"][p] / now - 1) * 1e4, (groups, size))
+    out = np.concatenate([out, np.bincount(grp * size + bins, u, groups * size).reshape(groups, size, 1)], -1)
+    return out if kind else out[0]
+
+
+# One session decides, the next one follows: how often does it go the same way?
+HANDOFF = [("asia", "eu"), ("eu", "ny"), ("ny", "none"), ("ny", "asia"), ("asia_eu_day", "ny")]
+
+
+def handoff(base, start, end):
+    """{(from, to)}: (time, same direction +1/-1/0, return along the first direction) per day.
+
+    Sessions: Asia until Europe opens, Europe until New York opens, New York until its close, and
+    the weekday hours after it. asia_eu_day is Asia and Europe together.
+    """
+    ts, day = base["ts"], base["ts"] // DAY
+    step = HOUR if np.median(np.diff(ts[:200])) >= HOUR else M15
+    g = np.array([0, 0, 1, 2, 2, 3, 9])[regions(ts + step // 2)]
+    parts = {}
+    for name, ids in (("asia", (0,)), ("eu", (1,)), ("ny", (2,)), ("none", (3,)), ("asia_eu_day", (0, 1))):
+        j = np.flatnonzero(np.isin(g, ids))
+        d, a = np.unique(day[j], return_index=True)
+        b = np.r_[a[1:], len(j)] - 1
+        parts[name] = {int(x): (base["o"][j[p]], base["c"][j[q]], int(ts[j[p]]))
+                       for x, p, q in zip(d, a, b)}
+    out = {}
+    for a, b in HANDOFF:
+        rows = []
+        for d, (o, c, _) in parts[a].items():
+            nxt = d + (a == "ny" and b == "asia")
+            if nxt in parts[b] and nxt < end // DAY:       # today's sessions count from tomorrow
+                o2, c2, t = parts[b][nxt]
+                if start <= t and c != o:
+                    s = np.sign(c - o)
+                    rows.append((t, s * np.sign(c2 - o2), s * (c2 / o2 - 1) * 1e4))
+        out[a, b] = np.array(rows, float).reshape(-1, 3)
+    return out
 
 
 # ---------- features of the pooled model ----------
@@ -281,7 +382,7 @@ def features(frames, tf):
     cols = [(clip(f["streak"], MAX_STREAK), 2 * MAX_STREAK + 1), ((f["shape"] * 2 + g) * 3 + f["ctx"], 42),
             (g * 5 + f["size"], 10)]
     ok = f["ready"].copy()
-    nxt = np.r_[f["first"][1:], len(f["of"])]             # base bar where the next candle opens
+    nxt = f["last"] + 1                                   # base bar where the next candle opens
     for up in TFS[TFS.index(tf) + 1:]:
         u = frames[up]
         of = np.r_[u["of"], len(u["o"])]                   # after the last bar every candle is finished

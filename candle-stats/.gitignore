@@ -1,1 +1,5 @@
 data/
+web/stats.js
+web/bars.js
+web/version.js
+web/*.tmp

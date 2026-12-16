@@ -245,7 +245,7 @@ const KStrat = (() => {
   function part(f, what) {
     try { return f(); } catch (e) {
       console.warn('strat.js:', what, e);
-      return `<p class="empty">${what}畫不出來：這份資料缺了需要的欄位，重新跑一次分析後會出現。</p>`;
+      return `<p class="empty">${what}畫不出來：這份資料缺了需要的欄位。如果是舊版更新器寫的，關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。</p>`;
     }
   }
 

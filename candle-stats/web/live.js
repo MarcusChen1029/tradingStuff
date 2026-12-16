@@ -6,9 +6,11 @@
    下一根暫估    the next candle, treating the open one as if it closed now. Moves with every price. */
 
 const Q15 = K.TF['15m'];
+const NOBARS = !window.KBARS;   // bars.js is written by the first update cycle
+// without it the board starts from one page of OKX history (synced = now), never from the year 1970
 const L = Object.fromEntries(IDS.map(i => {
-  const [h, q] = KBARS[i];
-  return [i, { h, q: new Map(q.map(b => [b[0], b])), synced: q[q.length - 1][0], dirty: true, fails: 0, retryAt: 0 }];
+  const [h, q] = NOBARS ? [[], []] : KBARS[i];
+  return [i, { h, q: new Map(q.map(b => [b[0], b])), synced: q.length ? q[q.length - 1][0] : Date.now(), dirty: true, fails: 0, retryAt: 0 }];
 }));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const median = a => {
@@ -552,12 +554,15 @@ function drawMatch(m, r, t, s) {
 
 /* ---- status, the day bar ---- */
 function drawStatus() {
+  if (NOBARS) return put($('stat'), '<i class="dot bad"></i>找不到 bars.js，即時表沒有起點：用 start.bat 開啟，等第一次更新跑完後重新整理這頁。');
   const sts = IDS.map(i => rowState(L[i])), done = sts.filter(x => x != 'loading').length, bad = IDS.filter((i, k) => sts[k] == 'failed' || sts[k] == 'bad');
   const live = pushed() && !bad.length, old = Date.now() - D.end > 40 * K.MIN;
   put($('stat'), `<i class="dot ${live ? 'ok' : bad.length ? 'bad' : ''}"></i>` + (bad.length == IDS.length ? '連不到 OKX' :
     done < IDS.length ? `已讀取 ${done} / ${IDS.length} 個標的` :
     `${pushed() ? '報價即時推送中' : '推送中斷，每 15 秒向 OKX 補一次'}${bad.length ? `；讀取失敗：${bad.map(i => M[i].name).join('、')}` : ''}`));
-  put($('fresh'), `統計算到 ${tpe(D.end, { month: 'numeric', day: 'numeric' })} ${clock(D.end)}${old ? '，<strong>自動更新沒有在跑，請用 start.bat 開啟</strong>' : ''}`);
+  const before = !D.strategy || !('since15' in D);   // written by an updater older than this page (since15 may be null, never absent)
+  put($('fresh'), `統計算到 ${tpe(D.end, { month: 'numeric', day: 'numeric' })} ${clock(D.end)}${old ? '，<strong>自動更新沒有在跑，請用 start.bat 開啟</strong>' :
+    before ? '，<strong>資料是舊版更新器寫的：關掉 start.bat 的黑色視窗，再雙擊一次 start.bat</strong>' : ''}`);
 }
 /* Today's sessions on a 24-hour bar, from 08:00 to 08:00 Taipei time */
 function drawDay() {

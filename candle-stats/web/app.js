@@ -2,7 +2,7 @@
 let D = window.KSTATS, M = Object.fromEntries(D.markets.map(m => [m.id, m])), pool = {};
 const $ = i => document.getElementById(i), K = window.KCore, TFS = K.TFS;
 const TFN = { '15m': '15 分', '1h': '1 小時', '4h': '4 小時', '1d': '日線' };
-const WN = { 365: '一年', 180: '半年', 90: '三個月', 30: '一個月', 15: '半個月', 7: '一週' }, WS = D.windows;
+const WN = { 365: '一年', 180: '半年', 90: '三個月', 30: '一個月', 15: '半個月', 7: '一週', all: '全部' }, WS = D.windows;
 const PAIRS = ['15m|1h', '15m|4h', '15m|1d', '1h|4h', '1h|1d', '4h|1d'];
 const SH = ['光頭光腳，一面倒', '長上針', '長下針', '十字，身體很扁', '上下都長針', '實體為主，短針', '普通'];
 // example green candle [open, high, low, close] for each shape; red swaps open and close
@@ -10,7 +10,7 @@ const SHK = [[.3, 10, 0, 9.7], [.4, 10, 0, 3], [7, 10, 0, 9.6], [4.7, 10, 0, 5.3
 const PT = ['多頭吞噬', '空頭吞噬', '內包，縮在前一根裡', '外包，高低點都超過前一根', '晨星', '夜星', '連兩根長下針', '連兩根長上針', '收盤突破前 20 根高點', '收盤跌破前 20 根低點'];
 const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔'], SZ = ['不到一半', '0.5 到 0.8 倍', '0.8 到 1.25 倍', '1.25 到 2 倍', '2 倍以上'];
 const RG = ['亞洲盤', '亞歐重疊', '歐洲盤', '歐美重疊', '紐約盤', '平日都沒開', '週末'], RS = ['亞洲', '亞歐', '歐洲', '重疊', '紐約', '沒開', '週末'];
-const st = { ses: 'all', mk: 'ALL', win: 365, tf: '1h', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h' };
+const st = { ses: 'all', mk: 'ALL', win: 365, tf: '1h', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h', lw: 'all' };
 try { Object.assign(st, JSON.parse(localStorage.getItem('kstat2') || '{}')) } catch (e) {}
 const save = () => { try { localStorage.setItem('kstat2', JSON.stringify(st)) } catch (e) {} };
 const pc = x => (x * 100).toFixed(1) + '%', bp = x => { const t = x.toFixed(1); return (+t > 0 ? '+' : '') + (+t ? t : '0.0') + ' bp' }, num = x => x.toLocaleString('en-US');
@@ -157,7 +157,18 @@ function drawFixed() {
 }
 
 /* ---- live ---- */
-const model = (id, t) => D.model[id == 'BTC' ? 'BTC' : 'rest'][t];
+// The data period behind the live odds. Statistics written by an older update.py have none to choose from.
+const period = () => D.forming && D.forming[st.lw] ? st.lw : 'all', spanName = w => w == 'all' ? '全部資料' : '過去' + WN[w];
+function model(id, t) { const m = D.model[id == 'BTC' ? 'BTC' : 'rest'][t], w = period(); return w == 'all' ? m : m.recent[w] }
+function drawPeriod() {
+  const w = period(), all = w == 'all';
+  $('lwin').innerHTML = ['all', ...WS].map(v => `<button data-v="${v}" aria-pressed="${String(v) == String(w)}"${D.forming || v == 'all' ? '' : ' disabled'}>${WN[v]}</button>`).join('');
+  const sig = [['BTC', '比特幣'], ['XAU', '其他標的']].flatMap(([id, n]) => TFS.flatMap(t => {
+    const m = model(id, t), r = RG.filter((_, i) => m.regions[i]?.[4]);
+    return !m.useful || bySession(t) && !r.length ? [] : [`${n} ${TFN[t]}${r.length ? `（${r.join('、')}）` : ''}`] }));
+  put($('lwn'), !D.forming ? '目前的統計檔沒有分期間，請關掉 start.bat 的視窗再重新開啟。' :
+    `${all ? '用手上全部的資料，樣本最多。' : `大字、小字和下面的對照表都只用${spanName(w)}的資料。`}下一根有訊號的：${sig.length ? sig.join('、') : '沒有，所以都顯示 ≈50%'}。`);
+}
 const IDS = D.markets.map(m => m.id), L = Object.fromEntries(IDS.map(i => { const [h, q] = KBARS[i]; return [i, { h, q: new Map(q.map(b => [b[0], b])), synced: q[q.length - 1][0], dirty: true }] })), wait = ms => new Promise(r => setTimeout(r, ms));
 const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html } };
 let queue = Promise.resolve();
@@ -212,6 +223,12 @@ function onTicker(l, x) {
 }
 const pushed = () => Date.now() - Math.min(...Object.values(feed)) < 20000;
 
+/* Plain green rate, shown where there is no checked signal; null if the period has too few candles */
+function usual(id, t, md) {
+  const w = period(); if (w == 'all') return md.base;
+  let n = 0; for (let i = 0; i < 17; i++) n += at(id, w, 'streak|' + t, i).n;
+  return n < 30 ? null : base(id, w, t);
+}
 function evaluate(id) {
   const m = M[id], l = L[id], now = Date.now(), q = [...l.q.values()].sort((a, b) => a[0] - b[0]);
   while (q.length && q[0][0] % K.TF['1h']) q.shift();     // join the 30m history on a full hour
@@ -222,11 +239,12 @@ function evaluate(id) {
     const a = l.fr[t], cur = a[a.length - 1], forming = l.open && cur.end > now, s = K.state(l.fr, cur.end), f = K.features(s, t), md = model(id, t);
     const next = K.nextOpen(Math.max(cur.end, Math.floor(now / K.TF['15m']) * K.TF['15m']), m.session), reg = bySession(t) ? K.candleRegion(next, m.session, t) : null;
     const useful = md.useful && (reg == null || md.regions[reg][4]);
-    const r = l.tf[t] = { cur, forming, s, reg, useful, p: !f ? null : useful ? K.predict(md, f) : md.base };
+    const r = l.tf[t] = { cur, forming, s, reg, useful, p: !f ? null : useful ? K.predict(md, f) : usual(id, t, md) };
     const d = forming && K.describe(a, a.length - 1);
     if (d) {
       r.now = bySession(t) ? K.candleRegion(cur.t, m.session, t) : null;
-      r.close = K.closing(D.progress[t][r.now == null ? 0 : K.PROGRESS[r.now]], cur.c / cur.o - 1, d.usual, (now - cur.from) / (cur.end - cur.from));
+      const w = period(), rows = (w == 'all' ? D.progress : D.forming[w])[t][r.now == null ? 0 : K.PROGRESS[r.now]];
+      r.close = rows.length < 3 ? null : K.closing(rows, cur.c / cur.o - 1, d.usual, (now - cur.from) / (cur.end - cur.from));
     }
   }
 }
@@ -267,11 +285,11 @@ function drawDetail() {
   if (!r) { put($('detail'), `<p>${l.err ? '讀不到 OKX 的報價，請檢查網路後重新整理。' : '正在讀取 ' + m.name + '…'}</p>`); put($('chart'), ''); put($('match'), ''); return }
   const s = r.s[t]; drawChart(m, l, t);
   if (!s) { put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>OKX 上的歷史 K 線不足，還不能判斷。</p>`); put($('match'), ''); return }
-  const btc = model(m.id, t).useful;
+  const btc = model(m.id, t).useful, w = period(), tw = w == 'all' && !D.win.BTC.all ? 365 : w;
   put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>${r.forming ? '目前是' : '最後一根是'}<strong>${SH[s.shape]}（${gr(s.g)}）</strong>，連續 ${run(s.streak, 99)}，在${CT[s.ctx]}，大小是平常的${SZ[s.size]}。</p>
-   <div class="duo"><div><p class="big">${r.close ? pc(r.close.p) : '—'}</p><p>${r.forming ? '這根最後收綠' : '沒有進行中的 K'}</p><p class="note">${r.forming ? `還有 ${left(r.cur.end - Date.now())}` : '市場休市中'}</p></div>
-   <div><p class="big">${r.p ? pc(r.p) : '—'}</p><p>${r.forming ? '再下一根收綠' : '開盤後第一根收綠'}</p><p class="note">${!r.p ? '' : r.useful ? `${word(r.p)}${r.reg == null ? '' : `，${RG[r.reg]}有通過驗證`}` : btc ? `下一根在${RG[r.reg]}，這個時段沒有通過驗證，這是平常的比例` : '沒有通過驗證的訊號，這是平常的比例'}</p></div></div>` +
-   (r.close ? `<p class="note">左邊的數字大多來自價格已經走掉的幅度。從現價到這根收盤，過去平均漲跌是 ${bp(r.close.r)}。${r.now == 3 ? '歐美重疊時波動大，領先比較容易被翻回來，這裡已經算進去。' : ''}</p>` : ''));
+   <div class="duo"><div><p class="big">${r.close ? pc(r.close.p) : '—'}</p><p>${r.forming ? '這根最後收綠' : '沒有進行中的 K'}</p><p class="note">${r.forming ? `還有 ${left(r.cur.end - Date.now())}${r.close ? '' : '，這段期間樣本太少'}` : '市場休市中'}</p></div>
+   <div><p class="big">${r.p ? pc(r.p) : '—'}</p><p>${r.forming ? '再下一根收綠' : '開盤後第一根收綠'}</p><p class="note">${!r.p ? '這段期間樣本太少' : r.useful ? `${word(r.p)}${r.reg == null ? '' : `，${RG[r.reg]}有通過驗證`}` : btc ? `下一根在${RG[r.reg]}，這個時段沒有通過驗證，這是平常的比例` : '沒有通過驗證的訊號，這是平常的比例'}</p></div></div>` +
+   (r.close ? `<p class="note">左邊的數字大多來自價格已經走掉的幅度。從現價到這根收盤，${spanName(w)}的平均漲跌是 ${bp(r.close.r)}。${r.close.n ? `10 個標的合計約 ${num(r.close.n)} 根走到類似的位置，誤差範圍約 ±${Math.max(1, Math.round(50 * (([a, b]) => b - a)(ci(r.close.p * r.close.n, r.close.n))))} 個百分點。` : ''}${r.now == 3 ? '歐美重疊時波動大，領先比較容易被翻回來，這裡已經算進去。' : ''}</p>` : ''));
   const ups = TFS.slice(TFS.indexOf(t) + 1), c8 = K.clip(s.streak, 8), sg = s.shape * 2 + s.g, rows = [];
   if (s.streak) rows.push([`連續 ${run(c8 - 8, 8)}`, 'streak|' + t, c8]);
   rows.push([`${SH[s.shape]}（${gr(s.g)}）`, 'shape|' + t, sg], [`同樣型態，在${CT[s.ctx]}`, 'shapectx|' + t, sg * 3 + s.ctx], [`${gr(s.g)} K，大小是平常的${SZ[s.size]}`, 'size|' + t, s.g * 5 + s.size]);
@@ -279,8 +297,8 @@ function drawDetail() {
   for (const u of ups) if (r.s[u]) { const p = K.clip(r.s[u].streak, 4), c = K.clip(s.streak, 5); rows.push([`${TFN[u]}連 ${run(p - 4, 4)}，${TFN[t]}連 ${run(c - 5, 5)}`, `combo|${t}|${u}`, p * 11 + c]) }
   const cols = [[m.name, m.id, 'all'], ...(r.reg == null ? [] : [[`${m.name}，只看${RG[r.reg]}`, m.id, r.reg]]), ['10 個標的', 'ALL', 'all']];
   const cell = (c, b) => c.n ? `<td${thin(c.n)}><strong>${pc(c.g / c.n)}</strong></td><td${thin(c.n)}>${num(c.n)}</td><td${thin(c.n)}>${vtag(verdict(c, b))}</td>` : '<td>—</td><td>0</td><td>—</td>';
-  put($('match'), `<thead><tr><th>過去一年，下一根收綠</th>${cols.map(c => `<th>${c[0]}</th><th>次數</th><th>和平常比</th>`).join('')}</tr></thead><tbody>` + rows.map(([n, k, i]) =>
-    `<tr><td style="white-space:normal;min-width:11em">${n}</td>${cols.map(([, mk, g]) => cell(at(mk, 365, k, i, g), base(mk, 365, t, g))).join('')}</tr>`).join('') + '</tbody>');
+  put($('match'), `<thead><tr><th>${spanName(tw)}，下一根收綠</th>${cols.map(c => `<th>${c[0]}</th><th>次數</th><th>和平常比</th>`).join('')}</tr></thead><tbody>` + rows.map(([n, k, i]) =>
+    `<tr><td style="white-space:normal;min-width:11em">${n}</td>${cols.map(([, mk, g]) => cell(at(mk, tw, k, i, g), base(mk, tw, t, g))).join('')}</tr>`).join('') + '</tbody>');
 }
 const clock = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' });
 function status() {
@@ -303,22 +321,24 @@ function tick() {
   for (const id of IDS) { const l = L[id]; if (l.ready && (full ? l.dirty || id == st.lm : l.dirty && id == st.lm)) { evaluate(id); drawRow(id); if (id == st.lm) drawDetail() } }
   drawMarks(); if (full) { status(); drawDay() }
 }
+const recount = () => { IDS.forEach(i => { if (L[i].ready) { evaluate(i); drawRow(i) } }); drawDetail(); drawMarks() };
 /* update.py rewrites the statistics after every 15m candle; version.js is the small file to watch. */
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?' + Date.now(); s.onload = () => { s.remove(); ok() }; s.onerror = () => { s.remove(); no(Error(src)) }; document.head.append(s) });
 async function refresh() {
   try {
     await script('version.js'); if (!window.KVERSION || KVERSION == D.built) return;
     await script('stats.js'); D = window.KSTATS; pool = {}; M = Object.fromEntries(D.markets.map(m => [m.id, m]));
-    draw(); drawFixed(); IDS.forEach(i => L[i].dirty = true); tick();
+    draw(); drawFixed(); drawPeriod(); recount();
   } catch (e) { console.warn('statistics not refreshed', e.message) }
 }
 
 $('board').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.lm = st.mk = t.dataset.m; st.lt = st.tf = t.dataset.t; save(); drawBoard(); drawDetail(); draw() };
+$('lwin').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.lw = t.dataset.v; save(); drawPeriod(); recount() };
 $('mk').onchange = e => { st.mk = e.target.value; save(); draw() };
 $('ses').onchange = e => { st.ses = e.target.value == 'all' ? 'all' : +e.target.value; save(); draw() };
 $('shapes').onclick = e => { const t = e.target.closest('tr[data-s]'); if (!t) return; st.shp = [+t.dataset.s, +t.dataset.g]; save(); draw() };
 $('heat').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.sel = [+t.dataset.p, +t.dataset.c]; save(); drawHeat() };
-draw(); drawFixed(); buildBoard(); drawBoard(); drawDetail(); status(); drawDay();
+draw(); drawFixed(); drawPeriod(); buildBoard(); drawBoard(); drawDetail(); status(); drawDay();
 connect('business', 'candle15m', onCandle); connect('public', 'tickers', onTicker); syncAll();
 setInterval(tick, 250);
 setInterval(() => { if (!pushed() && !document.hidden) syncAll() }, 15000);   // only while the push feed is down

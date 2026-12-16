@@ -61,7 +61,7 @@ mark{display:inline-block;padding:1px 6px;border-radius:3px;font-weight:600;whit
 .day{display:flex;position:relative;gap:2px;margin-bottom:34px!important}.day div{background:var(--cell);padding:8px 6px;font-size:14px;font-weight:600;line-height:1.3;overflow:hidden;white-space:nowrap}
 .day small{display:block;font-weight:400;font-size:13px}.day .s0,.day .s2{background:light-dark(#d5deff,#24305c)}.day .s1{background:light-dark(#b9c9ff,#2c3f80)}.day .s3{background:var(--strip);color:#fff}.day .s4{background:light-dark(#b9c9ff,#2c3f80)}
 .day i{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--ink);outline:2px solid var(--bg)}
-select:disabled{opacity:.5}
+select:disabled,button:disabled{opacity:.5;cursor:default}
 svg{display:block;max-width:100%}svg .g{fill:var(--up);stroke:var(--up)}svg .r{fill:var(--dn);stroke:var(--dn)}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.duo>div{background:var(--zone);padding:14px}
 select{font:600 16px/1 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px}
@@ -81,6 +81,8 @@ select{font:600 16px/1 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:0
 <p class="lead"><span>大字是目前這根 K 最後收綠的機率，小字是再下一根收綠的機率（假設目前這根以現價收盤）。點一格看細節。粗體的小字代表這個標的、這個時段有通過驗證的訊號，偏離 50% 達 5 個百分點以上時會加上色塊。</span></p>
 <p class="note" style="margin-bottom:14px"><span id="daynow"></span> <span id="stat">正在連線 OKX…</span> <span id="fresh"></span></p>
 <div class="day" id="day" aria-label="今天的盤別，台灣時間"></div>
+<div class="ctl" style="align-items:center;margin-bottom:8px!important"><strong id="lwl">用多久的資料</strong><div class="seg" id="lwin" role="group" aria-labelledby="lwl"></div></div>
+<p class="note" id="lwn" style="margin-bottom:18px;max-width:1240px"></p>
 <p id="marks" class="marks"></p>
 <table class="board" id="board"></table>
 <div class="two" style="margin-top:28px"><div id="chart"></div><aside id="detail"></aside></div>

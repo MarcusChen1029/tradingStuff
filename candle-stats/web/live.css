@@ -7,13 +7,13 @@
 .nrow .meta{flex:1 1 100%;margin:0}.nmore{max-width:none;padding-top:4px;font-size:13px;color:var(--soft)}
 .board b .sq{margin-right:4px}.board small .ink{font-weight:600}
 #lv button{min-width:64px}
-.three{grid-template-columns:8.5em 5.8em minmax(0,1fr)}.three .fig .ink{font-weight:600}.three .fig .sq{margin-right:3px}
+.three{grid-template-columns:8.5em 6.6em minmax(0,1fr)}.three .fig{white-space:nowrap}.three .fig .ink{font-weight:600}.three .fig .sq{margin-right:3px}
 .info .order{max-width:none;margin-top:6px;font-size:12px;color:var(--soft)}
 .three .lab .vt{display:block;margin-top:2px}
 .three .why .q{display:block;font-weight:600;color:var(--ink)}
 .info>.note{margin-top:8px}
 @media(max-width:760px){#nowrows{min-height:150px}.nrow{gap:0 12px}.nrow .c .w,.nrow .wide{display:none}#lv button{min-height:44px}
- .board .sq{width:5px;height:5px;margin-right:2px}.board small .sq{display:none}
- .board .tag{margin-left:1px;padding:0;font-size:10px;background:none}.board button{column-gap:3px}
+ .board .sq,.board b .sq{width:5px;height:5px;margin-right:2px}.board small .sq{display:none}
+ .board .tag{margin-left:1px;padding:0;font-size:9px;background:none}.board button{column-gap:1px}   /* X-9 fallbacks 1 and 2 (M10) */
  .three{grid-template-columns:9em minmax(0,1fr)}}
-@media(max-width:380px){.board .sq{width:4px;height:4px}.board button{column-gap:2px}.board th:first-child{width:16%}}
+@media(max-width:380px){.board .sq,.board b .sq{width:4px;height:4px;margin-right:2px}.board button{column-gap:1px}.board th:first-child{width:15%}}   /* X-9 fallback 3 (M10 at 360 with the web font) */

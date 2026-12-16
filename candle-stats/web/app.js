@@ -1,27 +1,36 @@
 {
-const $ = i => document.getElementById(i), D = window.KSTATS, K = window.KCore, TFS = K.TFS;
+let D = window.KSTATS, M = Object.fromEntries(D.markets.map(m => [m.id, m])), pool = {};
+const $ = i => document.getElementById(i), K = window.KCore, TFS = K.TFS;
 const TFN = { '15m': '15 分', '1h': '1 小時', '4h': '4 小時', '1d': '日線' };
 const WN = { 365: '一年', 180: '半年', 90: '三個月', 30: '一個月', 15: '半個月', 7: '一週' }, WS = D.windows;
-const PAIRS = ['15m|1h', '15m|4h', '15m|1d', '1h|4h', '1h|1d', '4h|1d'], M = Object.fromEntries(D.markets.map(m => [m.id, m]));
+const PAIRS = ['15m|1h', '15m|4h', '15m|1d', '1h|4h', '1h|1d', '4h|1d'];
 const SH = ['光頭光腳，一面倒', '長上針', '長下針', '十字，身體很扁', '上下都長針', '實體為主，短針', '普通'];
 // example green candle [open, high, low, close] for each shape; red swaps open and close
 const SHK = [[.3, 10, 0, 9.7], [.4, 10, 0, 3], [7, 10, 0, 9.6], [4.7, 10, 0, 5.3], [3.6, 10, 0, 6.4], [2, 10, 0, 8.5], [1.2, 10, 0, 5.6]];
 const PT = ['多頭吞噬', '空頭吞噬', '內包，縮在前一根裡', '外包，高低點都超過前一根', '晨星', '夜星', '連兩根長下針', '連兩根長上針', '收盤突破前 20 根高點', '收盤跌破前 20 根低點'];
 const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔'], SZ = ['不到一半', '0.5 到 0.8 倍', '0.8 到 1.25 倍', '1.25 到 2 倍', '2 倍以上'];
-const st = { mk: 'ALL', win: 365, tf: '1h', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h' };
+const RG = ['亞洲盤', '亞歐重疊', '歐洲盤', '歐美重疊', '紐約盤', '平日都沒開', '週末'], RS = ['亞洲', '亞歐', '歐洲', '重疊', '紐約', '沒開', '週末'];
+const st = { ses: 'all', mk: 'ALL', win: 365, tf: '1h', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h' };
 try { Object.assign(st, JSON.parse(localStorage.getItem('kstat2') || '{}')) } catch (e) {}
 const save = () => { try { localStorage.setItem('kstat2', JSON.stringify(st)) } catch (e) {} };
 const pc = x => (x * 100).toFixed(1) + '%', bp = x => { const t = x.toFixed(1); return (+t > 0 ? '+' : '') + (+t ? t : '0.0') + ' bp' }, num = x => x.toLocaleString('en-US');
 const gr = x => x ? '綠' : '紅', cls = x => x ? 'up' : 'dn';
 
 /* ---- lookups ---- */
-const pool = {};
+const bySession = tf => tf == '15m' || tf == '1h';      // longer candles span several sessions
+const split = key => bySession(key.split('|')[1]) && !key.startsWith('hour');
+const ses = tf => bySession(tf) ? st.ses : 'all';
 function table(mk, w, key, src = 'win') {
   if (mk != 'ALL') return D[src][mk][w][key];
   return pool[src + w + key] ??= D.markets.map(m => D[src][m.id][w][key]).reduce((a, b) => a.map((v, i) => v + b[i]));
 }
-const at = (mk, w, key, i) => { const a = table(mk, w, key); return { n: a[i * 3], g: a[i * 3 + 1], r: a[i * 3 + 2] } };
-function base(mk, w, tf) { const a = table(mk, w, 'streak|' + tf); let n = 0, g = 0; for (let i = 0; i < a.length; i += 3) { n += a[i]; g += a[i + 1] } return n ? g / n : .5 }
+/* One cell: cases, green ones, summed return. s: a trading session (index into RG) or 'all' */
+function at(mk, w, key, i, s = 'all') {
+  const a = table(mk, w, key), z = { n: 0, g: 0, r: 0 }, [from, to] = !split(key) ? [i, i + 1] : s == 'all' ? [i * 7, i * 7 + 7] : [i * 7 + s, i * 7 + s + 1];
+  for (let j = from; j < to; j++) { z.n += a[j * 3]; z.g += a[j * 3 + 1]; z.r += a[j * 3 + 2] }
+  return z;
+}
+function base(mk, w, tf, s) { let n = 0, g = 0; for (let i = 0; i < 17; i++) { const c = at(mk, w, 'streak|' + tf, i, s); n += c.n; g += c.g } return n ? g / n : .5 }
 function ci(g, n) { if (!n) return [0, 1]; const z = 1.96, p = g / n, d = 1 + z * z / n, c = (p + z * z / 2 / n) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / d; return [c - h, c + h] }
 function verdict(c, b) { if (c.n < 30) return '樣本太少'; const [l, h] = ci(c.g, c.n); return l > b ? '偏綠' : h < b ? '偏紅' : '差不多' }
 const vtag = v => v == '偏綠' ? `<strong class="up">${v}</strong>` : v == '偏紅' ? `<strong class="dn">${v}</strong>` : v;
@@ -52,43 +61,63 @@ function statRow(label, c, c3, b, o = {}) {
 }
 const statHead = '<thead><tr><th>型態</th><th>下一根收綠</th><th>和平常比</th><th>次數</th><th>下一根平均</th><th>後三根平均</th></tr></thead>';
 function draw() {
-  const { mk, win, tf } = st, b = base(mk, win, tf), [s, g] = st.shp;
+  const { mk, win, tf } = st, z = ses(tf), b = base(mk, win, tf, z), [s, g] = st.shp;
   $('mk').innerHTML = [['ALL', '10 個標的合計'], ...D.markets.map(m => [m.id, `${m.name} ${m.id}`])].map(([v, t]) => `<option value="${v}"${v == mk ? ' selected' : ''}>${t}</option>`).join('');
+  $('ses').innerHTML = [['all', '全部時段'], ...RG.map((t, i) => [i, t])].map(([v, t]) => `<option value="${v}"${String(v) == String(z) ? ' selected' : ''}>${t}</option>`).join(''); $('ses').disabled = !bySession(tf);
   seg('tf', TFS.map(t => [t, TFN[t]]), 'tf'); seg('win', WS.map(w => [w, WN[w]]), 'win');
   seg('pair', PAIRS.map(p => { const [c, u] = p.split('|'); return [p, `${TFN[u]} + ${TFN[c]}`] }), 'pair');
   const short = tf == '15m' ? (mk == 'ALL' ? D.markets : [M[mk]]).filter(m => m.days15 < win * .97) : [];
-  $('scope').textContent = `${mname(mk)}，${TFN[tf]}，過去${WN[win]}，平常收綠 ${pc(b)}。${short.length ? `15 分資料不滿${WN[win]}的有：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''}點一種型態，看它出現在高檔或低檔有沒有差別。`;
+  $('scope').textContent = `${mname(mk)}，${TFN[tf]}，${z == 'all' ? '' : RG[z] + '，'}過去${WN[win]}，平常收綠 ${pc(b)}。${short.length ? `15 分資料不滿${WN[win]}的有：${short.map(m => `${m.name} ${m.days15} 天`).join('、')}。` : ''}點一種型態，看它出現在高檔或低檔有沒有差別。`;
   $('shapes').innerHTML = statHead + '<tbody>' + [1, 2, 4, 3, 0, 5, 6].flatMap(a => [1, 0].map(c => statRow(`<button class="gl">${shapeGlyph(a, c)}<span>${SH[a]}（${gr(c)}）</span></button>`,
-    at(mk, win, 'shape|' + tf, a * 2 + c), at(mk, win, 'shape3|' + tf, a * 2 + c), b, { attr: `data-s="${a}" data-g="${c}" aria-selected="${a == s && c == g}"` }))).join('') + '</tbody>';
+    at(mk, win, 'shape|' + tf, a * 2 + c, z), at(mk, win, 'shape3|' + tf, a * 2 + c, z), b, { attr: `data-s="${a}" data-g="${c}" aria-selected="${a == s && c == g}"` }))).join('') + '</tbody>';
   const sg = s * 2 + g, ups = TFS.slice(TFS.indexOf(tf) + 1);
-  $('ctx').innerHTML = `<h3 class="gl">${shapeGlyph(s, g)}${SH[s]}（${gr(g)}）</h3><p class="note" style="margin-bottom:6px">出現在近 20 根的</p>` + [2, 1, 0].map(x => bar(['低檔', '中間', '高檔'][x], at(mk, win, 'shapectx|' + tf, sg * 3 + x), b, !g)).join('') +
-    ups.map(u => `<p class="note" style="margin:12px 0 4px">上一根${TFN[u]}是</p>` + [1, 0].map(x => bar(gr(x) + ' K', at(mk, win, `shapeup|${tf}|${u}`, sg * 2 + x), b, !g)).join('')).join('');
-  $('pats').innerHTML = statHead + '<tbody>' + PT.map((t, i) => statRow(t, at(mk, win, 'pattern|' + tf, i), at(mk, win, 'pattern3|' + tf, i), b)).join('') + '</tbody>';
+  $('ctx').innerHTML = `<h3 class="gl">${shapeGlyph(s, g)}${SH[s]}（${gr(g)}）</h3><p class="note" style="margin-bottom:6px">出現在近 20 根的</p>` + [2, 1, 0].map(x => bar(['低檔', '中間', '高檔'][x], at(mk, win, 'shapectx|' + tf, sg * 3 + x, z), b, !g)).join('') +
+    ups.map(u => `<p class="note" style="margin:12px 0 4px">上一根${TFN[u]}是</p>` + [1, 0].map(x => bar(gr(x) + ' K', at(mk, win, `shapeup|${tf}|${u}`, sg * 2 + x, z), b, !g)).join('')).join('');
+  $('pats').innerHTML = statHead + '<tbody>' + PT.map((t, i) => statRow(t, at(mk, win, 'pattern|' + tf, i, z), at(mk, win, 'pattern3|' + tf, i, z), b)).join('') + '</tbody>';
   const sk = 'streak|' + tf, ns = [1, 2, 3, 4, 5, 6, 7, 8];
-  $('streak').innerHTML = [...ns].reverse().map(n => bar(run(n, 8), at(mk, win, sk, 8 + n), b)).join('') + '<div style="height:14px"></div>' + ns.map(n => bar(run(-n, 8), at(mk, win, sk, 8 - n), b, 1)).join('');
-  $('size').innerHTML = [1, 0].map(c => `<h3 style="margin-top:${c ? 0 : 16}px">${gr(c)} K</h3>` + SZ.map((t, i) => bar(t, at(mk, win, 'size|' + tf, c * 5 + i), b, !c)).join('')).join('');
-  drawHeat(); drawAlign(); drawInside(); drawHours();
+  $('streak').innerHTML = [...ns].reverse().map(n => bar(run(n, 8), at(mk, win, sk, 8 + n, z), b)).join('') + '<div style="height:14px"></div>' + ns.map(n => bar(run(-n, 8), at(mk, win, sk, 8 - n, z), b, 1)).join('');
+  $('size').innerHTML = [1, 0].map(c => `<h3 style="margin-top:${c ? 0 : 16}px">${gr(c)} K</h3>` + SZ.map((t, i) => bar(t, at(mk, win, 'size|' + tf, c * 5 + i, z), b, !c)).join('')).join('');
+  drawSessions(); drawHeat(); drawAlign(); drawInside(); drawHours();
 }
 function drawHeat() {
-  const { mk, win } = st, [c, p] = st.pair.split('|'), key = 'combo|' + st.pair, b = base(mk, win, c), cs = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5], ps = [4, 3, 2, 1, -1, -2, -3, -4];
+  const { mk, win } = st, [c, p] = st.pair.split('|'), key = 'combo|' + st.pair, z = ses(c), b = base(mk, win, c, z), cs = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5], ps = [4, 3, 2, 1, -1, -2, -3, -4];
   $('heat').innerHTML = `<thead><tr><th>${TFN[p]}＼${TFN[c]}</th>${cs.map(x => `<th>${run(x, 5)}</th>`).join('')}</tr></thead><tbody>` + ps.map(y => `<tr><th>${run(y, 4)}</th>${cs.map(x => {
-    const q = at(mk, win, key, (y + 4) * 11 + x + 5), on = st.sel[0] == y + 4 && st.sel[1] == x + 5;
+    const q = at(mk, win, key, (y + 4) * 11 + x + 5, z), on = st.sel[0] == y + 4 && st.sel[1] == x + 5;
     return `<td><button data-p="${y + 4}" data-c="${x + 5}" aria-pressed="${on}" style="background:${q.n ? tint(q.g / q.n, b, q.n) : 'var(--bg)'};color:var(--ink)">${q.n ? Math.round(q.g / q.n * 100) + '%' : '—'}<small>${num(q.n)}</small></button></td>` }).join('')}</tr>`).join('') + '</tbody>';
-  const [y, x] = st.sel, i = y * 11 + x, q = at(mk, win, key, i);
-  $('combo').innerHTML = `<h3>${TFN[p]}連續 ${run(y - 4, 4)}，${TFN[c]}連續 ${run(x - 5, 5)}</h3><p class="big">${q.n ? pc(q.g / q.n) : '—'}</p><p>下一根 ${TFN[c]}收綠。和平常的 ${pc(b)} 比：${verdict(q, b)}。</p><div class="scroll"><table style="margin-top:10px"><thead><tr><th>期間</th><th>收綠</th><th>次數</th><th>平均漲跌</th></tr></thead><tbody>${WS.map(w => { const z = at(mk, w, key, i); return `<tr${thin(z.n)}><td>${WN[w]}</td><td>${z.n ? pc(z.g / z.n) : '—'}</td><td>${num(z.n)}</td><td>${z.n ? bp(z.r / z.n) : '—'}</td></tr>` }).join('')}</tbody></table></div>`;
+  const [y, x] = st.sel, i = y * 11 + x, q = at(mk, win, key, i, z);
+  $('combo').innerHTML = `<h3>${TFN[p]}連續 ${run(y - 4, 4)}，${TFN[c]}連續 ${run(x - 5, 5)}${z == 'all' ? '' : `，${RG[z]}`}</h3><p class="big">${q.n ? pc(q.g / q.n) : '—'}</p><p>下一根 ${TFN[c]}收綠。和平常的 ${pc(b)} 比：${verdict(q, b)}。</p><div class="scroll"><table style="margin-top:10px"><thead><tr><th>期間</th><th>收綠</th><th>次數</th><th>平均漲跌</th></tr></thead><tbody>${WS.map(w => { const v = at(mk, w, key, i, z); return `<tr${thin(v.n)}><td>${WN[w]}</td><td>${v.n ? pc(v.g / v.n) : '—'}</td><td>${num(v.n)}</td><td>${v.n ? bp(v.r / v.n) : '—'}</td></tr>` }).join('')}</tbody></table></div>`;
 }
 function drawAlign() {
-  const { mk, win } = st, tf = st.tf == '15m' ? '15m' : '1h', ups = TFS.slice(TFS.indexOf(tf)), n = ups.length, b = base(mk, win, tf);
-  $('alt').textContent = `${[...ups].reverse().map(t => TFN[t]).join('、')}最近一根的顏色，看下一根 ${TFN[tf]}`;
+  const { mk, win } = st, tf = st.tf == '15m' ? '15m' : '1h', ups = TFS.slice(TFS.indexOf(tf)), n = ups.length, z = ses(tf), b = base(mk, win, tf, z);
+  $('alt').textContent = `${[...ups].reverse().map(t => TFN[t]).join('、')}最近一根的顏色，看下一根 ${TFN[tf]}${z == 'all' ? '' : `（${RG[z]}）`}`;
   // bits run from the daily candle to the smallest one; the table's index has the daily candle last
   $('align').innerHTML = [...Array(1 << n).keys()].map(i => {
     const bits = [...Array(n).keys()].map(j => ~i >> (n - 1 - j) & 1), idx = bits.reduce((a, x, j) => a + x * 2 ** j, 0);
-    return bar(bits.map(x => `<span class="${cls(x)}">${gr(x)}</span>`).join(' '), at(mk, win, 'align|' + tf, idx), b, !bits[n - 1]) }).join('');
+    return bar(bits.map(x => `<span class="${cls(x)}">${gr(x)}</span>`).join(' '), at(mk, win, 'align|' + tf, idx, z), b, !bits[n - 1]) }).join('');
 }
 function drawInside() {
   $('inside').innerHTML = '<thead><tr><th>目前</th><th>次數</th><th>下一根小 K 同色</th><th>大 K 收同色</th><th>剩下的平均漲跌</th></tr></thead><tbody>' + [['15m', '1h'], ['1h', '4h'], ['4h', '1d']].flatMap(([c, u]) => [0, 1, 2, 3, 4].flatMap(k => [1, 0].map(col => {
     const o = (k * 2 + col) * 4, [n, g, pg, r] = table(st.mk, st.win, u, 'inside').slice(o, o + 4), same = x => col ? x / n : 1 - x / n;
     return n ? `<tr${thin(n)}><td>${TFN[u]}裡前 ${k + 1} 根${TFN[c]}都是<strong class="${cls(col)}">${gr(col)}</strong></td><td>${num(n)}</td><td>${pc(same(g))}</td><td><strong>${pc(same(pg))}</strong></td><td>${bp((col ? 1 : -1) * r / n)}</td></tr>` : '' }))).join('') + '</tbody>';
+}
+/* Share of candles with the same colour as the one before; min = shortest run to look at */
+function same(mk, w, tf, s, min = 1) {
+  const z = { n: 0, g: 0 };
+  for (let k = min; k < 9; k++) { const u = at(mk, w, 'streak|' + tf, 8 + k, s), d = at(mk, w, 'streak|' + tf, 8 - k, s); z.n += u.n + d.n; z.g += u.g + d.n - d.g }
+  return z;
+}
+const turn = c => { if (c.n < 30) return '樣本太少'; const [l, h] = ci(c.g, c.n); return h < .5 ? '<strong>容易反轉</strong>' : l > .5 ? '<strong>容易延續</strong>' : '五五波' };
+function drawSessions() {
+  const { mk, win } = st, tf = bySession(st.tf) ? st.tf : '1h', md = D.model[mk == 'BTC' ? 'BTC' : 'rest'][tf], typ = i => { const a = (mk == 'ALL' ? IDS : [mk]).map(m => D.range[m][tf][i]).filter(x => x); return a.length ? a.sort((x, y) => x - y)[a.length >> 1] : null };
+  $('sesh').textContent = `${mname(mk)}，${TFN[tf]}，過去${WN[win]}`;
+  $('sest').innerHTML = `<thead><tr><th>時段</th><th>一根的高低差</th><th>和前一根同色</th><th>連 3 根以上後再同色</th><th>次數</th><th>判斷</th><th>模型驗證</th></tr></thead><tbody>` + RG.map((name, i) => {
+    const a = same(mk, win, tf, i), c = same(mk, win, tf, i, 3), v = md.regions[i], r = typ(i);
+    return a.n ? `<tr${thin(a.n)}><td>${name}</td><td>${r ? (r / 100).toFixed(2) + '%' : '—'}</td><td><strong>${pc(a.g / a.n)}</strong></td><td>${c.n ? pc(c.g / c.n) : '—'}</td><td>${num(a.n)}</td><td>${turn(a)}</td><td>${mk == 'ALL' ? '—' : v[4] ? '<strong>有訊號</strong>' : v[0] ? '沒有訊號' : '樣本太少'}</td></tr>` : '' }).join('') + '</tbody>';
+  const names = ['亞洲盤 → 歐洲盤', '歐洲盤 → 紐約盤', '紐約盤 → 收盤後到亞洲開盤', '紐約盤 → 隔天亞洲盤', '亞洲盤加歐洲盤 → 紐約盤'], ids = (mk == 'ALL' ? IDS : [mk]).filter(i => D.handoff[i]);
+  $('handh').textContent = ids.length ? `前一個盤漲跌，下一個盤會不會同方向（${mk == 'ALL' ? ids.length + ' 個近 24 小時交易的標的合計' : mname(mk)}，全部歷史）` : '前一個盤漲跌，下一個盤會不會同方向';
+  $('hand').innerHTML = !ids.length ? '<tbody><tr><td>美股只在紐約時段交易，沒有盤與盤的接續。</td></tr></tbody>' : '<thead><tr><th>接續</th><th>較新資料同方向</th><th>較舊資料同方向</th><th>次數</th><th>判斷</th><th>順勢平均漲跌</th></tr></thead><tbody>' + names.map((name, k) => {
+    const [a, b] = [0, 1].map(h => ids.map(i => D.handoff[i][k][h]).reduce((z, [n, g, r]) => ({ n: z.n + n, g: z.g + g, r: z.r + r * n }), { n: 0, g: 0, r: 0 })), x = turn(a), n = a.n + b.n;
+    return `<tr><td>${name}</td><td><strong>${pc(a.g / a.n)}</strong></td><td>${pc(b.g / b.n)}</td><td>${num(n)}</td><td>${x == turn(b) ? x : '兩段不一致'}</td><td>${bp((a.r + b.r) / n)}</td></tr>` }).join('') + '</tbody>';
 }
 function drawHours() {
   const { mk, win } = st, b = base(mk, win, '1h'), hs = [...Array(24).keys()].map(h => ({ h, ...at(mk, win, 'hour|1h', h) })), odd = hs.filter(x => ['偏綠', '偏紅'].includes(verdict(x, b)));
@@ -106,13 +135,18 @@ function ruleName(k, i) {
   if (a == 'size') return `${TFN[c]}${gr(i[0])} K，大小是平常的${SZ[i[1]]}`;
   return `${i.map((x, j) => TFN[TFS[TFS.indexOf(c) + j]] + gr(x)).reverse().join('、')}，看下一根 ${TFN[c]}`;
 }
+const list = a => a.length ? a.join('、') : '沒有';
 function drawFixed() {
+  const good = TFS.filter(t => D.model.BTC[t].useful), more = TFS.filter(t => D.model.rest[t].useful), reg = t => RG.filter((_, i) => D.model.BTC[t].regions[i]?.[4]), off = t => RG.filter((_, i) => D.model.BTC[t].regions[i]?.[0] && !D.model.BTC[t].regions[i][4]);
+  const c15 = same('BTC', 365, '15m', 3), c6 = same('BTC', 365, '15m', 6), g15 = good.filter(bySession);
+  $('find').innerHTML = `<strong>目前的發現：</strong>BTC 通過驗證的時間軸：${list(good.map(t => TFN[t]))}。方向是漲多偏紅、跌多偏綠，幅度小於手續費。${more.length ? `其他 9 個標的：${list(more.map(t => TFN[t]))}。` : '其他 9 個標的的下一根都接近五五波。'}`;
+  $('sesfind').innerHTML = `${Object.entries(Object.groupBy(g15, t => `有訊號的時段是<strong>${list(reg(t))}</strong>，沒有訊號的是${list(off(t))}。`)).map(([x, ts]) => `BTC ${ts.map(t => TFN[t]).join('和')}${x}`).join('')}過去一年 BTC 15 分 K 和前一根同色的比例，歐美重疊是 ${pc(c15.g / c15.n)}，週末是 ${pc(c6.g / c6.n)}：越接近 50% 越沒有規律，低於 50% 代表容易反轉。`;
   $('walk').innerHTML = D.walk.map(x => `<h3 style="margin-top:14px">用過去 ${x.look} 天挑，共挑中 ${num(x.picks)} 格</h3>` + [['挑選時', x.before], ['之後 30 天', x.after]].map(([l, p], i) => `<div class="row"><span>${l}</span><div class="track" style="background:#ffffff2e"><i style="background:${i ? '#fff' : '#ffffff80'};width:${p * 100}%"></i></div><strong>${pc(p)}</strong></div>`).join('') + `<p style="margin:2px 0 0">之後 ${num(x.n)} 筆，平均每筆 ${bp(x.bps)}，扣掉 10 bp 手續費是 ${bp(x.bps - 10)}。</p>`).join('');
   $('luck').innerHTML = '<thead><tr><th>期間</th><th>真實</th><th>打亂後平均</th><th>打亂 90% 範圍</th></tr></thead><tbody>' + WS.map(w => { const l = D.luck[w]; return `<tr><td>${WN[w]}</td><td><strong>${num(l.real)}</strong> / ${num(l.tested)}</td><td>${num(l.sim)}</td><td>${num(l.lo)} 到 ${num(l.hi)}</td></tr>` }).join('') + '</tbody>';
   $('luckn').textContent = `過去一年有 ${num(D.luck[365].real)} 格達到 70%，完全隨機的市場平均也會有 ${num(D.luck[365].sim)} 格，所以看到一格 70% 不代表有規律。`;
   $('cal').innerHTML = '<thead><tr><th>下一根</th><th>驗證筆數</th><th>猜對方向</th><th>最有把握的 10%</th><th>其平均每筆</th><th>判定</th></tr></thead><tbody>' + [['BTC', 'BTC'], ['rest', '其他 9 個']].flatMap(([g, n]) => TFS.map(t => { const { check: c, useful } = D.model[g][t]; return `<tr><td>${n} ${TFN[t]}</td><td>${num(c.n)}</td><td>${pc(c.hit)}</td><td>${pc(c.top_hit)}</td><td>${bp(c.top_bps)}</td><td>${useful ? '<strong>有訊號</strong>' : '沒有訊號'}</td></tr>` })).join('') + '</tbody>';
   const bins = D.model.BTC['15m'].check.bins.filter(b => b[1] >= 100);
-  $('caln').textContent = `BTC 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。報酬還沒扣手續費。判定標準是排序能力要比亂猜好兩個標準誤以上，沒通過的在即時表顯示 ≈50%。`;
+  $('caln').textContent = `BTC 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。報酬還沒扣手續費。判定標準是排序能力要比亂猜好三個標準誤以上，每天重新驗證一次，沒通過的在即時表顯示 ≈50%。`;
   const hold = D.rules.rows.filter(r => r.hold), top = hold.slice(0, 20);
   $('rules').innerHTML = '<thead><tr><th>條件</th><th>下一根偏</th><th>較新資料</th><th>較舊資料</th><th>同方向的標的</th><th>平均報酬</th></tr></thead><tbody>' + top.map(r => {
     const up = r.z > 0, f = p => pc(up ? p : 1 - p), all = r.each.filter(x => x[0] >= 20), same = all.filter(([n, g]) => up ? g * 2 > n : g * 2 < n).length;
@@ -124,14 +158,15 @@ function drawFixed() {
 
 /* ---- live ---- */
 const model = (id, t) => D.model[id == 'BTC' ? 'BTC' : 'rest'][t];
-const L = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+const IDS = D.markets.map(m => m.id), L = Object.fromEntries(IDS.map(i => { const [h, q] = KBARS[i]; return [i, { h, q: new Map(q.map(b => [b[0], b])), synced: q[q.length - 1][0], dirty: true }] })), wait = ms => new Promise(r => setTimeout(r, ms));
+const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html } };
 let queue = Promise.resolve();
 // One request every 120 ms: OKX allows 20 per 2 seconds.
-function okx(inst, bar, after = '') {
+function okx(inst, after = '') {
   const job = queue.then(() => wait(120)).then(async () => {
     for (let k = 0; ; k++) {
       try {
-        const r = await fetch(`https://www.okx.com/api/v5/market/history-candles?instId=${inst}&bar=${bar}&limit=300${after && '&after=' + after}`), j = await r.json();
+        const r = await fetch(`https://www.okx.com/api/v5/market/history-candles?instId=${inst}&bar=15m&limit=300${after && '&after=' + after}`), j = await r.json();
         if (j.code != '0') throw Error(j.msg);
         return j.data.map(x => x.slice(0, 5).map(Number));
       } catch (e) { if (k > 2) throw e; await wait(800 * (k + 1)) }
@@ -139,96 +174,147 @@ function okx(inst, bar, after = '') {
   });
   queue = job.catch(() => {}); return job;
 }
-async function pages(inst, bar, n) {
+async function pages(inst, n) {
   let out = [], after = '';
-  while (n--) { const p = await okx(inst, bar, after); out = out.concat(p); if (p.length < 300) break; after = p[p.length - 1][0] }
+  while (n--) { const p = await okx(inst, after); out = out.concat(p); if (p.length < 300) break; after = p[p.length - 1][0] }
   return out;
 }
-async function loadLive(id) {
-  const m = M[id], l = L[id] ??= { q: new Map(), h: new Map() };
-  if (!l.h.size) {
-    const q = await pages(m.okx, '15m', 2), h = await pages(m.okx, '30m', 7);
-    q.forEach(b => l.q.set(b[0], b)); h.forEach(b => l.h.set(b[0], b));
-  } else {
-    const gap = (Date.now() - Math.max(...l.q.keys())) / K.TF['15m'] + 2;
-    (await pages(m.okx, '15m', Math.ceil(gap / 300))).forEach(b => l.q.set(b[0], b));
-  }
-  l.err = null; evaluate(id);
+/* bars.js holds the history; this fills what came after it, or after the last call. */
+async function sync(id) {
+  const m = M[id], l = L[id], now = Date.now();
+  (await pages(m.okx, Math.ceil(((now - l.synced) / K.TF['15m'] + 2) / 300))).forEach(b => l.q.set(b[0], b));
+  l.synced = now; l.ready = l.dirty = true; l.err = null;
 }
+let syncing = false;
+async function syncAll(ids = IDS) {
+  if (syncing) return;
+  syncing = true;
+  for (const id of [st.lm, ...ids.filter(i => i != st.lm)]) { try { await sync(id) } catch (e) { L[id].err = e; console.warn(id, e.message) } tick() }
+  syncing = false;
+}
+/* Pushed prices: `candle15m` carries exact candles about once a second, `tickers` every trade price in between. */
+const feed = { candle15m: 0, tickers: 0 };   // when each last sent something
+function connect(path, channel, on) {
+  const w = new WebSocket('wss://ws.okx.com/ws/v5/' + path), by = Object.fromEntries(D.markets.map(m => [m.okx, m.id])); let seen = Date.now();
+  const beat = setInterval(() => { if (Date.now() - seen > 30000) w.close(); else if (w.readyState == 1) w.send('ping') }, 10000);
+  w.onopen = () => { w.send(JSON.stringify({ op: 'subscribe', args: D.markets.map(m => ({ channel, instId: m.okx })) })); if (IDS.every(i => L[i].ready)) syncAll() };
+  w.onmessage = e => {
+    seen = Date.now(); if (e.data[0] != '{') return;
+    const j = JSON.parse(e.data); if (!j.data) return;
+    feed[channel] = seen; const l = L[by[j.arg.instId]]; j.data.forEach(x => on(l, x)); l.dirty = true;
+  };
+  w.onclose = () => { clearInterval(beat); setTimeout(() => connect(path, channel, on), 2000) };
+}
+const onCandle = (l, x) => l.q.set(+x[0], x.slice(0, 5).map(Number));
+function onTicker(l, x) {
+  const p = +x.last, t = Math.floor(x.ts / K.TF['15m']) * K.TF['15m'], b = l.q.get(t);
+  if (b) { b[2] = Math.max(b[2], p); b[3] = Math.min(b[3], p); b[4] = p } else l.q.set(t, [t, p, p, p, p]);
+}
+const pushed = () => Date.now() - Math.min(...Object.values(feed)) < 20000;
+
 function evaluate(id) {
   const m = M[id], l = L[id], now = Date.now(), q = [...l.q.values()].sort((a, b) => a[0] - b[0]);
   while (q.length && q[0][0] % K.TF['1h']) q.shift();     // join the 30m history on a full hour
-  const all = [...l.h.values()].filter(b => b[0] < q[0][0]).sort((a, b) => a[0] - b[0]).concat(q);
+  const all = l.h.filter(b => b[0] < q[0][0]).concat(q);
   l.fr = Object.fromEntries(TFS.map(t => [t, K.candles(t == '15m' ? q : all, m.session, t)]));
-  l.price = q[q.length - 1][4]; l.open = !!K.session(now, m.session); l.time = now; l.tf = {};
+  l.price = q[q.length - 1][4]; l.open = !!K.session(now, m.session); l.time = now; l.tf = {}; l.dirty = false;
   for (const t of TFS) {
-    const a = l.fr[t], cur = a[a.length - 1], forming = l.open && cur.end > now, s = K.state(l.fr, cur.end), f = K.features(s, t);
-    const md = model(id, t), r = l.tf[t] = { cur, forming, s, useful: md.useful, p: !f ? null : md.useful ? K.predict(md, f) : md.base };
+    const a = l.fr[t], cur = a[a.length - 1], forming = l.open && cur.end > now, s = K.state(l.fr, cur.end), f = K.features(s, t), md = model(id, t);
+    const next = K.nextOpen(Math.max(cur.end, Math.floor(now / K.TF['15m']) * K.TF['15m']), m.session), reg = bySession(t) ? K.candleRegion(next, m.session, t) : null;
+    const useful = md.useful && (reg == null || md.regions[reg][4]);
+    const r = l.tf[t] = { cur, forming, s, reg, useful, p: !f ? null : useful ? K.predict(md, f) : md.base };
     const d = forming && K.describe(a, a.length - 1);
     if (d) {
-r.close = K.closing(D.progress[t == '15m' ? '1h' : t], cur.c / cur.o - 1, d.usual, (now - cur.from) / (cur.end - cur.from));
+      r.now = bySession(t) ? K.candleRegion(cur.t, m.session, t) : null;
+      r.close = K.closing(D.progress[t][r.now == null ? 0 : K.PROGRESS[r.now]], cur.c / cur.o - 1, d.usual, (now - cur.from) / (cur.end - cur.from));
     }
   }
 }
-function drawBoard() {
-  $('board').innerHTML = `<thead><tr><th>標的</th>${TFS.map(t => `<th>${TFN[t]}</th>`).join('')}</tr></thead><tbody>` + D.markets.map(m => {
-    const l = L[m.id];
-    return `<tr><th>${m.name}<small>${!l?.tf ? (l?.err ? '讀取失敗' : '讀取中') : l.open ? num(l.price) : '休市中'}</small></th>${TFS.map(t => {
-      const r = l?.tf?.[t], on = st.lm == m.id && st.lt == t;
-      return `<td><button data-m="${m.id}" data-t="${t}" aria-pressed="${on}" style="background:${r?.close ? tint(r.close.p, .5, 99, .5) : 'var(--cell)'}">${!r ? '…' : `${glyph(r.cur, 34, 11)}<span>${r.close ? Math.round(r.close.p * 100) + '%' : '—'}<small>${`<span class="w">下一根 </span>${r.useful && r.p ? Math.round(r.p * 100) + '%' : '≈50%'}`}</small></span>`}</button></td>` }).join('')}</tr>` }).join('') + '</tbody>';
+// The cells stay in place and only their contents change, so a click is never lost between two prices.
+function buildBoard() {
+  $('board').innerHTML = `<thead><tr><th>標的</th>${TFS.map(t => `<th>${TFN[t]}</th>`).join('')}</tr></thead><tbody>` + D.markets.map(m =>
+    `<tr><th>${m.name}<small id="px-${m.id}"></small></th>${TFS.map(t => `<td><button id="c-${m.id}-${t}" data-m="${m.id}" data-t="${t}"></button></td>`).join('')}</tr>`).join('') + '</tbody>';
 }
+function drawRow(id) {
+  const l = L[id]; put($('px-' + id), !l.tf ? (l.err ? '讀取失敗' : '讀取中') : l.open ? num(l.price) : '休市中');
+  for (const t of TFS) {
+    const b = $(`c-${id}-${t}`), r = l.tf?.[t];
+    b.setAttribute('aria-pressed', st.lm == id && st.lt == t); b.style.background = r?.close ? tint(r.close.p, .5, 99, .5) : 'var(--cell)';
+    put(b, !r ? '…' : `${glyph(r.cur, 34, 11)}<span>${r.close ? Math.round(r.close.p * 100) + '%' : '—'}<small><span class="w">下一根 </span>${r.useful && r.p ? `<strong>${Math.round(r.p * 100)}%</strong>` : '≈50%'}</small></span>`);
+  }
+}
+const drawBoard = () => IDS.forEach(drawRow);
 function left(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} 小時 ${m} 分` : m ? `${m} 分 ${s % 60} 秒` : `${s} 秒` }
 const word = p => Math.abs(p - .5) < .02 ? '幾乎是五五波' : `${Math.abs(p - .5) < .05 ? '稍微' : '比較'}偏${gr(p > .5)}`;
 function drawChart(m, l, t) {
   const a = l.fr[t].slice(-48), W = Math.max(280, $('chart').clientWidth), H = 320, hi = Math.max(...a.map(x => x.h)), lo = Math.min(...a.map(x => x.l));
   const y = v => 10 + (hi - v) / (hi - lo || 1) * (H - 20), w = (W - 76) / a.length, py = y(l.price);
-  $('chart').innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${m.name} ${TFN[t]} 最近 ${a.length} 根 K 線">` + a.map((x, i) => {
+  put($('chart'), `<svg width="${W}" height="${H}" role="img" aria-label="${m.name} ${TFN[t]} 最近 ${a.length} 根 K 線">` + a.map((x, i) => {
     const cx = i * w + w / 2, p = y(Math.max(x.o, x.c)), q = y(Math.min(x.o, x.c));
     return `<g class="${x.c >= x.o ? 'g' : 'r'}"><line x1="${cx}" x2="${cx}" y1="${y(x.h)}" y2="${y(x.l)}"/><rect x="${cx - w * .35}" width="${w * .7}" y="${p}" height="${Math.max(1, q - p)}" stroke="none"/></g>` }).join('') +
-    (l.open ? `<line x1="0" x2="${W - 74}" y1="${py}" y2="${py}" stroke="var(--mark)" stroke-dasharray="4 4"/><text x="${W - 70}" y="${py + 5}" fill="var(--mark)" font-size="14" font-weight="600">${num(l.price)}</text>` : '') + '</svg>';
+    (l.open ? `<line x1="0" x2="${W - 74}" y1="${py}" y2="${py}" stroke="var(--mark)" stroke-dasharray="4 4"/><text x="${W - 70}" y="${py + 5}" fill="var(--mark)" font-size="14" font-weight="600">${num(l.price)}</text>` : '') + '</svg>');
 }
 function drawDetail() {
-  const l = L[st.lm], m = M[st.lm], t = st.lt, r = l?.tf?.[t];
-  if (!r) { $('detail').innerHTML = `<p>${l?.err ? '讀不到 OKX 的報價，請檢查網路後重新整理。' : '正在讀取 ' + m.name + '…'}</p>`; $('chart').innerHTML = $('match').innerHTML = ''; return }
+  const l = L[st.lm], m = M[st.lm], t = st.lt, r = l.tf?.[t];
+  if (!r) { put($('detail'), `<p>${l.err ? '讀不到 OKX 的報價，請檢查網路後重新整理。' : '正在讀取 ' + m.name + '…'}</p>`); put($('chart'), ''); put($('match'), ''); return }
   const s = r.s[t]; drawChart(m, l, t);
-  if (!s) { $('detail').innerHTML = `<h3>${m.name} ${TFN[t]}</h3><p>OKX 上的歷史 K 線不足，還不能判斷。</p>`; $('match').innerHTML = ''; return }
-  $('detail').innerHTML = `<h3>${m.name} ${TFN[t]}</h3><p>${r.forming ? '目前是' : '最後一根是'}<strong>${SH[s.shape]}（${gr(s.g)}）</strong>，連續 ${run(s.streak, 99)}，在${CT[s.ctx]}，大小是平常的${SZ[s.size]}。</p>
-   <div class="duo"><div><p class="big">${r.close ? pc(r.close.p) : '—'}</p><p>${r.forming ? '這根最後收綠' : '沒有進行中的 K'}</p><p class="note">${r.forming ? `還有 <span id="cd">${left(r.cur.end - Date.now())}</span>` : '市場休市中'}</p></div>
-   <div><p class="big">${r.p ? pc(r.p) : '—'}</p><p>${r.forming ? '再下一根收綠' : '開盤後第一根收綠'}</p><p class="note">${!r.p ? '' : r.useful ? word(r.p) : '沒有通過驗證的訊號，這是平常的比例'}</p></div></div>` +
-   (r.close ? `<p class="note">左邊的數字大多來自價格已經走掉的幅度。從現價到這根收盤，過去平均漲跌是 ${bp(r.close.r)}。${t == '15m' ? '15 分借用 1 小時 K 的統計。' : ''}</p>` : '');
+  if (!s) { put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>OKX 上的歷史 K 線不足，還不能判斷。</p>`); put($('match'), ''); return }
+  const btc = model(m.id, t).useful;
+  put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>${r.forming ? '目前是' : '最後一根是'}<strong>${SH[s.shape]}（${gr(s.g)}）</strong>，連續 ${run(s.streak, 99)}，在${CT[s.ctx]}，大小是平常的${SZ[s.size]}。</p>
+   <div class="duo"><div><p class="big">${r.close ? pc(r.close.p) : '—'}</p><p>${r.forming ? '這根最後收綠' : '沒有進行中的 K'}</p><p class="note">${r.forming ? `還有 ${left(r.cur.end - Date.now())}` : '市場休市中'}</p></div>
+   <div><p class="big">${r.p ? pc(r.p) : '—'}</p><p>${r.forming ? '再下一根收綠' : '開盤後第一根收綠'}</p><p class="note">${!r.p ? '' : r.useful ? `${word(r.p)}${r.reg == null ? '' : `，${RG[r.reg]}有通過驗證`}` : btc ? `下一根在${RG[r.reg]}，這個時段沒有通過驗證，這是平常的比例` : '沒有通過驗證的訊號，這是平常的比例'}</p></div></div>` +
+   (r.close ? `<p class="note">左邊的數字大多來自價格已經走掉的幅度。從現價到這根收盤，過去平均漲跌是 ${bp(r.close.r)}。${r.now == 3 ? '歐美重疊時波動大，領先比較容易被翻回來，這裡已經算進去。' : ''}</p>` : ''));
   const ups = TFS.slice(TFS.indexOf(t) + 1), c8 = K.clip(s.streak, 8), sg = s.shape * 2 + s.g, rows = [];
   if (s.streak) rows.push([`連續 ${run(c8 - 8, 8)}`, 'streak|' + t, c8]);
   rows.push([`${SH[s.shape]}（${gr(s.g)}）`, 'shape|' + t, sg], [`同樣型態，在${CT[s.ctx]}`, 'shapectx|' + t, sg * 3 + s.ctx], [`${gr(s.g)} K，大小是平常的${SZ[s.size]}`, 'size|' + t, s.g * 5 + s.size]);
   s.pat.forEach((on, i) => on && rows.push([PT[i], 'pattern|' + t, i]));
   for (const u of ups) if (r.s[u]) { const p = K.clip(r.s[u].streak, 4), c = K.clip(s.streak, 5); rows.push([`${TFN[u]}連 ${run(p - 4, 4)}，${TFN[t]}連 ${run(c - 5, 5)}`, `combo|${t}|${u}`, p * 11 + c]) }
-  const b1 = base(m.id, 365, t), b2 = base('ALL', 365, t);
+  const cols = [[m.name, m.id, 'all'], ...(r.reg == null ? [] : [[`${m.name}，只看${RG[r.reg]}`, m.id, r.reg]]), ['10 個標的', 'ALL', 'all']];
   const cell = (c, b) => c.n ? `<td${thin(c.n)}><strong>${pc(c.g / c.n)}</strong></td><td${thin(c.n)}>${num(c.n)}</td><td${thin(c.n)}>${vtag(verdict(c, b))}</td>` : '<td>—</td><td>0</td><td>—</td>';
-  $('match').innerHTML = `<thead><tr><th>過去一年，下一根收綠</th><th>${m.name}</th><th>次數</th><th>和平常比</th><th>10 個標的</th><th>次數</th><th>和平常比</th></tr></thead><tbody>` + rows.map(([n, k, i]) => `<tr><td style="white-space:normal;min-width:11em">${n}</td>${cell(at(m.id, 365, k, i), b1)}${cell(at('ALL', 365, k, i), b2)}</tr>`).join('') + '</tbody>';
+  put($('match'), `<thead><tr><th>過去一年，下一根收綠</th>${cols.map(c => `<th>${c[0]}</th><th>次數</th><th>和平常比</th>`).join('')}</tr></thead><tbody>` + rows.map(([n, k, i]) =>
+    `<tr><td style="white-space:normal;min-width:11em">${n}</td>${cols.map(([, mk, g]) => cell(at(mk, 365, k, i, g), base(mk, 365, t, g))).join('')}</tr>`).join('') + '</tbody>');
 }
+const clock = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' });
 function status() {
-  const ok = D.markets.filter(m => L[m.id]?.tf), bad = D.markets.filter(m => L[m.id]?.err);
-  $('stat').textContent = bad.length == D.markets.length ? '連不到 OKX，下面的歷史統計仍可使用。' : ok.length + bad.length < D.markets.length ? `已讀取 ${ok.length} / ${D.markets.length}。` :
-    `更新於 ${new Date(Math.max(...ok.map(m => L[m.id].time))).toLocaleTimeString('zh-TW', { hour12: false })}。選中的標的每 15 秒更新，其他每分鐘更新。${bad.length ? `讀取失敗：${bad.map(m => m.name).join('、')}。` : ''}`;
+  const ok = IDS.filter(i => L[i].tf), bad = IDS.filter(i => L[i].err), old = Date.now() - D.end > 40 * K.MIN;
+  put($('stat'), bad.length == IDS.length ? '連不到 OKX，下面的歷史統計仍可使用。' : ok.length + bad.length < IDS.length ? `已讀取 ${ok.length} / ${IDS.length} 個標的。` :
+    `${pushed() ? '報價即時推送中' : '推送中斷，改成每 15 秒更新'}。${bad.length ? `讀取失敗：${bad.map(i => M[i].name).join('、')}。` : ''}`);
+  put($('fresh'), `統計算到 ${new Date(D.end).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Taipei' })} ${clock(D.end)}，${old ? '<strong>自動更新沒有在跑，請用 start.bat 開啟。</strong>' : '每 15 分鐘自動更新。'}`);
 }
-let busy = false, tick = 0;
-async function loop() {
-  if (busy || document.hidden) return;
-  busy = true;
-  const ids = tick++ % 4 ? [st.lm] : [st.lm, ...D.markets.map(m => m.id).filter(i => i != st.lm)];
-  for (const id of ids) {
-    try { await loadLive(id) } catch (e) { (L[id] ??= { q: new Map(), h: new Map() }).err = e; console.warn(id, e.message) }
-    drawBoard(); status(); if (id == st.lm) drawDetail();
-  }
-  busy = false;
+/* Today's sessions on a 24-hour bar, from 08:00 to 08:00 Taipei time */
+function drawDay() {
+  const now = Date.now(), Q = K.TF['15m'], from = Math.floor(now / K.DAY) * K.DAY, parts = [];
+  for (let t = from; t < from + K.DAY; t += Q) { const r = K.region(t), p = parts[parts.length - 1]; p && p.r == r ? p.n++ : parts.push({ t, r, n: 1 }) }
+  const cur = K.region(now); let next = (Math.floor(now / Q) + 1) * Q; while (K.region(next) == cur) next += Q;
+  put($('daynow'), `現在是<strong>${RG[cur]}</strong>，${left(Math.ceil((next - now) / 6e4) * 6e4).replace(/ 0 秒$/, '')}後進入${RG[K.region(next)]}。`);
+  put($('day'), parts.map(p => `<div class="s${p.r}" style="flex:${p.n}" title="${RG[p.r]} ${clock(p.t)} 到 ${clock(p.t + p.n * Q)}"><span>${RS[p.r]}</span><small>${clock(p.t)}</small></div>`).join('') + `<i style="left:${((now - from) / K.DAY * 100).toFixed(1)}%"></i>`);
+}
+let ticks = 0;
+function tick() {
+  const full = ticks++ % 4 == 0;             // the chosen market four times a second, the others once
+  for (const id of IDS) { const l = L[id]; if (l.ready && (full ? l.dirty || id == st.lm : l.dirty && id == st.lm)) { evaluate(id); drawRow(id); if (id == st.lm) drawDetail() } }
+  if (full) { status(); drawDay() }
+}
+/* update.py rewrites the statistics after every 15m candle; version.js is the small file to watch. */
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?' + Date.now(); s.onload = () => { s.remove(); ok() }; s.onerror = () => { s.remove(); no(Error(src)) }; document.head.append(s) });
+async function refresh() {
+  try {
+    await script('version.js'); if (!window.KVERSION || KVERSION == D.built) return;
+    await script('stats.js'); D = window.KSTATS; pool = {}; M = Object.fromEntries(D.markets.map(m => [m.id, m]));
+    draw(); drawFixed(); IDS.forEach(i => L[i].dirty = true); tick();
+  } catch (e) { console.warn('statistics not refreshed', e.message) }
 }
 
 $('board').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.lm = st.mk = t.dataset.m; st.lt = st.tf = t.dataset.t; save(); drawBoard(); drawDetail(); draw() };
 $('mk').onchange = e => { st.mk = e.target.value; save(); draw() };
+$('ses').onchange = e => { st.ses = e.target.value == 'all' ? 'all' : +e.target.value; save(); draw() };
 $('shapes').onclick = e => { const t = e.target.closest('tr[data-s]'); if (!t) return; st.shp = [+t.dataset.s, +t.dataset.g]; save(); draw() };
 $('heat').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.sel = [+t.dataset.p, +t.dataset.c]; save(); drawHeat() };
-draw(); drawFixed(); drawBoard(); drawDetail(); loop();
-setInterval(loop, 15000);
-setInterval(() => { const r = L[st.lm]?.tf?.[st.lt], c = $('cd'); if (r && c) c.textContent = left(r.cur.end - Date.now()) }, 1000);
-document.addEventListener('visibilitychange', loop);
+draw(); drawFixed(); buildBoard(); drawBoard(); drawDetail(); status(); drawDay();
+connect('business', 'candle15m', onCandle); connect('public', 'tickers', onTicker); syncAll();
+setInterval(tick, 250);
+setInterval(() => { if (!pushed() && !document.hidden) syncAll() }, 15000);   // only while the push feed is down
+setInterval(refresh, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
 let timer; new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(drawDetail, 150) }).observe($('chart'));
 }

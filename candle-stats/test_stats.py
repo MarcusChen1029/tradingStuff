@@ -46,6 +46,61 @@ def test_sessions():
     assert ok.tolist() == [True, False] and off[0] == 0
 
 
+def test_regions_follow_the_clock_changes():
+    def at(x):
+        return S.REGIONS[S.regions(np.array([ms(x)]))[0]]
+
+    assert [at(f"2026-12-14T{h}") for h in ("02:00", "07:59", "08:00", "14:29", "14:30", "16:30", "21:00")] == [
+        "asia", "asia", "eu", "eu", "eu_ny", "ny", "none"]
+    assert [at(f"2026-07-14T{h}") for h in ("07:00", "08:00", "13:30", "15:30", "20:00")] == ["asia_eu", "eu", "eu_ny", "ny", "none"]
+    # for three weeks in March only New York is on summer time
+    assert [at(f"2026-03-16T{h}") for h in ("07:30", "13:30", "16:29", "20:00")] == ["asia", "eu_ny", "eu_ny", "none"]
+    assert at("2026-12-12T15:00") == "weekend"
+
+
+def test_candle_region_is_the_middle_of_the_candle():
+    t = np.array([ms("2026-12-14T14:00"), ms("2026-12-14T16:00")])
+    assert [S.REGIONS[i] for i in S.candle_region(t, "1h", "utc")] == ["eu_ny", "ny"]
+    # the last stock candle of the day is only half an hour long
+    assert S.REGIONS[S.candle_region(np.array([ms("2026-12-14T20:30")]), "1h", "us")[0]] == "ny"
+
+
+def test_region_tables_add_up_to_the_plain_ones():
+    c = S.conditions(frames(np.random.default_rng(3).choice([-1, 1], 96 * 30)), None)
+    plain, by = S.window(c, 0, 10**15), S.window(c, 0, 10**15, "utc")
+    for k in plain:
+        if S.split(k):
+            assert by[k].shape[-2] == len(S.REGIONS) and np.allclose(by[k].sum(-2), plain[k])
+        else:
+            assert np.allclose(by[k], plain[k])
+
+
+def test_unfinished_candles_are_left_out():
+    b = bars(np.random.default_rng(4).choice([-1, 1], 96 * 30))
+    n = 96 * 25 + 4 * 6 + 1                    # day 25, 06:15
+    part = tuple(x[:n] for x in b)
+    a, f = S.build(*b, "utc", S.TFS), S.build(*part, "utc", S.TFS, end=n * S.M15)
+    assert [len(f[tf]["o"]) for tf in S.TFS] == [n, 25 * 24 + 6, 25 * 6 + 1, 25]
+    for tf in S.TFS:
+        k = len(f[tf]["o"])
+        assert (f[tf]["c"] == a[tf]["c"][:k]).all() and (f[tf]["streak"] == a[tf]["streak"][:k]).all()
+    ca, cf = S.window(S.conditions(a, None), 0, (n - 4) * S.M15), S.window(S.conditions(f, None), 0, (n - 4) * S.M15)
+    for k in ("streak|15m", "combo|15m|1h", "shapeup|15m|1d", "align|15m"):
+        assert np.allclose(ca[k], cf[k]), k
+    S.progress(f, "15m", "1h", 0, 10**15, "utc"), S.inside(f, "1h", "4h", 0, 10**15)
+    assert [len(x) for x, _ in S.features(f, "1h")[0]] == [25 * 24 + 6] * 5
+
+
+def test_handoff_compares_one_session_with_the_next():
+    ts = ms("2026-12-07") + np.arange(96 * 4) * S.M15
+    r = S.regions(ts)
+    up = np.where((r == 0) | (r == 2), 1, -1)     # Asia and Europe rise, New York and later fall
+    c = 100 * np.cumprod(1 + .001 * up)
+    f = S.build(ts, np.r_[100, c[:-1]], c * 1.01, c * .99, c, "utc", S.TFS)
+    x = S.handoff(f["base"], 0, int(ts[-1]) + S.M15)
+    assert [x[k][:, 1].tolist() for k in S.HANDOFF] == [[1] * 4, [-1] * 4, [1] * 4, [-1] * 3, [-1] * 4]
+
+
 def test_stock_hours_start_at_the_open():
     t = ms("2026-12-14T14:30") + np.arange(26) * S.M15
     x = np.linspace(100, 110, 26)

@@ -26,6 +26,25 @@ function session(ts, kind) {
   const day = Math.floor(x / DAY), off = x - day * DAY - (kind == 'us' ? 9.5 * HOUR : 0);
   return off < 0 || off >= LENGTH[kind] || (day + 3) % 7 > 4 || CLOSED[kind].has(day) ? null : { day, off };
 }
+const REGIONS = ['asia', 'asia_eu', 'eu', 'eu_ny', 'ny', 'none', 'weekend'], PROGRESS = [0, 0, 0, 1, 2, 3, 0];
+function londonOffset(ts) {
+  const y = new Date(ts).getUTCFullYear(), sunday = m => { const d = Date.UTC(y, m + 1, 0); return d - new Date(d).getUTCDay() * DAY + HOUR };
+  return ts >= sunday(2) && ts < sunday(9) ? HOUR : 0;
+}
+/* Which stock markets are open at `ts`, as an index into REGIONS. Exchange holidays are ignored. */
+function region(ts) {
+  if ((Math.floor(ts / DAY) + 3) % 7 > 4) return 6;
+  const lon = (ts + londonOffset(ts)) % DAY, ny = (ts + nyOffset(ts)) % DAY;
+  const a = ts % DAY < 8 * HOUR, e = lon >= 8 * HOUR && lon < 16.5 * HOUR, n = ny >= 9.5 * HOUR && ny < 16 * HOUR;
+  return a ? (e ? 1 : 0) : e ? (n ? 3 : 2) : n ? 4 : 5;
+}
+/* Region at the middle of the candle that contains `ts` */
+function candleRegion(ts, kind, tf) {
+  const { off } = session(ts, kind), step = TF[tf], from = Math.floor(off / step) * step;
+  return region(ts - off + (from + Math.min(from + step, LENGTH[kind])) / 2);
+}
+/* First moment at or after `ts` (a quarter hour) inside trading hours */
+function nextOpen(ts, kind) { while (!session(ts, kind)) ts += 15 * MIN; return ts }
 /* bars: [ts,o,h,l,c] ascending, any step that divides the timeframe */
 function candles(bars, kind, tf) {
   const step = TF[tf], out = []; let key = null, k;
@@ -91,6 +110,6 @@ function closing(table, move, usual, part) {
   const i = table.findIndex(x => x[0] > u), a = table[i - 1], b = table[i], w = (u - a[0]) / (b[0] - a[0]);
   return { p: a[1] + w * (b[1] - a[1]), r: a[2] + w * (b[2] - a[2]) };
 }
-const api = { TF, TFS, LENGTH, HOUR, MIN, DAY, session, candles, shape, describe, state, features, predict, digit, clip, closing };
+const api = { TF, TFS, LENGTH, HOUR, MIN, DAY, REGIONS, PROGRESS, region, candleRegion, nextOpen, session, candles, shape, describe, state, features, predict, digit, clip, closing };
 if (typeof module != 'undefined') module.exports = api; else root.KCore = api;
 })(this);

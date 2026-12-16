@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <title>使用說明：K 線機率</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600&family=Noto+Sans+TC:wght@400;600&display=swap">
@@ -32,7 +33,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 @media(max-width:700px){.in{padding-inline:16px}figure img{max-width:none;width:820px}figure img.ph{width:auto;max-width:100%}section{padding-top:44px}.new{padding-inline:16px}}
 </style></head><body>
 <div class="top"><div class="in"><strong>使用說明</strong><a href="index.html">回到 K 線機率</a></div></div>
-<div class="in page"><nav class="toc" aria-label="目錄"><a href="#start">開啟和關閉</a><a href="#new">新版改了什麼</a><a href="#live">即時</a><a href="#strategy">策略</a><a href="#check">驗證</a><a href="#stats">統計</a><a class="sub" href="#streaks">連續</a><a class="sub" href="#shapes">型態</a><a class="sub" href="#combos">跨時間軸</a><a class="sub" href="#sessions">時段</a><a class="sub" href="#forming">這根</a><a href="#data">資料</a><a href="#help">看到這些訊息怎麼辦</a><a href="#words">名詞</a></nav>
+<div class="in page"><nav class="toc" aria-label="目錄"><a href="#start">開啟和關閉</a><a href="#cloud">雲端版</a><a href="#new">新版改了什麼</a><a href="#live">即時</a><a href="#strategy">策略</a><a href="#check">驗證</a><a href="#stats">統計</a><a class="sub" href="#streaks">連續</a><a class="sub" href="#shapes">型態</a><a class="sub" href="#combos">跨時間軸</a><a class="sub" href="#sessions">時段</a><a class="sub" href="#forming">這根</a><a href="#data">資料</a><a href="#help">看到這些訊息怎麼辦</a><a href="#words">名詞</a></nav>
 <main><h1>怎麼看 K 線機率</h1><p class="note">圖上的橘色編號對應下面的說明。截圖時間是 2026 年 12 月 16 日晚上（台灣時間），你看到的數字會不同。頁面上方有五個分頁：即時、策略、驗證、統計、資料，下面依同樣的順序說明。</p>
 
 <section id="start"><h2>開啟和關閉</h2>
@@ -41,6 +42,14 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <li>不用時關掉黑色視窗就會停止。電腦重開機後，要再雙擊一次 <code>start.bat</code>。</li>
 <li><b>程式更新後</b>，要先關掉黑色視窗，再雙擊一次 <code>start.bat</code>，新版才會開始跑。</li></ol>
 <p>每天第一次開啟時會多做一次完整檢查（重新訓練模型），要等幾分鐘統計才會更新。這段時間報價和即時機率照常顯示。</p></section>
+
+<section id="cloud"><h2>不開電腦也能看：雲端版</h2>
+<p>同一個頁面也放在 GitHub 上：<a href="https://marcuschen1029.github.io/tradingStuff/">marcuschen1029.github.io/tradingStuff</a>。手機和別台電腦都能開，不需要 <code>start.bat</code>。</p>
+<ul><li>GitHub 上的排程每 15 分鐘跑一次：更新統計，並記下每一根的開盤預測。這台電腦關著也照常記。</li>
+<li>雲端版的實際紀錄是另外一份，從雲端版上線那一刻開始。這台電腦用 <code>start.bat</code> 記的紀錄留在這台電腦上，兩份不會合併。</li>
+<li>GitHub 的排程有時會晚幾分鐘，偶爾漏跑一次。晚了的那幾根算在「晚記下的」，漏掉的不會補。</li>
+<li>這個網址是公開的，知道網址的人都能開；頁面已要求搜尋引擎不要收錄。上面只有行情統計和預測紀錄，沒有帳號或交易資料。</li>
+<li>要停掉雲端版：到 GitHub 專案的 Actions 分頁，選 candle-cloud，按 Disable workflow；要恢復就按 Enable workflow。</li></ul></section>
 
 <section id="new"><div class="new"><h2>新版改了什麼</h2><ul>
 <li><b>每一格有三個數字</b>：<b>這根開盤預測</b>（這根開始時就算好，整根不變，實際紀錄記的就是它）、<b>這根現在</b>（這根最後收綠的機率，跟著價格變）、<b>下一根暫估</b>（把這根當成現在就收盤來算，收盤前會一直變）。</li>
@@ -157,6 +166,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 
 <section id="help"><h2>看到這些訊息怎麼辦</h2><div class="scroll"><table><thead><tr><th>畫面上寫</th><th>意思和做法</th></tr></thead><tbody>
 <tr><td>自動更新沒有在跑，請用 start.bat 開啟</td><td>更新器關掉了，或電腦睡眠過。雙擊 <code>start.bat</code>，幾分鐘內會恢復。</td></tr>
+<tr><td>雲端的更新晚了：GitHub 的排程每 15 分鐘跑一次，有時會延遲或漏跑</td><td>只在雲端版出現。通常下一次排程就會恢復，不用做什麼。持續好幾個小時的話，到 GitHub 專案的 Actions 分頁，看 candle-cloud 有沒有失敗或被停用。</td></tr>
 <tr><td>資料是舊版更新器寫的</td><td>程式更新了，但還是舊的更新器在跑。關掉黑色視窗，再雙擊一次 <code>start.bat</code>。</td></tr>
 <tr><td>找不到 bars.js，即時表沒有起點</td><td>還沒有跑過任何一次更新。用 <code>start.bat</code> 開啟，等第一次更新跑完後重新整理頁面。</td></tr>
 <tr><td>推送中斷，每 15 秒向 OKX 補一次</td><td>和 OKX 的即時連線斷了，頁面會自己重連，不用處理。</td></tr>

@@ -14,6 +14,11 @@ and takes a few minutes; after that it only catches up.
 again. Until then the old updater keeps running and writes the old statistics. The first
 start after an update redoes the daily check, so the statistics take a few minutes.
 
+**Without the laptop:** GitHub runs the same update every 15 minutes, keeps its own
+prediction record in the branch `cloud-data` and puts the page at
+<https://marcuschen1029.github.io/tradingStuff/>. That address is public: anyone who has it
+can open the page. `CLOUD.md` says how it runs, what it costs and how to stop it.
+
 | What | How often |
 |---|---|
 | Prices and the live odds | pushed by OKX, redrawn up to four times a second |
@@ -39,13 +44,14 @@ current one closes.
 | File | Job |
 |---|---|
 | `markets.json` | The ten markets, their OKX and Yahoo symbols, and trading hours |
-| `start.bat`, `update.py` | Open the page and keep the statistics current; one line per cycle in `data/update.log` |
+| `start.bat`, `update.py` | Open the page and keep the statistics current; one line per cycle in `data/update.log`. `update.py --once [--wait-max SECONDS]` runs a single cycle and exits |
 | `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (two to nearly three years) |
 | `stats.py` | Candles, shapes, patterns, streaks, timeframe combinations |
 | `analyze.py` | Tables, luck checks, the model and its validation, `web/stats.js`. Running it alone redoes everything |
 | `strategy.py` | Backtests of simple trades along the model's walk-forward predictions (`D.strategy`) |
-| `record.py` | Writes every prediction to `data/predictions.db` about a minute after its candle opens and scores it after the close |
-| `test_*.py` | Tests: `test_core`, `test_stats`, `test_analyze`, `test_record`, `test_strategy`, `test_fixes` (downloads, the log, forming tables, holidays) |
+| `record.py` | Writes every prediction to `data/predictions.db` about a minute after its candle opens and scores it after the close. `record.py export DIR` and `record.py import DIR` turn the record into one file a day (`YYYY/MM/DD.csv`) and back |
+| `CLOUD.md`, `../.github/workflows/candle-cloud.yml`, `requirements-cloud.txt` | The same update on GitHub every 15 minutes: one `update.py --once` cycle, the record kept as day files in the branch `cloud-data`, the page on GitHub Pages |
+| `test_*.py` | Tests: `test_core`, `test_stats`, `test_analyze`, `test_record`, `test_strategy`, `test_fixes` (downloads, the log, forming tables, holidays), `test_cloud` (the single timed cycle, the day files, the cloud mark) |
 | `FIELDS.md` | Every field of `web/stats.js` and `web/record.js` |
 | `web/index.html` | The page. Scripts load in this order: `stats`, `bars`, `record`, `core`, `chance`, `ui`, `live`, `views`, `check`, `strat`, `app` (`.js`); `check.css` and `strat.css` style the 驗證 and 策略 additions |
 | `web/core.js` | The same candle code for the browser; `test_core.py` checks it matches `stats.py` |
@@ -53,10 +59,11 @@ current one closes.
 | `tools/guide_shots.js` | Makes the guide's pictures |
 
 `web/stats.js`, `bars.js`, `record.js`, `version.js` and `data/` are generated and not in git,
-so `data/predictions.db` is the only copy of the prediction record.
+so `data/predictions.db` is the only copy of the laptop's prediction record. The record GitHub
+keeps is a separate one (branch `cloud-data`); neither is copied into the other.
 
 Tests: `python -m pytest` in `candle-stats` (the comparison with `core.js` needs node and
-`data/`). On 2026-12-16 all 80 pass in about 45 seconds.
+`data/`). On 2026-12-17 all 113 pass in about 55 seconds.
 
 ## Trading sessions
 

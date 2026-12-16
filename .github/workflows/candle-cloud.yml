@@ -1,0 +1,212 @@
+# candle-stats on GitHub: one prediction cycle per quarter hour, logged to a branch, page on Pages.
+# What runs where and how to stop it: candle-stats/CLOUD.md.
+name: candle-cloud
+
+on:
+  schedule:
+    - cron: '10,25,40,55 * * * *'   # 5 minutes before each quarter hour; update.py waits for it
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: candle-cloud-${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
+  cancel-in-progress: false
+
+env:
+  # Live only on main. Any other ref, whatever the trigger, is a test run with its own log branch.
+  MODE: ${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
+  LOG_BRANCH: ${{ github.ref == 'refs/heads/main' && 'cloud-data' || 'cloud-data-test' }}
+  WAIT_MAX: ${{ github.ref == 'refs/heads/main' && '420' || '600' }}
+  PYTHONUNBUFFERED: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Note the start
+        id: start
+        env:
+          CRON: ${{ github.event.schedule }}   # empty unless started by the schedule
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          echo "at=$now" >> "$GITHUB_OUTPUT"
+          # the slot: the latest cron minute at or before now (default = the cron line above)
+          mins="${CRON:-10,25,40,55 * * * *}"; mins="${mins%% *}"; hour=$(( now / 3600 * 3600 ))
+          slot=""; for m in ${mins//,/ }; do slot=$(( hour - 3600 + 10#$m * 60 )); done
+          for m in ${mins//,/ }; do s=$(( hour + 10#$m * 60 )); if [ "$s" -le "$now" ]; then slot=$s; fi; done
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" != live ] && [ "$LOG_BRANCH" = cloud-data ]; then
+            echo "A test run may not write cloud-data."; exit 1
+          fi
+
+      # 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: candle-stats/requirements-cloud.txt
+      - run: pip install -r candle-stats/requirements-cloud.txt
+
+      # 2
+      - name: Restore the candle data
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: candle-stats/data
+          key: candle-data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: candle-data-
+      - name: Drop the cached log
+        id: before
+        working-directory: candle-stats
+        run: |
+          set -euo pipefail
+          rm -f data/predictions.db*   # the log comes from the log branch, never from the cache
+          echo "slow=$(sha256sum data/slow.json 2>/dev/null | cut -c1-64 || true)" >> "$GITHUB_OUTPUT"
+
+      # 3
+      - name: Get the log branch into cloud/
+        run: |
+          set -euo pipefail
+          # ls-remote exits 2 when the branch does not exist; any other failure stops the run
+          if git ls-remote --exit-code --heads origin "$LOG_BRANCH" > /dev/null; then
+            git fetch --depth 1 origin "+refs/heads/$LOG_BRANCH:refs/remotes/origin/$LOG_BRANCH"
+            git worktree add -B "$LOG_BRANCH" cloud "origin/$LOG_BRANCH"
+          else
+            rc=$?
+            [ "$rc" -eq 2 ] || exit "$rc"
+            git worktree add --orphan -b "$LOG_BRANCH" cloud
+            if [ "$MODE" = live ]; then what="The prediction log"; else what="A TEST copy of the prediction log"; fi
+            printf '%s\n' "# $LOG_BRANCH" "" \
+              "$what of candle-stats, written by the candle-cloud workflow every 15 minutes." \
+              "log/YYYY/MM/DD.csv holds one row per prediction whose candle opened on that UTC day." \
+              "A row is added only while its candle is open and never changes, except that o and c" \
+              "are filled in once after the close. Written by the workflow only; see candle-stats/CLOUD.md." \
+              > cloud/README.md
+          fi
+          git -C cloud log --oneline -1 || echo "new branch $LOG_BRANCH"
+
+      # 4
+      - name: Read the log into the database
+        id: import
+        working-directory: candle-stats
+        run: python record.py import ../cloud/log
+
+      # 5
+      - name: One cycle
+        id: cycle
+        working-directory: candle-stats
+        env:
+          CANDLE_CLOUD: '1'
+        run: |
+          set -euo pipefail
+          t0=$(date -u +%s)
+          status=0
+          python update.py --once --wait-max "$WAIT_MAX" 2>&1 | tee "$RUNNER_TEMP/cycle.txt" || status=$?
+          t1=$(date -u +%s)
+          # the wait as update.py itself reports it: "once: waiting 412.0 s, until ..." (no such line: no wait)
+          wait=$(sed -n 's/^once: waiting \([0-9.]*\) s.*/\1/p' "$RUNNER_TEMP/cycle.txt" | head -n 1)
+          wait=${wait:-0}
+          echo "wait=$wait" >> "$GITHUB_OUTPUT"
+          echo "took=$(awk -v a="$t0" -v b="$t1" -v w="$wait" 'BEGIN { printf "%.0f", b - a - w }')" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      # 6: also after a failed cycle, so rows written before the failure are kept
+      - name: Write the log files
+        id: export
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        working-directory: candle-stats
+        run: |
+          set -euo pipefail
+          python record.py export ../cloud/log | tee "$RUNNER_TEMP/export.txt"
+          echo "line=$(grep '^export:' "$RUNNER_TEMP/export.txt" | tail -n 1 || true)" >> "$GITHUB_OUTPUT"
+
+      # 7
+      - name: Commit and push the log
+        if: ${{ !cancelled() && steps.export.outcome == 'success' }}
+        env:
+          LINE: ${{ steps.export.outputs.line }}
+        run: |
+          set -euo pipefail
+          git -C cloud add -A
+          if git -C cloud diff --cached --quiet; then echo "Log unchanged, nothing to commit."; exit 0; fi
+          git -C cloud -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "log $(date -u +%Y-%m-%dT%H:%M:%SZ): $LINE"
+          # push from the main checkout: actions/checkout left its credentials there, not in cloud/
+          git push origin "refs/heads/$LOG_BRANCH:refs/heads/$LOG_BRANCH"
+          git -C cloud log --oneline -1
+
+      # 8
+      - name: Hash slow.json
+        id: after
+        working-directory: candle-stats
+        run: echo "slow=$(sha256sum data/slow.json 2>/dev/null | cut -c1-64 || true)" >> "$GITHUB_OUTPUT"
+      - name: Save the candle data
+        if: steps.restore.outputs.cache-matched-key == '' || steps.before.outputs.slow != steps.after.outputs.slow
+        uses: actions/cache/save@v6
+        with:
+          path: candle-stats/data
+          key: candle-data-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # 9
+      - name: Upload the page
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: candle-stats/web
+
+      - name: Summary
+        if: always()
+        env:
+          EVENT: ${{ github.event_name }}
+          AT: ${{ steps.start.outputs.at }}
+          SLOT: ${{ steps.start.outputs.slot }}
+          WAITED: ${{ steps.cycle.outputs.wait }}
+          TOOK: ${{ steps.cycle.outputs.took }}
+          LINE: ${{ steps.export.outputs.line }}
+        run: |
+          set -uo pipefail
+          t() { if [ -n "$1" ]; then date -u -d "@$1" '+%Y-%m-%d %H:%M:%S UTC'; else echo '-'; fi; }
+          late='-'
+          if [ -n "$AT" ] && [ -n "$SLOT" ]; then late="$(( AT - SLOT )) s after the slot"; fi
+          if [ "$EVENT" != schedule ]; then late="$late (started by $EVENT, not by the cron)"; fi
+          {
+            echo "### candle-cloud: $MODE run, log branch \`$LOG_BRANCH\`"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| cron slot | $(t "$SLOT") |"
+            echo "| started | $(t "$AT"), $late |"
+            echo "| waited | ${WAITED:--} s |"
+            echo "| cycle | ${TOOK:--} s |"
+            echo "| export | ${LINE:--} |"
+            if [ -s "$RUNNER_TEMP/cycle.txt" ]; then
+              echo ""; echo '```'; tail -n 5 "$RUNNER_TEMP/cycle.txt"; echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: record
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <title>K 線機率</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600&family=Noto+Sans+TC:wght@400;600&display=swap">
@@ -177,7 +178,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <p class="note" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆。</p>
 <h3 id="rech" style="margin-top:28px"></h3><div class="scroll cap"><table class="rows" id="recall"></table></div>
 <h3 id="recl" style="margin-top:28px"></h3><div class="scroll cap"><table class="rows" id="reclog"></table></div></div>
-<p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。</p></div>
+<p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。<span id="recgap">start.bat 的視窗關著時不會記，也不會事後補。</span></p></div>
 <div class="group" id="luckg"><h2>多少是運氣</h2><p class="lead">假如過去完全沒有規律，每個期間也會有幾格碰巧達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></section>
 
 <section id="stats" hidden><p class="lead" id="scope"></p>
@@ -201,7 +202,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <div class="group"><h2>標的和資料</h2><div class="scroll cap"><table class="rows" id="mkts"></table></div></div>
 <div class="group"><h2>怎麼讀這些數字</h2><ul>
 <li>15 分 K 來自 OKX 永續合約，從上市日算起；1 小時以上來自 Yahoo 的期貨或股票，兩年多到將近三年（天數見上表）；比特幣全部用 OKX。</li>
-<li>報價由 OKX 即時推送；統計在每根 15 分 K 收完後重算，模型和驗證每天重算一次，前提是用 start.bat 開啟。</li>
+<li>報價由 OKX 即時推送；統計在每根 15 分 K 收完後重算，模型和驗證每天重算一次，<span id="runby">前提是用 start.bat 開啟</span>。</li>
 <li id="srcnote">比特幣的模型全部用 OKX 的 K 線訓練；其他 9 個標的的 1 小時、4 小時和日線模型用 Yahoo 的價格訓練，即時看的卻是 OKX 的價格，所以從不當成訊號。</li>
 <li id="cedge"></li>
 <li>統計頁的報酬沒有扣手續費、滑價和資金費率；策略頁會寫明。這是過去的統計，不是投資建議。</li></ul></div>

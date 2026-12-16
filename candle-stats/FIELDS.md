@@ -93,6 +93,7 @@ when the price trades through it. A "mark" is a chance at least 5 points from 50
 | `forming[7/15/30]` | as before | each row pulled toward the 全部 table (`progress`): 200 cases at its chance and return for the row's u | |
 | `forming[*]`, `progress` | as before | first and last row get 20 cases at the next row's rate (no 0% / 100%); open-ended end rows sit at the median u of their cases; the candles column (index 4) of a joined row counts each candle once | |
 | `corr` | as before | each pair uses returns between consecutive days on which both markets have a close | |
+| `cloud` | `true`, or absent | present only in the copy GitHub keeps current (`CANDLE_CLOUD=1`, see `CLOUD.md`). The page then words its notes about updating for a schedule instead of `start.bat`, checks for new files every 60 s instead of 10, and warns about a quiet record after 40 minutes instead of 20 | `true` |
 
 Other top-level keys, unchanged in shape: `end, windows, regions, markets, win, inside, range, handoff, forming,
 progress, checked, walk, rules, model, corr, code, built`.
@@ -102,7 +103,7 @@ progress, checked, walk, rules, model, corr, code, built`.
 | field | type | meaning | example |
 |---|---|---|---|
 | `since` | ms UTC | first row of the log | |
-| `written` | ms UTC | when record.step last wrote the log successfully. record.js is only rewritten after a successful write, so an old value means the log has stopped (warn if older than about 20 minutes) | `1797417933053` |
+| `written` | ms UTC | when record.step last wrote the log successfully. record.js is only rewritten after a successful write, so an old value means the log has stopped (warn if older than about 20 minutes; 40 on the GitHub copy) | `1797417933053` |
 | `groups` | array | counts only rows written at most 120 s after the open (a row may also be written up to 20 minutes before the open): [market, timeframe, session, signal, marked, candles, right, right if the odds are exact, return, flat]. signal 1 = counted under 通過驗證 on the page; marked 1 = counted under 有訊號 (訊號). Empty while nothing is scored | `["BTC", "15m", 3, 0, 0, 1, 1, 0.5, 1.2, 0]` |
 | `late` | `[rows, scored candles that moved, right]` | rows written more than 120 s after their candle opened (after a restart or a missed cycle); not in `groups` | `[67, 28, 13]` |
 | `last` | array of 8-item rows: [market, timeframe, open, close, session (-1 = not split), signal, chance, colour (null = not closed yet, 0 = flat)] | newest predictions, late rows included | `["BTC", "15m", open, close, 3, 0, 0.4993, null]` |

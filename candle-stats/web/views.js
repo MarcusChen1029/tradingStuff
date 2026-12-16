@@ -312,7 +312,7 @@ function drawRecord() {
   const R = window.KRECORD, { mk, tf } = st;
   $('recbody').hidden = !R?.since;
   if (!R?.since) {
-    put($('recn'), '還沒有紀錄。關掉 start.bat 的視窗再重新開啟，下一次更新就會開始記。');
+    put($('recn'), CLOUD() ? '還沒有紀錄。雲端每 15 分鐘記一次，下一根 K 開始時會記下第一筆。' : '還沒有紀錄。關掉 start.bat 的視窗再重新開啟，下一次更新就會開始記。');
     return;
   }
   // groups: [market, timeframe, session, signal, marked, candles, right, right if the odds are exact, return, flat]
@@ -320,7 +320,7 @@ function drawRecord() {
   const sum = f => mine.filter(f).reduce((z, g) => ({ n: z.n + g[5], g: z.g + g[6], e: z.e + g[7], r: z.r + g[8] }), { n: 0, g: 0, e: 0, r: 0 });
   const done = sum(() => true);
   put($('recn'), `${when(R.since)} 起，${mname(mk)}已對完 <strong>${num(done.n)}</strong> 筆（「全部」期間的模型）。` +
-    (R.kept != null && R.kept < .995 ? `15 分 K 記到 ${Math.floor(R.kept * 100)}%，其餘是更新器沒開時。` : ''));
+    (R.kept != null && R.kept < .995 ? `15 分 K 記到 ${Math.floor(R.kept * 100)}%，其餘是${CLOUD() ? ' GitHub 的排程晚了或漏跑時' : '更新器沒開時'}。` : ''));
   const md = D.model[mk == 'BTC' ? 'BTC' : 'rest'][tf];
   const byRegion = s => {
     const items = bySession(tf) ? RG.map((t, i) => [t, sum(g => g[1] == tf && g[3] == s && g[2] == i)]).filter(x => x[1].n) : [];

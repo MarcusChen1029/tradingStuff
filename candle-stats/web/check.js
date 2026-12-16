@@ -3,7 +3,8 @@
    drawDataMore() after drawCheck() and drawData(). Reads only stats.js / record.js fields. */
 
 // a stats.js from an updater older than this page has no per-session results
-const OLDDATA = '資料是舊版更新器寫的，還沒有分時段的驗證。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。';
+const OLDDATA = () => CLOUD() ? '雲端這份資料沒有分時段的驗證，等下一次排程更新（每 15 分鐘一次）。' :
+  '資料是舊版更新器寫的，還沒有分時段的驗證。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。';
 const passing = () => ['BTC', 'rest'].flatMap(g => TFS.filter(t => D.model[g][t].useful).map(t => [g, t]));
 const allModels = () => ['BTC', 'rest'].flatMap(g => TFS.map(t => [g, t]));
 const mdl = ([g, t]) => D.model[g][t];
@@ -27,7 +28,7 @@ function bothTests(c) {
 }
 function sessionTable([g, t]) {
   const md = D.model[g][t], ss = md.sessions || [], c = md.check, r9 = c.recent90 || {};
-  if (!ss.length) return `<div><h3>${modelName([g, t])}</h3><p class="empty">${OLDDATA}</p></div>`;
+  if (!ss.length) return `<div><h3>${modelName([g, t])}</h3><p class="empty">${OLDDATA()}</p></div>`;
   const verdict = s => s.pass ? '<strong>通過驗證</strong>' : s.auc == null ? '<span class="soft">樣本太少</span>' : '<span class="soft">沒有通過</span>';
   const rows = ss.map((s, i) => ({
     cls: few(s.marks?.n ?? 0),
@@ -64,7 +65,7 @@ function drawModelHow() {
   put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；訊號是離 50% 至少 5 個百分點的機率。</p>` +
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
       !split.length ? '<p class="empty">目前通過驗證的只有 4 小時或日線的模型，它們不分時段，所以沒有分時段的表。</p>' :
-        !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA}</p>` :
+        !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA()}</p>` :
           `<div class="two half">${split.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。` +
           (split.some(m => mdl(m).check.recent90) ? '最近 90 天那一列用同樣兩項標準（排序、機率準度）只看最近 90 天；資料短，比較難達標。「通過驗證」是照全部期間判的，不會因為這一列改變。' : '') +
           (split.length < ok.length ? '4 小時和日線的模型不分時段，所以不在表裡。' : '') + '</p>'));
@@ -77,13 +78,15 @@ function drawRecLate() {
   const parts = [];
   if (R.written) {
     const ago = Date.now() - R.written;
-    parts.push(`紀錄最後寫入：${when(R.written)}（${left(ago).replace(/ \d+ 秒$/, '')}前）。` + (ago > 20 * K.MIN ? '<strong>超過 20 分鐘沒寫入，更新器可能停了。</strong>' : ''));
+    // the copy on GitHub is one late run away from 30 minutes, so it warns at 40, like the status line of 即時
+    const quiet = CLOUD() ? ago > 40 * K.MIN && '超過 40 分鐘沒寫入，GitHub 的排程可能晚了或漏跑。' : ago > 20 * K.MIN && '超過 20 分鐘沒寫入，更新器可能停了。';
+    parts.push(`紀錄最後寫入：${when(R.written)}（${left(ago).replace(/ \d+ 秒$/, '')}前）。` + (quiet ? `<strong>${quiet}</strong>` : ''));
   }
   // a record.js from before the late split has no `late`, and its groups still hold the late rows
   if (!Array.isArray(R.late)) parts.push('這份紀錄沒有分開晚記下的筆數。');
   else {
     const [n, done, right] = R.late;
-    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（更新器剛重開或漏跑，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
+    parts.push('下面只算 K 線開始兩分鐘內記下的；' + (n ? `另有 ${num(n)} 筆晚記下的（${CLOUD() ? 'GitHub 的排程晚了' : '更新器剛重開或漏跑'}，全部標的合計）${done ? `，已對完 ${num(done)} 筆，猜對 ${pc(right / done)}` : ''}。` : '目前沒有晚記下的。'));
   }
   put(el, parts.join(''));
 }

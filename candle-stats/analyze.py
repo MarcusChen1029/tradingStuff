@@ -612,6 +612,12 @@ def swap(path, text):
     raise PermissionError(path.name)
 
 
+def stamp(built):
+    """The last fields of stats.js. cloud: the copy GitHub keeps current (CANDLE_CLOUD=1), so the page
+    can word its notes about old data for it."""
+    return dict(built=built) | (dict(cloud=True) if os.environ.get("CANDLE_CLOUD") == "1" else {})
+
+
 def run(force=False):
     """Refresh web/stats.js. The slow part runs once per UTC day, after the tables are out."""
     asof = int(time.time() * 1000)             # the bars read below all closed before this
@@ -640,7 +646,7 @@ def run(force=False):
                 print("predictions not recorded:", type(e).__name__, e, flush=True)
                 recorded["log"] = f"{type(e).__name__}: {e}"
         shown = tables | dict(forming=shrink(tables["forming"], checks["progress"]))
-        write("stats.js", "window.KSTATS=" + json.dumps(shown | checks | dict(built=built), separators=(",", ":"), ensure_ascii=False))
+        write("stats.js", "window.KSTATS=" + json.dumps(shown | checks | stamp(built), separators=(",", ":"), ensure_ascii=False))
         write("version.js", f"window.KVERSION={built}")
 
     if old:

@@ -3,11 +3,16 @@
 data/predictions.db has one row per market, timeframe and candle. A row is added only while the
 candle is still open and never changes after that, except to fill in how the candle closed.
 Candles that came and went while the updater was off stay missing: nothing is added later.
+
+`python record.py export DIR` / `import DIR` copy the log to and from day files DIR/YYYY/MM/DD.csv,
+the form the cloud copy keeps it in on a git branch.
 """
 import ast
 import json
+import os
 import re
 import sqlite3
+import sys
 import time
 from contextlib import closing
 from pathlib import Path
@@ -128,3 +133,167 @@ def summary(con, now):
     first, end, n = con.execute("SELECT min(open), max(open), count(*) FROM prediction WHERE market='BTC' AND tf='15m'").fetchone()
     since, = con.execute("SELECT min(made) FROM prediction").fetchone()
     return dict(since=since, kept=n / ((end - first) / S.M15 + 1) if n else None, groups=groups, last=last, late=list(late))
+
+
+HEAD = "market,tf,open,close,made,region,signal,model,usual,o,c"
+COLS = HEAD.split(",")
+INTS = {"open", "close", "made", "region", "signal"}
+FIXED = ("close", "made", "region", "signal", "model", "usual")   # never change once written
+NUMBER = re.compile(r"-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?|-?inf|nan")
+DAYFILE = "[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9].csv"
+
+
+class Refused(Exception):
+    """Export stopped: the day files hold rows the database lost or changed."""
+
+
+class Malformed(Exception):
+    """A day file is not in the form export writes."""
+
+
+def cell(col, v):
+    """Text of one value; repr() gives the shortest text that reads back as the same float."""
+    return "" if v is None else v if col in ("market", "tf") else str(int(v)) if col in INTS else repr(float(v))
+
+
+def day(open_):
+    return time.strftime("%Y/%m/%d.csv", time.gmtime(open_ // 1000))
+
+
+def day_files(folder):
+    return sorted(Path(folder).glob(DAYFILE)) if Path(folder).is_dir() else []
+
+
+def read_day(path):
+    """Rows of one day file as tuples in COLS order, every value checked for its type."""
+    try:
+        lines = path.read_bytes().decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        raise Malformed(f"{path}: not UTF-8")
+    if lines[0] != HEAD:
+        raise Malformed(f"{path} line 1: the header is not {HEAD}")
+    if lines[-1] != "":
+        raise Malformed(f"{path} line {len(lines)}: no line end after the last row")
+    rows = []
+    for n, line in enumerate(lines[1:-1], 2):
+        f = line.split(",")
+        if len(f) != len(COLS):
+            raise Malformed(f"{path} line {n}: {len(f)} columns, not {len(COLS)}")
+        row = []
+        for col, v in zip(COLS, f):
+            if col in ("market", "tf"):
+                ok = v != ""
+            elif col in INTS:
+                ok = re.fullmatch(r"-?\d+", v)
+            else:                              # model, o and c are empty while unknown
+                ok = NUMBER.fullmatch(v) or v == "" and col != "usual"
+            if not ok:
+                raise Malformed(f"{path} line {n}: {col} is {v!r}")
+            row.append(v if col in ("market", "tf") else int(v) if col in INTS else float(v) if v else None)
+        rows.append(tuple(row))
+    return rows
+
+
+def logged():
+    """Every row of the database, sorted the way the day files are."""
+    if not DB.exists():
+        return []
+    with closing(sqlite3.connect(DB)) as con:
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE name='prediction'").fetchone():
+            return []
+        rows = con.execute(f"SELECT {HEAD} FROM prediction").fetchall()
+    return sorted(rows, key=lambda r: (r[2], r[0], r[1]))
+
+
+def export(folder):
+    """Write the log as day files; only the days whose text changes are rewritten.
+
+    The files are the published log and may only grow: when one holds a row the database lost or
+    changed (other than a score filled in), nothing is written. -> (files, rows, new, newly scored)"""
+    folder = Path(folder)
+    rows = logged()
+    have = {r[:3]: r for r in rows}
+    old, bad = {}, []
+    for path in day_files(folder):
+        for r in read_day(path):
+            old[r[:3]] = r
+            now = have.get(r[:3])
+            where = f"{path.relative_to(folder).as_posix()} {' '.join(map(str, r[:3]))}"
+            if now is None:
+                bad.append(f"{where}: missing from the database")
+                continue
+            moved = [c for i, c in enumerate(COLS) if c in FIXED and cell(c, r[i]) != cell(c, now[i])
+                     or c in ("o", "c") and r[i] is not None and cell(c, r[i]) != cell(c, now[i])]
+            if moved:
+                bad.append(f"{where}: {', '.join(moved)} changed")
+    if bad:
+        raise Refused("\n".join([f"{len(bad)} rows of the day files would be lost or changed; nothing written"]
+                                + ["  " + b for b in bad[:20]] + (["  ..."] if len(bad) > 20 else [])))
+    days = {}
+    for r in rows:
+        days.setdefault(day(r[2]), []).append(",".join(cell(c, v) for c, v in zip(COLS, r)))
+    written = 0
+    for name, lines in days.items():
+        path, text = folder / name, "\n".join([HEAD, *lines, ""]).encode("utf-8")
+        if path.exists() and path.read_bytes() == text:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_bytes(text)
+        os.replace(tmp, path)
+        written += 1
+    scored = sum(r[-1] is None and have[k][-1] is not None for k, r in old.items())
+    return written, len(rows), len(have.keys() - old.keys()), scored
+
+
+def import_(folder):
+    """Add the rows of the day files that the database lacks, and fill in scores it lacks.
+
+    Nothing else of a row already there changes; one that differs is counted as a conflict and left
+    alone. Every file is read and checked before the database is touched; all of it is one
+    transaction. -> (rows read, added, scores filled, conflicts), None when there is nothing to read."""
+    files = day_files(folder)
+    if not files:
+        return None
+    rows = [r for path in files for r in read_day(path)]
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    added = filled = clash = 0
+    with closing(sqlite3.connect(DB)) as con, con:
+        con.execute(TABLE)
+        for r in rows:
+            now = con.execute(f"SELECT {HEAD} FROM prediction WHERE market=? AND tf=? AND open=?", r[:3]).fetchone()
+            if now is None:
+                con.execute("INSERT INTO prediction VALUES (?,?,?,?,?,?,?,?,?,?,?)", r)
+                added += 1
+            elif any(cell(c, r[i]) != cell(c, now[i]) for i, c in enumerate(COLS) if c in FIXED):
+                clash += 1
+            elif now[-1] is None and r[-1] is not None:
+                con.execute("UPDATE prediction SET o=?, c=? WHERE market=? AND tf=? AND open=?", (*r[-2:], *r[:3]))
+                filled += 1
+    return len(rows), added, filled, clash
+
+
+def main(argv):
+    """0: done; 2: wrong use; 3: export refused, the log would shrink; 4: a malformed day file."""
+    if len(argv) != 2 or argv[0] not in ("export", "import"):
+        print("usage: python record.py export|import DIR", file=sys.stderr)
+        return 2
+    what, folder = argv
+    try:
+        if what == "export":
+            print("export: %d files written, %d rows in the log, %d new, %d newly scored" % export(folder), flush=True)
+        else:
+            got = import_(folder)
+            print("import: nothing to read" if got is None else
+                  "import: %d rows read, %d added, %d scores filled, %d conflicts" % got, flush=True)
+    except Refused as e:
+        print(f"export: refused, {e}", flush=True)
+        return 3
+    except Malformed as e:
+        print(f"{what}: malformed day file, nothing changed: {e}", flush=True)
+        return 4
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

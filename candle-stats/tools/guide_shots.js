@@ -11,8 +11,8 @@
    --no-html   do not rewrite the width/height attributes of the <img> tags in web/guide.html
 
    Needs playwright-core and Google Chrome (channel "chrome"). playwright-core is not a dependency of the
-   project: install it next to this script (npm install --prefix tools playwright-core) or point NODE_PATH
-   at a node_modules folder that has it.
+   project: install it outside the repo (npm install --prefix "%TEMP%\pw" playwright-core) and point NODE_PATH
+   at that node_modules folder (see README).
 
    Every callout is drawn from an element selector: a box around the element(s) and a numbered badge.
    Numbers follow the order of the marks, and guide.html's numbered lists follow the same order. */
@@ -23,7 +23,7 @@ let chromium;
 try {
   ({ chromium } = require('playwright-core'));
 } catch (e) {
-  console.error('playwright-core not found: run "npm install --prefix tools playwright-core" or set NODE_PATH (see README).');
+  console.error('playwright-core not found: install it outside the repo and set NODE_PATH to its node_modules (see README).');
   process.exit(2);
 }
 

@@ -555,18 +555,19 @@ function drawMatch(m, r, t, s) {
 
 /* ---- status, the day bar ---- */
 function drawStatus() {
-  if (NOBARS) return put($('stat'), '<i class="dot bad"></i>找不到 bars.js，即時表沒有起點：' + (CLOUD() ? '雲端這次更新沒有寫完，等下一次更新（每 15 分鐘一次）後重新整理這頁。' :
-    '用 start.bat 開啟，等第一次更新跑完後重新整理這頁。'));
   const sts = IDS.map(i => rowState(L[i])), done = sts.filter(x => x != 'loading').length, bad = IDS.filter((i, k) => sts[k] == 'failed' || sts[k] == 'bad');
   const live = pushed() && !bad.length, old = Date.now() - D.end > 40 * K.MIN;
-  put($('stat'), `<i class="dot ${live ? 'ok' : bad.length ? 'bad' : ''}"></i>` + (bad.length == IDS.length ? '連不到 OKX' :
+  // without bars.js the line below still says how old the statistics are, which is usually the cause
+  if (NOBARS) put($('stat'), '<i class="dot bad"></i>找不到 bars.js，即時表沒有起點：' + (CLOUD() ? '雲端這次更新沒有寫完，等下一次更新（每 15 分鐘一次）後重新整理這頁。' :
+    '用 start.bat 開啟，等第一次更新跑完後重新整理這頁。'));
+  else put($('stat'), `<i class="dot ${live ? 'ok' : bad.length ? 'bad' : ''}"></i>` + (bad.length == IDS.length ? '連不到 OKX' :
     done < IDS.length ? `已讀取 ${done} / ${IDS.length} 個標的` :
     `${pushed() ? '報價即時推送中' : '推送中斷，每 15 秒向 OKX 補一次'}${bad.length ? `；讀取失敗：${bad.map(i => M[i].name).join('、')}` : ''}`));
   const before = !D.strategy || !('since15' in D);   // written by an updater older than this page (since15 may be null, never absent)
   // on GitHub nobody can restart anything: say what is known, a late or skipped scheduled run
   const late = CLOUD() ? '，<strong>雲端的更新晚了：GitHub 的排程每 15 分鐘跑一次，有時會延遲或漏跑</strong>' : '，<strong>自動更新沒有在跑，請用 start.bat 開啟</strong>';
-  put($('fresh'), `統計算到 ${tpe(D.end, { month: 'numeric', day: 'numeric' })} ${clock(D.end)}${old ? late :
-    before ? '，<strong>資料是舊版更新器寫的：關掉 start.bat 的黑色視窗，再雙擊一次 start.bat</strong>' : CLOUD() ? '，雲端每 15 分鐘更新一次' : ''}`);
+  const older = CLOUD() ? '，<strong>雲端這份資料缺了欄位，等下一次排程更新</strong>' : '，<strong>資料是舊版更新器寫的：關掉 start.bat 的黑色視窗，再雙擊一次 start.bat</strong>';
+  put($('fresh'), `統計算到 ${tpe(D.end, { month: 'numeric', day: 'numeric' })} ${clock(D.end)}${old ? late : before ? older : CLOUD() ? '，雲端每 15 分鐘更新一次' : ''}`);
 }
 /* Today's sessions on a 24-hour bar, from 08:00 to 08:00 Taipei time */
 function drawDay() {

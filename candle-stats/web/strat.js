@@ -253,7 +253,7 @@ const KStrat = (() => {
   function part(f, what) {
     try { return f(); } catch (e) {
       console.warn('strat.js:', what, e);
-      return `<p class="empty">${what}畫不出來：這份資料缺了需要的欄位。如果是舊版更新器寫的，關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。</p>`;
+      return `<p class="empty">${what}畫不出來：這份資料缺了需要的欄位。${CLOUD() ? '等下一次排程更新（每 15 分鐘一次）。' : '如果是舊版更新器寫的，關掉 start.bat 的黑色視窗，再雙擊一次 start.bat。'}</p>`;
     }
   }
 
@@ -264,7 +264,8 @@ const KStrat = (() => {
     if (!s || !s.all || !s.spans || !s.spans.all || !f || f.taker == null || f.maker == null) {
       put($('stratverdict'), '這份資料沒有策略回測。');
       put($('stratspan'), '');
-      put(el, '<p class="empty">資料是舊版更新器寫的，還沒有策略回測。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat，第一次更新跑完後就會出現。</p>');
+      put(el, `<p class="empty">${CLOUD() ? '雲端這份資料還沒有策略回測，等下一次排程更新（每 15 分鐘一次）。' :
+        '資料是舊版更新器寫的，還沒有策略回測。關掉 start.bat 的黑色視窗，再雙擊一次 start.bat，第一次更新跑完後就會出現。'}</p>`);
       return;
     }
     if (!blk('all', my.tf)) my.tf = TFX.find(t => blk('all', t)) || '15m';

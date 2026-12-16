@@ -1,0 +1,58 @@
+# One-off check: can a GitHub-hosted runner reach the two data sources candle-stats uses?
+# Runs only on pushes to this branch. Nothing is stored and no secrets are used.
+name: probe-reach
+on:
+  push:
+    branches: [probe/runner-reach]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Ask OKX and Yahoo for candles the way candle-stats/fetch.py does
+        run: |
+          python3 --version
+          python3 - <<'EOF'
+          import json, time, urllib.request
+
+          UA = {"User-Agent": "Mozilla/5.0"}
+
+          def get(name, url, show=100):
+              t = time.time()
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+                      body = r.read()
+                      print(f"OK   {name}: HTTP {r.status} in {time.time() - t:.2f}s, {len(body)} bytes: {body[:show]!r}", flush=True)
+                      return body
+              except Exception as e:
+                  extra = b""
+                  try:
+                      extra = e.read()[:200]
+                  except Exception:
+                      pass
+                  print(f"FAIL {name}: {type(e).__name__} {getattr(e, 'code', '')} {e} {extra!r} after {time.time() - t:.2f}s", flush=True)
+
+          where = get("where this runner is", "https://ipinfo.io/json", 0)
+          if where:
+              w = json.loads(where)
+              print("runner:", w.get("city"), w.get("region"), w.get("country"), w.get("org"), flush=True)
+          for i in range(3):
+              print(f"--- round {i + 1}", flush=True)
+              get("OKX history-candles BTC-USDT-SWAP 15m", "https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT-SWAP&bar=15m&limit=5")
+              get("OKX history-candles XAU-USDT-SWAP 15m", "https://www.okx.com/api/v5/market/history-candles?instId=XAU-USDT-SWAP&bar=15m&limit=5")
+              get("OKX history-candles NVDA-USDT-SWAP 5m", "https://www.okx.com/api/v5/market/history-candles?instId=NVDA-USDT-SWAP&bar=5m&limit=5")
+              get("OKX instruments SWAP", "https://www.okx.com/api/v5/public/instruments?instType=SWAP", 60)
+              get("Yahoo chart GC=F 1h", "https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?interval=1h&range=5d", 90)
+              get("Yahoo chart NVDA 1h", "https://query1.finance.yahoo.com/v8/finance/chart/NVDA?interval=1h&range=730d", 90)
+              get("Yahoo chart NKD=F 1d", "https://query1.finance.yahoo.com/v8/finance/chart/NKD%3DF?interval=1d&range=1mo", 90)
+              time.sleep(3)
+          EOF
+      - name: How long the Python packages take to install
+        run: |
+          python3 -m venv /tmp/v
+          time /tmp/v/bin/pip install --quiet numpy scipy scikit-learn pytest
+          /tmp/v/bin/python -c "import numpy, scipy, sklearn; print('numpy', numpy.__version__, 'scipy', scipy.__version__, 'sklearn', sklearn.__version__)"
+          nproc
+          free -g | head -2

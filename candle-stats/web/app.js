@@ -85,7 +85,6 @@ function drawFilters() {
   drawSeg($('win'), R.win, wins, win);
   drawSelect($('winp'), R.win, wins, win);
   for (const k of ['mk', 'ses', 'tf', 'win']) $('slot-' + k).title = R[k]?.why || '';
-  $('winnote').hidden = !(here.view == 'live' && st.win != 'all');
 }
 
 /* ---- drawing the reference views ---- */

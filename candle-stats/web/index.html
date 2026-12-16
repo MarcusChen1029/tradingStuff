@@ -38,7 +38,7 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 
 /* live */
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 32px}
-.pick-span{display:flex;align-items:center;gap:16px}.pick-span>*{flex:none}.pick-span>span{color:var(--soft);white-space:nowrap}
+.head>:first-child{flex:1 1 320px}.picks{display:flex;gap:6px 36px}.pick-span{display:flex;align-items:center;gap:16px}.pick-span>*{flex:none}.pick-span>span{color:var(--soft);white-space:nowrap}
 .now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;margin:16px 0 6px;color:var(--soft);font-size:13px}.now strong{color:var(--ink);font-weight:600}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--soft);margin-right:6px}.dot.ok{background:var(--up)}.dot.bad{background:var(--dn)}
 .day{display:flex;position:relative;gap:2px;margin-bottom:18px}
@@ -51,11 +51,10 @@ select{min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:
 .board th,.board td{border:0;padding:0;text-align:left}.board thead th{font-size:12px;font-weight:400;color:var(--soft);padding:9px 14px 7px}
 .board tbody tr{border-top:1px solid var(--rule)}.board th:first-child{width:19%;padding-left:20px;font-weight:600;white-space:nowrap}.board thead th:first-child{font-weight:400}
 .board th small{display:block;color:var(--soft);font-weight:400;font-size:12px;line-height:16px}
-.board button{display:grid;grid-template-columns:10px minmax(0,1fr) auto;column-gap:10px;row-gap:5px;align-items:center;width:100%;height:50px;padding:6px 14px;background:none;border:0;border-bottom:2px solid transparent;text-align:left}
-.board button *{pointer-events:none}.board button>svg{grid-row:1/3}.board button b{font-size:16px;line-height:20px;font-weight:600}.board button .tilt{grid-column:2/4}
+.board button{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:10px;row-gap:5px;align-items:center;width:100%;height:50px;padding:6px 14px;background:none;border:0;border-bottom:2px solid transparent;text-align:left}
+.board button *{pointer-events:none}.board button>svg{grid-row:1/3}.board button b{font-size:16px;line-height:20px;font-weight:600}
 .board button:hover{background:var(--raised)}.board button[aria-pressed=true]{background:var(--raised);border-bottom-color:var(--mark)}
-.board .off>svg{opacity:.4}.board .off b{color:var(--soft);font-weight:400}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.next{position:relative;font-size:12px;line-height:18px;color:var(--soft);white-space:nowrap}
+.board .shut>svg{opacity:.4}.board b mark{font-size:inherit;line-height:20px;margin-left:-6px}.board .off b{color:var(--soft);font-weight:400}
 /* the lean: 50% in the middle, green grows to the right, red to the left */
 .tilt{display:block;position:relative;height:4px;background:var(--track)}.tilt i{position:absolute;top:0;bottom:0}.tilt i.up{left:50%;background:var(--up)}.tilt i.dn{right:50%;background:var(--dn)}.tilt::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--soft)}
 mark{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}mark.up{background:light-dark(#d9f1e6,#17392f);color:light-dark(#0c5a3d,#7fdcba)}mark.dn{background:light-dark(#fbe0e4,#43202a);color:light-dark(#94182f,#ffa3b2)}
@@ -83,12 +82,12 @@ th{font-weight:400;color:var(--soft);font-size:12px}td strong{font-weight:600}td
 .pick td:last-child,#shapes th:last-child{padding-right:10px}
 ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 
-@media(max-width:1400px){.desk{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.board th:first-child{width:17%}.board mark{padding-inline:4px}.board button{padding-inline:10px;column-gap:7px}.board thead th{padding-inline:10px}}
+@media(max-width:1400px){.desk{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.board th:first-child{width:17%}.board button{padding-inline:10px;column-gap:7px}.board thead th{padding-inline:10px}}
 @media(max-width:1160px){.desk,.two{grid-template-columns:minmax(0,1fr)}#chart{min-height:260px}aside.panel{position:static}.two{gap:28px}}
 @media(max-width:760px){.in{padding-inline:16px}.bar{flex-wrap:wrap;height:auto;gap:0 16px}.brand{flex:1;height:46px}.side{gap:16px}.side a,.side button{min-height:44px}.views{order:3;flex:0 0 calc(100% + 32px);margin-inline:-16px;padding-inline:16px;gap:8px;justify-content:space-between}.views a{min-height:44px}
 .filters .in{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.filters .in>*{flex:none}.seg{flex-wrap:nowrap}.seg button,select{min-height:44px}
 .pick-span{flex-wrap:wrap;gap:0;width:100%}.pick-span .seg{width:100%;gap:0 8px;justify-content:space-between}
-.board th:first-child{width:25%;padding-left:12px}.board thead th{padding-inline:6px}.board button{grid-template-columns:8px minmax(0,1fr);column-gap:7px;row-gap:4px;height:62px;padding:6px}.board button>svg{grid-row:1/4}.board button b{font-size:15px}.board button .tilt{grid-column:2}.board .next{grid-column:2;grid-row:3;line-height:15px;min-height:15px}.board mark{padding:0 3px;font-size:11px;line-height:15px}
+.board th:first-child{width:25%;padding-left:12px}.board thead th{padding-inline:6px}.board button{grid-template-columns:8px minmax(0,1fr);column-gap:6px;padding:6px 4px}.board button b{font-size:13px}.board b mark{padding:0 2px;margin-left:-2px}.picks{flex-wrap:wrap;width:100%}
 .foot,.info{padding-inline:14px}.day div{padding-inline:4px}.day small{display:none}.row{grid-template-columns:6.9em minmax(0,1fr) 9.4em;gap:8px;font-size:13px}th,td{padding-inline:8px}.hours div:nth-child(3n+2) span,.hours div:nth-child(3n) span{display:none}}
 @media(max-width:380px){.board th:first-child{width:21%;padding-left:8px}.board button{padding-inline:3px}}
 </style></head><body>
@@ -99,12 +98,12 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 <div class="filters" id="filters" hidden><div class="in"><select id="mk" aria-label="標的"></select><select id="ses" aria-label="時段"></select><div class="seg" id="tf" role="group" aria-label="時間軸"></div><div class="seg" id="win" role="group" aria-label="期間"></div></div></div>
 <main class="in">
 
-<section id="live"><div class="head"><div><h1>現在這根和下一根</h1><p id="marks" class="lead"></p></div>
-<div class="pick-span"><span id="lwl">用多久的資料</span><div class="seg" id="lwin" role="group" aria-labelledby="lwl"></div></div></div>
+<section id="live"><div class="head"><div><h1 id="title">下一根收綠的機率</h1><p id="marks" class="lead"></p></div>
+<div class="picks"><div class="seg" id="lv" role="group" aria-label="看哪一根"></div><div class="pick-span"><span id="lwl">用多久的資料</span><div class="seg" id="lwin" role="group" aria-labelledby="lwl"></div></div></div></div>
 <div class="now"><span id="daynow"></span><span><span id="stat">正在連線 OKX…</span> <span id="fresh"></span></span></div>
 <div class="day" id="day" aria-label="今天的盤別，台灣時間"></div>
 <div class="desk"><div class="card"><table class="board" id="board"></table>
-<div class="foot note"><p>數字是這根 K 最後收綠的機率，細條從中間的 50% 往右是偏綠、往左是偏紅。箭頭後面是下一根收綠的機率，有訊號才會出現。</p><p id="lwn"></p></div></div>
+<div class="foot note"><p id="how"></p><p id="lwn"></p></div></div>
 <aside class="card"><div class="info" id="detail"></div><div id="chart"></div></aside></div>
 <div class="group"><h2>和現在一樣的情況，過去怎麼走</h2><p class="lead">下一根收綠的比例和次數。標出偏綠或偏紅的，才是和平常明顯不同。</p><div class="scroll" style="margin-top:8px"><table id="match"></table></div></div></section>
 

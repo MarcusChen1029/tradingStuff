@@ -3,34 +3,57 @@
 How often is the next candle green, given what the candles look like now? Ten markets
 (BTC, gold, copper, oil, natural gas, US500, JP225, NVDA, TSLA, TLT), four timeframes
 (15m, 1h, 4h, 1d) and six periods (1 year down to 1 week), plus a live view of the
-current candles.
+current candles, a check of how far the odds can be trusted, and backtests of simple
+ways to trade them.
 
 **Open it:** double-click `start.bat`. It opens the page and starts `update.py` in a
 minimised window. Close that window to stop updating. The first run downloads the history
 and takes a few minutes; after that it only catches up.
 
+**After an update of the code:** close the minimised window and double-click `start.bat`
+again. Until then the old updater keeps running and writes the old statistics. The first
+start after an update redoes the daily check, so the statistics take a few minutes.
+
 | What | How often |
 |---|---|
 | Prices and the live odds | pushed by OKX, redrawn up to four times a second |
 | Statistics | about 10 seconds after every 15-minute candle closes |
-| Luck checks and the model | once a day (08:00 Taipei), about 100 seconds |
+| Luck checks, the model and its validation, the strategy backtests | once a day (08:00 Taipei), a few minutes |
 
 `web/index.html` alone also works: live prices, with the statistics of the last update.
 Everything uses public endpoints: no key, no orders.
+
+## The page
+
+Five tabs: 即時 (live odds), 策略 (backtests), 驗證 (validation and the prediction record),
+統計 (streaks, shapes, timeframe combinations, sessions, the forming candle) and 資料
+(markets and the words the page uses). `web/guide.html` explains every tab with pictures.
+
+Each live cell shows three numbers: the prediction made when the current candle opened
+(fixed for the whole candle; this is what the record logs), the chance that the current
+candle closes green, and a provisional chance for the next candle that moves until the
+current one closes.
 
 ## Files
 
 | File | Job |
 |---|---|
 | `markets.json` | The ten markets, their OKX and Yahoo symbols, and trading hours |
-| `web/guide.html` | User guide with screenshots (Chinese), linked from the page |
-| `start.bat`, `update.py` | Open the page and keep the statistics current |
+| `start.bat`, `update.py` | Open the page and keep the statistics current; one line per cycle in `data/update.log` |
 | `fetch.py` | 15m and 5m candles from OKX, 1h candles from Yahoo (about 2 years) |
 | `stats.py` | Candles, shapes, patterns, streaks, timeframe combinations |
-| `record.py` | Writes every next-candle prediction to `data/predictions.db` before the candle closes and scores it afterwards |
-| `analyze.py` | Tables, luck checks, the live model, `web/stats.js`. Running it alone redoes everything |
+| `analyze.py` | Tables, luck checks, the model and its validation, `web/stats.js`. Running it alone redoes everything |
+| `strategy.py` | Backtests of simple trades along the model's walk-forward predictions (`D.strategy`) |
+| `record.py` | Writes every prediction to `data/predictions.db` about a minute after its candle opens and scores it after the close |
+| `test_*.py` | Tests: `test_core`, `test_stats`, `test_analyze`, `test_record`, `test_strategy`, `test_fixes` (downloads, the log, forming tables, holidays) |
+| `FIELDS.md` | Every field of `web/stats.js` and `web/record.js` |
+| `web/index.html` | The page. Scripts load in this order: `stats`, `bars`, `record`, `core`, `chance`, `ui`, `live`, `views`, `check`, `strat`, `app` (`.js`); `check.css` and `strat.css` style the 驗證 and 策略 additions |
 | `web/core.js` | The same candle code for the browser; `test_core.py` checks it matches `stats.py` |
-| `web/app.js` | The page |
+| `web/guide.html`, `web/guide/` | User guide with pictures (Chinese), linked from the page |
+| `tools/guide_shots.js` | Makes the guide's pictures |
+
+`web/stats.js`, `bars.js`, `record.js`, `version.js` and `data/` are generated and not in git,
+so `data/predictions.db` is the only copy of the prediction record.
 
 Tests: `python -m pytest` (the comparison with `core.js` needs node and `data/`).
 
@@ -41,29 +64,57 @@ New York is 9:30-16:00, with daylight saving but without exchange holidays. A 15
 candle belongs to the session at its middle. 4h and daily candles span several sessions and
 are not split.
 
-As of 2026-12-16, for BTC 15m and 1h the model beats chance in New York hours, in the
-weekday hours when all three are closed, and at weekends. It does not in Asia, Europe or
-the Europe/New York overlap, so the live table shows the market's plain rate there, in grey.
+## The model and how it is checked
 
-## Prediction record
+A ridge logistic model per group (BTC alone; the other nine pooled) and timeframe. Its inputs
+are the last candles' colours, shapes and sizes, the session of the next candle and the
+higher or lower timeframe; for 15m and 1h also numeric inputs of size and range.
 
-About a minute after a candle opens, `record.py` stores what the page shows for it (period:
-all data), for every market and timeframe, with the session. The row never changes; only the
-closing colour is added later. Nothing is recorded while the updater is off, and gaps are not
-filled in afterwards. The 準確率 tab compares the share of right guesses with what the odds
-promised, per session. `data/` is not in git, so `data/predictions.db` is the only copy.
+It is checked month by month: refit every 30 days on everything before, scored only on the
+next 30 days it has not seen (after a 180-day warm-up). A model counts as useful when its
+ranking (AUC) and its probabilities (log-loss against the plain green rate) both beat chance
+by more than three standard errors; a session passes when the model is useful and the session
+itself is three standard errors better. As of 2026-12-16 only BTC 15m and BTC 1h pass
+(15m in Asia, Europe, New York, the closed weekday hours and at weekends). BTC 4h and 1d and
+all other markets do not, so the page shows their plain rate in grey. The live weights are
+refit once a day; the 驗證 tab shows each session's record and the newest 90 days next to the
+long run.
+
+## Strategy report
+
+`strategy.py` replays simple trades along BTC's walk-forward predictions with OKX fees
+(maker 2, taker 5 bps a side): market in and out along every mark, a limit at the open,
+holding 2 to 8 candles, limit orders for trades made anyway, and direction only. As of
+2026-12-16 none is positive after fees. A 15m candle moves about 16 bps from open to close on
+average, so a market round trip (10 bps) needs about 81% right; marks are right 57-60% of the
+time. The 策略 tab shows all of it. It is a historical backtest, not investment advice.
 
 ## What to know before trusting a number
 
 - Every condition uses only candles that were finished when the next one opened.
 - Conditions are found on the newer half of the data and confirmed on the older half,
   with a false discovery rate of 10%.
-- The "next candle" model is trained on older data and scored on the newest part. Where it
-  does not beat chance by three standard errors, the page says so and shows the plain rate.
-  As of 2026-12-16 only BTC 15m, 1h and 4h pass. The check is repeated every day.
 - The chance that the *current* candle closes green mostly reflects the move already made.
-  It depends on the session: the same lead is turned around more often in the overlap.
-  For 15m it is measured on 90 days of 5m candles; on held-out weeks it was within about
-  6 points.
-- Market holidays are listed in `web/core.js` through 2027. Half days are not.
-- Returns exclude fees, slippage and funding. An OKX taker round trip is about 10 bp.
+  For 15m it is measured on about 3 months of 5m candles.
+- The prediction record keeps only rows written within 120 s of the open in its hit rates;
+  later rows (after a restart) are counted separately. Nothing is recorded while the updater
+  is off, and gaps are not filled in afterwards.
+- Market holidays are listed in `web/core.js` through 2028. Half days are not.
+- Returns on the 統計 tab exclude fees, slippage and funding. An OKX taker round trip is about 10 bp.
+
+## Guide pictures
+
+`tools/guide_shots.js` regenerates every picture in `web/guide/` (desktop 1440 and phone 390
+wide, numbered callouts drawn from element selectors) and updates the image sizes in
+`web/guide.html`. It needs Google Chrome and playwright-core; install playwright-core outside
+the repo and point `NODE_PATH` at it:
+
+    npm install --prefix "%TEMP%\pw" playwright-core
+    cd web
+    python -m http.server 5197
+    (second window, in candle-stats)
+    set NODE_PATH=%TEMP%\pw\node_modules
+    node tools\guide_shots.js http://127.0.0.1:5197/
+
+A missing selector stops the run and names it; `--only live-board,data` makes only some pictures.
+Callout numbers follow the numbered lists in `guide.html`, so change both together.

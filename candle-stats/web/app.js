@@ -1,14 +1,14 @@
 {
 let D = window.KSTATS, M = Object.fromEntries(D.markets.map(m => [m.id, m])), pool = {};
 const $ = i => document.getElementById(i), K = window.KCore, TFS = K.TFS;
-const TFN = { '15m': '15 分', '1h': '1 小時', '4h': '4 小時', '1d': '日線' };
+const TFN = { '15m': '15 分', '1h': '1 小時', '4h': '4 小時', '1d': '日線' }, prior = t => '上一根' + TFN[t].replace(/^\d/, ' $&');
 const WN = { 365: '一年', 180: '半年', 90: '三個月', 30: '一個月', 15: '半個月', 7: '一週', all: '全部' }, WS = D.windows;
 const PAIRS = ['15m|1h', '15m|4h', '15m|1d', '1h|4h', '1h|1d', '4h|1d'];
 const SH = ['光頭光腳，一面倒', '長上針', '長下針', '十字，身體很扁', '上下都長針', '實體為主，短針', '普通'];
 // example green candle [open, high, low, close] for each shape; red swaps open and close
 const SHK = [[.3, 10, 0, 9.7], [.4, 10, 0, 3], [7, 10, 0, 9.6], [4.7, 10, 0, 5.3], [3.6, 10, 0, 6.4], [2, 10, 0, 8.5], [1.2, 10, 0, 5.6]];
 const PT = ['多頭吞噬', '空頭吞噬', '內包，縮在前一根裡', '外包，高低點都超過前一根', '晨星', '夜星', '連兩根長下針', '連兩根長上針', '收盤突破前 20 根高點', '收盤跌破前 20 根低點'];
-const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔'], SZ = ['不到一半', '0.5 到 0.8 倍', '0.8 到 1.25 倍', '1.25 到 2 倍', '2 倍以上'];
+const CT = ['近 20 根的低檔', '近 20 根的中間', '近 20 根的高檔'], SZ = ['不到一半', ' 0.5 到 0.8 倍', ' 0.8 到 1.25 倍', ' 1.25 到 2 倍', ' 2 倍以上'];
 const RG = ['亞洲盤', '亞歐重疊', '歐洲盤', '歐美重疊', '紐約盤', '平日都沒開', '週末'], RS = ['亞洲', '亞歐', '歐洲', '重疊', '紐約', '沒開', '週末'];
 const st = { ses: 'all', mk: 'ALL', win: 365, tf: '1h', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h', lw: 'all' };
 try { Object.assign(st, JSON.parse(localStorage.getItem('kstat2') || '{}')) } catch (e) {}
@@ -36,17 +36,21 @@ function verdict(c, b) { if (c.n < 30) return '樣本太少'; const [l, h] = ci(
 const vtag = v => v == '偏綠' ? `<strong class="up">${v}</strong>` : v == '偏紅' ? `<strong class="dn">${v}</strong>` : v;
 const run = (k, max) => k ? `${Math.abs(k)}${Math.abs(k) == max ? '+' : ''} 根${gr(k > 0)}` : '收平';
 const thin = n => n < 30 ? ' class="thin"' : '';
-function bar(label, c, b, red) {
-  if (!c.n) return `<div class="row thin"><span>${label}</span><div class="track"></div><small>沒有發生</small></div>`;
-  const p = c.g / c.n, [l, h] = ci(c.g, c.n);
-  return `<div class="row ${c.n < 30 ? 'thin' : ''}"><span>${label}</span><div class="track"><i class="${red ? 'r' : ''}" style="width:${p * 100}%"></i><u style="left:${l * 100}%;width:${(h - l) * 100}%"></u><b style="left:${b * 100}%"></b></div><span><strong>${pc(p)}</strong> <small>${num(c.n)} 次</small></span></div>`;
+/* One row on a 30% to 70% axis: dot = share of green, line = 95% range, tick = the usual share. Coloured only when clearly different. */
+const onAxis = p => Math.max(0, Math.min(100, (p - .3) / .4 * 100)).toFixed(1);
+const axis = '<div class="row axis" aria-hidden="true"><span></span><div><span>30%</span><span>50%</span><span>70%</span></div><span></span></div>';
+function bar(label, c, b) {
+  if (!c.n) return `<div class="row thin"><span>${label}</span><div class="span"></div><small>沒有發生</small></div>`;
+  const p = c.g / c.n, [l, h] = ci(c.g, c.n), v = verdict(c, b), k = v == '偏綠' ? 'up' : v == '偏紅' ? 'dn' : '';
+  return `<div class="row ${c.n < 30 ? 'thin' : ''}"><span>${label}</span><div class="span ${k}"><b style="left:${onAxis(b)}%"></b><u style="left:${onAxis(l)}%;right:${(100 - onAxis(h)).toFixed(1)}%"></u><i style="left:${onAxis(p)}%"></i></div><span><strong>${pc(p)}</strong> <small>${num(c.n)} 次</small></span></div>`;
 }
+const tilt = p => `<span class="tilt">${p == null ? '' : `<i class="${cls(p > .5)}" style="width:${(Math.abs(p - .5) * 100).toFixed(1)}%"></i>`}</span>`;
 function glyph({ o, h, l, c }, H = 34, w = 12) {
   const r = h - l || 1, y = v => 1 + (h - v) / r * (H - 2), t = y(Math.max(o, c)), e = y(Math.min(o, c));
   return `<svg width="${w}" height="${H}" aria-hidden="true"><g class="${c >= o ? 'g' : 'r'}"><line x1="${w / 2}" x2="${w / 2}" y1="1" y2="${H - 1}" stroke-width="1.5"/><rect x="1" width="${w - 2}" y="${t}" height="${Math.max(1.5, e - t)}" stroke="none"/></g></svg>`;
 }
 const shapeGlyph = (s, g) => { const [a, h, l, b] = SHK[s]; return glyph(g ? { o: a, h, l, c: b } : { o: b, h, l, c: a }) };
-function tint(p, b, n, k = .18) { const d = Math.max(-1, Math.min(1, (p - b) / k)); return `color-mix(in srgb,var(${d > 0 ? '--up' : '--dn'}) ${Math.round(Math.abs(d) * (n < 30 ? 22 : 58))}%,var(--cell))` }
+function tint(p, b, n, k = .18) { const d = Math.max(-1, Math.min(1, (p - b) / k)); return `color-mix(in srgb,var(${d > 0 ? '--up' : '--dn'}) ${Math.round(Math.abs(d) * (n < 30 ? 18 : 46))}%,var(--cell))` }
 function seg(id, opts, key) {
   $(id).innerHTML = opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) == String(v)}">${t}</button>`).join('');
   $(id).onclick = e => { const t = e.target.closest('button'); if (!t) return; st[key] = typeof st[key] == 'number' ? +t.dataset.v : t.dataset.v; save(); draw() };
@@ -71,12 +75,12 @@ function draw() {
   $('shapes').innerHTML = statHead + '<tbody>' + [1, 2, 4, 3, 0, 5, 6].flatMap(a => [1, 0].map(c => statRow(`<button class="gl">${shapeGlyph(a, c)}<span>${SH[a]}（${gr(c)}）</span></button>`,
     at(mk, win, 'shape|' + tf, a * 2 + c, z), at(mk, win, 'shape3|' + tf, a * 2 + c, z), b, { attr: `data-s="${a}" data-g="${c}" aria-selected="${a == s && c == g}"` }))).join('') + '</tbody>';
   const sg = s * 2 + g, ups = TFS.slice(TFS.indexOf(tf) + 1);
-  $('ctx').innerHTML = `<h3 class="gl">${shapeGlyph(s, g)}${SH[s]}（${gr(g)}）</h3><p class="note" style="margin-bottom:6px">出現在近 20 根的</p>` + [2, 1, 0].map(x => bar(['低檔', '中間', '高檔'][x], at(mk, win, 'shapectx|' + tf, sg * 3 + x, z), b, !g)).join('') +
-    ups.map(u => `<p class="note" style="margin:12px 0 4px">上一根${TFN[u]}是</p>` + [1, 0].map(x => bar(gr(x) + ' K', at(mk, win, `shapeup|${tf}|${u}`, sg * 2 + x, z), b, !g)).join('')).join('');
+  $('ctx').innerHTML = `<h3 class="gl">${shapeGlyph(s, g)}${SH[s]}（${gr(g)}）</h3><p class="note" style="margin-bottom:6px">出現在近 20 根的</p>` + axis + [2, 1, 0].map(x => bar(['低檔', '中間', '高檔'][x], at(mk, win, 'shapectx|' + tf, sg * 3 + x, z), b)).join('') +
+    ups.map(u => `<p class="note" style="margin:12px 0 4px">${prior(u)}是</p>` + [1, 0].map(x => bar(gr(x) + ' K', at(mk, win, `shapeup|${tf}|${u}`, sg * 2 + x, z), b)).join('')).join('');
   $('pats').innerHTML = statHead + '<tbody>' + PT.map((t, i) => statRow(t, at(mk, win, 'pattern|' + tf, i, z), at(mk, win, 'pattern3|' + tf, i, z), b)).join('') + '</tbody>';
   const sk = 'streak|' + tf, ns = [1, 2, 3, 4, 5, 6, 7, 8];
-  $('streak').innerHTML = [...ns].reverse().map(n => bar(run(n, 8), at(mk, win, sk, 8 + n, z), b)).join('') + '<div style="height:14px"></div>' + ns.map(n => bar(run(-n, 8), at(mk, win, sk, 8 - n, z), b, 1)).join('');
-  $('size').innerHTML = [1, 0].map(c => `<h3 style="margin-top:${c ? 0 : 16}px">${gr(c)} K</h3>` + SZ.map((t, i) => bar(t, at(mk, win, 'size|' + tf, c * 5 + i, z), b, !c)).join('')).join('');
+  $('streak').innerHTML = axis + [...ns].reverse().map(n => bar(run(n, 8), at(mk, win, sk, 8 + n, z), b)).join('') + '<div style="height:14px"></div>' + ns.map(n => bar(run(-n, 8), at(mk, win, sk, 8 - n, z), b)).join('');
+  $('size').innerHTML = [1, 0].map(c => `<h3 style="margin-top:${c ? 0 : 16}px">${gr(c)} K</h3>` + (c ? axis : '') + SZ.map((t, i) => bar(t, at(mk, win, 'size|' + tf, c * 5 + i, z), b)).join('')).join('');
   drawSessions(); drawHeat(); drawAlign(); drawInside(); drawHours();
 }
 function drawHeat() {
@@ -91,14 +95,14 @@ function drawAlign() {
   const { mk, win } = st, tf = st.tf == '15m' ? '15m' : '1h', ups = TFS.slice(TFS.indexOf(tf)), n = ups.length, z = ses(tf), b = base(mk, win, tf, z);
   $('alt').textContent = `${[...ups].reverse().map(t => TFN[t]).join('、')}最近一根的顏色，看下一根 ${TFN[tf]}${z == 'all' ? '' : `（${RG[z]}）`}`;
   // bits run from the daily candle to the smallest one; the table's index has the daily candle last
-  $('align').innerHTML = [...Array(1 << n).keys()].map(i => {
+  $('align').innerHTML = axis + [...Array(1 << n).keys()].map(i => {
     const bits = [...Array(n).keys()].map(j => ~i >> (n - 1 - j) & 1), idx = bits.reduce((a, x, j) => a + x * 2 ** j, 0);
-    return bar(bits.map(x => `<span class="${cls(x)}">${gr(x)}</span>`).join(' '), at(mk, win, 'align|' + tf, idx, z), b, !bits[n - 1]) }).join('');
+    return bar(bits.map(x => `<span class="${cls(x)}">${gr(x)}</span>`).join(' '), at(mk, win, 'align|' + tf, idx, z), b) }).join('');
 }
 function drawInside() {
   $('inside').innerHTML = '<thead><tr><th>目前</th><th>次數</th><th>下一根小 K 同色</th><th>大 K 收同色</th><th>剩下的平均漲跌</th></tr></thead><tbody>' + [['15m', '1h'], ['1h', '4h'], ['4h', '1d']].flatMap(([c, u]) => [0, 1, 2, 3, 4].flatMap(k => [1, 0].map(col => {
     const o = (k * 2 + col) * 4, [n, g, pg, r] = table(st.mk, st.win, u, 'inside').slice(o, o + 4), same = x => col ? x / n : 1 - x / n;
-    return n ? `<tr${thin(n)}><td>${TFN[u]}裡前 ${k + 1} 根${TFN[c]}都是<strong class="${cls(col)}">${gr(col)}</strong></td><td>${num(n)}</td><td>${pc(same(g))}</td><td><strong>${pc(same(pg))}</strong></td><td>${bp((col ? 1 : -1) * r / n)}</td></tr>` : '' }))).join('') + '</tbody>';
+    return n ? `<tr${thin(n)}><td>${TFN[u]}裡前 ${k + 1} 根 ${TFN[c]}都是<strong class="${cls(col)}">${gr(col)}</strong></td><td>${num(n)}</td><td>${pc(same(g))}</td><td><strong>${pc(same(pg))}</strong></td><td>${bp((col ? 1 : -1) * r / n)}</td></tr>` : '' }))).join('') + '</tbody>';
 }
 /* Share of candles with the same colour as the one before; min = shortest run to look at */
 function same(mk, w, tf, s, min = 1) {
@@ -130,7 +134,7 @@ function ruleName(k, i) {
   if (a == 'combo') return `${TFN[u]}連 ${run(i[0] - 4, 4)}，${TFN[c]}連 ${run(i[1] - 5, 5)}`;
   if (a == 'shape') return sh;
   if (a == 'shapectx') return `${sh}，在${CT[i[2]]}`;
-  if (a == 'shapeup') return `${sh}，上一根${TFN[u]}${gr(i[2])}`;
+  if (a == 'shapeup') return `${sh}，${prior(u)}${gr(i[2])}`;
   if (a == 'pattern') return `${TFN[c]}${PT[i[0]]}`;
   if (a == 'size') return `${TFN[c]}${gr(i[0])} K，大小是平常的${SZ[i[1]]}`;
   return `${i.map((x, j) => TFN[TFS[TFS.indexOf(c) + j]] + gr(x)).reverse().join('、')}，看下一根 ${TFN[c]}`;
@@ -140,13 +144,13 @@ function drawFixed() {
   const good = TFS.filter(t => D.model.BTC[t].useful), more = TFS.filter(t => D.model.rest[t].useful), reg = t => RG.filter((_, i) => D.model.BTC[t].regions[i]?.[4]), off = t => RG.filter((_, i) => D.model.BTC[t].regions[i]?.[0] && !D.model.BTC[t].regions[i][4]);
   const c15 = same('BTC', 365, '15m', 3), c6 = same('BTC', 365, '15m', 6), g15 = good.filter(bySession);
   $('find').innerHTML = `<strong>目前的發現：</strong>BTC 通過驗證的時間軸：${list(good.map(t => TFN[t]))}。方向是漲多偏紅、跌多偏綠，幅度小於手續費。${more.length ? `其他 9 個標的：${list(more.map(t => TFN[t]))}。` : '其他 9 個標的的下一根都接近五五波。'}`;
-  $('sesfind').innerHTML = `${Object.entries(Object.groupBy(g15, t => `有訊號的時段是<strong>${list(reg(t))}</strong>，沒有訊號的是${list(off(t))}。`)).map(([x, ts]) => `BTC ${ts.map(t => TFN[t]).join('和')}${x}`).join('')}過去一年 BTC 15 分 K 和前一根同色的比例，歐美重疊是 ${pc(c15.g / c15.n)}，週末是 ${pc(c6.g / c6.n)}：越接近 50% 越沒有規律，低於 50% 代表容易反轉。`;
-  $('walk').innerHTML = D.walk.map(x => `<h3 style="margin-top:14px">用過去 ${x.look} 天挑，共挑中 ${num(x.picks)} 格</h3>` + [['挑選時', x.before], ['之後 30 天', x.after]].map(([l, p], i) => `<div class="row"><span>${l}</span><div class="track" style="background:#ffffff2e"><i style="background:${i ? '#fff' : '#ffffff80'};width:${p * 100}%"></i></div><strong>${pc(p)}</strong></div>`).join('') + `<p style="margin:2px 0 0">之後 ${num(x.n)} 筆，平均每筆 ${bp(x.bps)}，扣掉 10 bp 手續費是 ${bp(x.bps - 10)}。</p>`).join('');
+  $('sesfind').innerHTML = `${Object.entries(Object.groupBy(g15, t => `有訊號的時段是<strong>${list(reg(t))}</strong>，沒有訊號的是${list(off(t))}。`)).map(([x, ts]) => `BTC ${ts.map(t => TFN[t]).join('和 ')}${x}`).join('')}過去一年 BTC 15 分 K 和前一根同色的比例，歐美重疊是 ${pc(c15.g / c15.n)}，週末是 ${pc(c6.g / c6.n)}：越接近 50% 越沒有規律，低於 50% 代表容易反轉。`;
+  $('walk').innerHTML = D.walk.map(x => `<h3 style="margin:18px 0 4px">用過去 ${x.look} 天挑，共挑中 ${num(x.picks)} 格</h3>` + [['挑選時', x.before], ['之後 30 天', x.after]].map(([l, p], i) => `<div class="row"><span>${l}</span><div class="track" ><i class="${i ? 'n' : 'n2'}" style="width:${p * 100}%"></i></div><strong>${pc(p)}</strong></div>`).join('') + `<p class="note" style="margin-top:2px">之後 ${num(x.n)} 筆，平均每筆 ${bp(x.bps)}，扣掉 10 bp 手續費是 ${bp(x.bps - 10)}。</p>`).join('');
   $('luck').innerHTML = '<thead><tr><th>期間</th><th>真實</th><th>打亂後平均</th><th>打亂 90% 範圍</th></tr></thead><tbody>' + WS.map(w => { const l = D.luck[w]; return `<tr><td>${WN[w]}</td><td><strong>${num(l.real)}</strong> / ${num(l.tested)}</td><td>${num(l.sim)}</td><td>${num(l.lo)} 到 ${num(l.hi)}</td></tr>` }).join('') + '</tbody>';
   $('luckn').textContent = `過去一年有 ${num(D.luck[365].real)} 格達到 70%，完全隨機的市場平均也會有 ${num(D.luck[365].sim)} 格，所以看到一格 70% 不代表有規律。`;
   $('cal').innerHTML = '<thead><tr><th>下一根</th><th>驗證筆數</th><th>猜對方向</th><th>最有把握的 10%</th><th>其平均每筆</th><th>判定</th></tr></thead><tbody>' + [['BTC', 'BTC'], ['rest', '其他 9 個']].flatMap(([g, n]) => TFS.map(t => { const { check: c, useful } = D.model[g][t]; return `<tr><td>${n} ${TFN[t]}</td><td>${num(c.n)}</td><td>${pc(c.hit)}</td><td>${pc(c.top_hit)}</td><td>${bp(c.top_bps)}</td><td>${useful ? '<strong>有訊號</strong>' : '沒有訊號'}</td></tr>` })).join('') + '</tbody>';
   const bins = D.model.BTC['15m'].check.bins.filter(b => b[1] >= 100);
-  $('caln').textContent = `BTC 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。報酬還沒扣手續費。判定標準是排序能力要比亂猜好三個標準誤以上，每天重新驗證一次，沒通過的在即時表顯示 ≈50%。`;
+  $('caln').textContent = `BTC 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。報酬還沒扣手續費。判定標準是排序能力要比亂猜好三個標準誤以上，每天重新驗證一次，沒通過的不會出現在即時表。`;
   const hold = D.rules.rows.filter(r => r.hold), top = hold.slice(0, 20);
   $('rules').innerHTML = '<thead><tr><th>條件</th><th>下一根偏</th><th>較新資料</th><th>較舊資料</th><th>同方向的標的</th><th>平均報酬</th></tr></thead><tbody>' + top.map(r => {
     const up = r.z > 0, f = p => pc(up ? p : 1 - p), all = r.each.filter(x => x[0] >= 20), same = all.filter(([n, g]) => up ? g * 2 > n : g * 2 < n).length;
@@ -161,13 +165,13 @@ function drawFixed() {
 const period = () => D.forming && D.forming[st.lw] ? st.lw : 'all', spanName = w => w == 'all' ? '全部資料' : '過去' + WN[w];
 function model(id, t) { const m = D.model[id == 'BTC' ? 'BTC' : 'rest'][t], w = period(); return w == 'all' ? m : m.recent[w] }
 function drawPeriod() {
-  const w = period(), all = w == 'all';
+  const w = period();
   $('lwin').innerHTML = ['all', ...WS].map(v => `<button data-v="${v}" aria-pressed="${String(v) == String(w)}"${D.forming || v == 'all' ? '' : ' disabled'}>${WN[v]}</button>`).join('');
   const sig = [['BTC', '比特幣'], ['XAU', '其他標的']].flatMap(([id, n]) => TFS.flatMap(t => {
     const m = model(id, t), r = RG.filter((_, i) => m.regions[i]?.[4]);
     return !m.useful || bySession(t) && !r.length ? [] : [`${n} ${TFN[t]}${r.length ? `（${r.join('、')}）` : ''}`] }));
   put($('lwn'), !D.forming ? '目前的統計檔沒有分期間，請關掉 start.bat 的視窗再重新開啟。' :
-    `${all ? '用手上全部的資料，樣本最多。' : `大字、小字和下面的對照表都只用${spanName(w)}的資料。`}下一根有訊號的：${sig.length ? sig.join('、') : '沒有，所以都顯示 ≈50%'}。`);
+    `${spanName(w)}裡，下一根${sig.length ? `有訊號的是${sig.join('、')}` : '沒有任何標的有訊號'}。`);
 }
 const IDS = D.markets.map(m => m.id), L = Object.fromEntries(IDS.map(i => { const [h, q] = KBARS[i]; return [i, { h, q: new Map(q.map(b => [b[0], b])), synced: q[q.length - 1][0], dirty: true }] })), wait = ms => new Promise(r => setTimeout(r, ms));
 const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html } };
@@ -250,10 +254,10 @@ function evaluate(id) {
 }
 // Worth a mark: a checked signal at least 5 points from 50%. On unseen BTC 15m data these were right about 59% of the time.
 const marked = r => r.useful && r.p && Math.abs(r.p - .5) >= .05;
-const lean = r => `<mark class="${cls(r.p > .5)}"><span class="w">下一根 </span>${Math.round(r.p * 100)}% 偏${gr(r.p > .5)}</mark>`;
+const nextTag = r => !r.useful || !r.p ? '' : marked(r) ? `<mark class="${cls(r.p > .5)}"><span class="sr">下一根</span>→ ${Math.round(r.p * 100)}%</mark>` : `<span class="sr">下一根</span>→ ${Math.round(r.p * 100)}%`;
 function drawMarks() {
   const hit = IDS.flatMap(id => TFS.map(t => [id, t, L[id].tf?.[t]])).filter(([, , r]) => r && marked(r));
-  put($('marks'), !hit.length ? '目前沒有任何一格的下一根偏離 50% 達 5 個百分點以上。' :
+  put($('marks'), !hit.length ? '目前沒有下一根偏離 50% 達 5 個百分點以上。' :
     `<strong>下一根偏離較大：</strong>${hit.map(([id, t, r]) => `${M[id].name} ${TFN[t]}收綠 ${pc(r.p)}（偏${gr(r.p > .5)}）${r.forming ? `，這根還有 ${left(r.cur.end - Date.now())}收盤` : ''}`).join('；')}。收盤前會跟著價格變。`);
 }
 // The cells stay in place and only their contents change, so a click is never lost between two prices.
@@ -265,46 +269,53 @@ function drawRow(id) {
   const l = L[id]; put($('px-' + id), !l.tf ? (l.err ? '讀取失敗' : '讀取中') : l.open ? num(l.price) : '休市中');
   for (const t of TFS) {
     const b = $(`c-${id}-${t}`), r = l.tf?.[t];
-    b.setAttribute('aria-pressed', st.lm == id && st.lt == t); b.style.background = r?.close ? tint(r.close.p, .5, 99, .5) : 'var(--cell)';
-    put(b, !r ? '…' : `${glyph(r.cur, 34, 11)}<span>${r.close ? Math.round(r.close.p * 100) + '%' : '—'}<small>${marked(r) ? lean(r) : `<span class="w">下一根 </span>${r.useful && r.p ? `<strong>${Math.round(r.p * 100)}%</strong>` : '≈50%'}`}</small></span>`);
+    b.setAttribute('aria-pressed', st.lm == id && st.lt == t); b.className = r?.close ? '' : 'off';
+    put(b, !r ? '<span></span><b>…</b>' : `${glyph(r.cur, 34, 10)}<b>${r.close ? Math.round(r.close.p * 100) + '%' : '—'}</b><span class="next">${nextTag(r)}</span>${tilt(r.close?.p)}`);
   }
 }
 const drawBoard = () => IDS.forEach(drawRow);
 function left(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} 小時 ${m} 分` : m ? `${m} 分 ${s % 60} 秒` : `${s} 秒` }
 const word = p => Math.abs(p - .5) < .02 ? '幾乎是五五波' : `${Math.abs(p - .5) < .05 ? '稍微' : '比較'}偏${gr(p > .5)}`;
 function drawChart(m, l, t) {
-  const a = l.fr[t].slice(-48), W = Math.max(280, $('chart').clientWidth), H = 320, hi = Math.max(...a.map(x => x.h)), lo = Math.min(...a.map(x => x.l));
-  const y = v => 10 + (hi - v) / (hi - lo || 1) * (H - 20), w = (W - 76) / a.length, py = y(l.price);
-  put($('chart'), `<svg width="${W}" height="${H}" role="img" aria-label="${m.name} ${TFN[t]} 最近 ${a.length} 根 K 線">` + a.map((x, i) => {
-    const cx = i * w + w / 2, p = y(Math.max(x.o, x.c)), q = y(Math.min(x.o, x.c));
-    return `<g class="${x.c >= x.o ? 'g' : 'r'}"><line x1="${cx}" x2="${cx}" y1="${y(x.h)}" y2="${y(x.l)}"/><rect x="${cx - w * .35}" width="${w * .7}" y="${p}" height="${Math.max(1, q - p)}" stroke="none"/></g>` }).join('') +
-    (l.open ? `<line x1="0" x2="${W - 74}" y1="${py}" y2="${py}" stroke="var(--mark)" stroke-dasharray="4 4"/><text x="${W - 70}" y="${py + 5}" fill="var(--mark)" font-size="14" font-weight="600">${num(l.price)}</text>` : '') + '</svg>');
+  const W = Math.max(280, $('chart').clientWidth), H = Math.max(200, $('chart').clientHeight), R = 76, top = 14, foot = 26, a = l.fr[t].slice(-Math.min(72, Math.floor((W - R) / 8)));
+  const hi = Math.max(...a.map(x => x.h)), lo = Math.min(...a.map(x => x.l)), y = v => top + (hi - v) / (hi - lo || 1) * (H - top - foot), w = (W - R - 14) / a.length, at = i => 14 + i * w + w / 2, py = y(l.price);
+  const raw = (hi - lo) / 3 || 1, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(x => x * unit).find(x => x >= raw), ticks = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(+v.toPrecision(10));
+  const when = x => new Date(x.t).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false, ...(t == '15m' || t == '1h' ? { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }) });
+  put($('chart'), `<svg width="${W}" height="${H}" role="img" aria-label="${m.name} ${TFN[t]} 最近 ${a.length} 根 K 線">` +
+    ticks.map(v => `<line x1="14" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>${l.open && Math.abs(y(v) - py) < 16 ? '' : `<text x="${W - R + 8}" y="${y(v) + 4}">${num(v)}</text>`}`).join('') +
+    a.map((x, i) => { const p = y(Math.max(x.o, x.c)), q = y(Math.min(x.o, x.c));
+      return `<g class="${x.c >= x.o ? 'g' : 'r'}"><line x1="${at(i)}" x2="${at(i)}" y1="${y(x.h)}" y2="${y(x.l)}"/><rect x="${at(i) - w * .34}" width="${w * .68}" y="${p}" height="${Math.max(1, q - p)}" stroke="none"/></g>` }).join('') +
+    (W > 480 ? [0, 1 / 3, 2 / 3] : [0, .5]).map(f => Math.floor(f * a.length)).map((i, k) => `<text x="${k ? at(i) : 14}" y="${H - 8}"${k ? ' text-anchor="middle"' : ''}>${when(a[i])}</text>`).join('') +
+    (l.open ? `<line x1="14" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--mark)"/><text x="${W - R + 8}" y="${py + 4}" style="fill:var(--mark);font-size:12px;font-weight:600">${num(l.price)}</text>` : '') + '</svg>');
 }
 function drawDetail() {
   const l = L[st.lm], m = M[st.lm], t = st.lt, r = l.tf?.[t];
   if (!r) { put($('detail'), `<p>${l.err ? '讀不到 OKX 的報價，請檢查網路後重新整理。' : '正在讀取 ' + m.name + '…'}</p>`); put($('chart'), ''); put($('match'), ''); return }
   const s = r.s[t]; drawChart(m, l, t);
-  if (!s) { put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>OKX 上的歷史 K 線不足，還不能判斷。</p>`); put($('match'), ''); return }
+  if (!s) { put($('detail'), `<h2>${m.name} ${TFN[t]}</h2><p>OKX 上的歷史 K 線不足，還不能判斷。</p>`); put($('match'), ''); return }
   const btc = model(m.id, t).useful, w = period(), tw = w == 'all' && !D.win.BTC.all ? 365 : w;
-  put($('detail'), `<h3>${m.name} ${TFN[t]}</h3><p>${r.forming ? '目前是' : '最後一根是'}<strong>${SH[s.shape]}（${gr(s.g)}）</strong>，連續 ${run(s.streak, 99)}，在${CT[s.ctx]}，大小是平常的${SZ[s.size]}。</p>
-   <div class="duo"><div><p class="big">${r.close ? pc(r.close.p) : '—'}</p><p>${r.forming ? '這根最後收綠' : '沒有進行中的 K'}</p><p class="note">${r.forming ? `還有 ${left(r.cur.end - Date.now())}${r.close ? '' : '，這段期間樣本太少'}` : '市場休市中'}</p></div>
-   <div><p class="big">${r.p ? pc(r.p) : '—'}</p><p>${r.forming ? '再下一根收綠' : '開盤後第一根收綠'}</p><p class="note">${!r.p ? '這段期間樣本太少' : r.useful ? `${word(r.p)}${r.reg == null ? '' : `，${RG[r.reg]}有通過驗證`}` : btc ? `下一根在${RG[r.reg]}，這個時段沒有通過驗證，這是平常的比例` : '沒有通過驗證的訊號，這是平常的比例'}</p></div></div>` +
-   (r.close ? `<p class="note">左邊的數字大多來自價格已經走掉的幅度。從現價到這根收盤，${spanName(w)}的平均漲跌是 ${bp(r.close.r)}。${r.close.n ? `10 個標的合計約 ${num(r.close.n)} 根走到類似的位置，誤差範圍約 ±${Math.max(1, Math.round(50 * (([a, b]) => b - a)(ci(r.close.p * r.close.n, r.close.n))))} 個百分點。` : ''}${r.now == 3 ? '歐美重疊時波動大，領先比較容易被翻回來，這裡已經算進去。' : ''}</p>` : ''));
+  const why = !r.p ? '這段期間樣本太少' : r.useful ? `${word(r.p)}${r.reg == null ? '' : `，${RG[r.reg]}有通過驗證`}` : btc ? `${RG[r.reg]}沒有通過驗證，這是平常的比例` : '沒有訊號，這是平常的比例', c = r.close;
+  put($('detail'), `<header><h2>${m.name} ${TFN[t]}</h2><span>${l.open ? num(l.price) : '休市中'}</span></header>
+   <p class="note">${r.forming ? '目前是' : '最後一根是'}${SH[s.shape]}（${gr(s.g)}），連續 ${run(s.streak, 99)}，在${CT[s.ctx]}，大小是平常的${SZ[s.size]}</p>
+   <div class="duo"><div><p>這根最後收綠</p><p class="big">${c ? pc(c.p) : '—'}</p>${tilt(c?.p)}<p class="note">${r.forming ? `還有 ${left(r.cur.end - Date.now())}${c ? '' : '，這段期間樣本太少'}` : '沒有進行中的 K'}</p></div>
+   <div><p>${r.forming ? '下一根收綠' : '開盤後第一根收綠'}</p><p class="big">${r.p ? pc(r.p) : '—'}</p>${tilt(r.p)}<p class="note">${why}</p></div></div>` +
+   (c ? `<p class="note">這根的機率大多來自價格已經走掉的幅度。從現價到收盤，${spanName(w)}平均漲跌是 ${bp(c.r)}。${c.n ? `參考 10 個標的約 ${num(c.n)} 根，誤差約 ±${Math.max(1, Math.round(50 * (([a, b]) => b - a)(ci(c.p * c.n, c.n))))} 個百分點。` : ''}</p>` : ''));
   const ups = TFS.slice(TFS.indexOf(t) + 1), c8 = K.clip(s.streak, 8), sg = s.shape * 2 + s.g, rows = [];
   if (s.streak) rows.push([`連續 ${run(c8 - 8, 8)}`, 'streak|' + t, c8]);
   rows.push([`${SH[s.shape]}（${gr(s.g)}）`, 'shape|' + t, sg], [`同樣型態，在${CT[s.ctx]}`, 'shapectx|' + t, sg * 3 + s.ctx], [`${gr(s.g)} K，大小是平常的${SZ[s.size]}`, 'size|' + t, s.g * 5 + s.size]);
   s.pat.forEach((on, i) => on && rows.push([PT[i], 'pattern|' + t, i]));
   for (const u of ups) if (r.s[u]) { const p = K.clip(r.s[u].streak, 4), c = K.clip(s.streak, 5); rows.push([`${TFN[u]}連 ${run(p - 4, 4)}，${TFN[t]}連 ${run(c - 5, 5)}`, `combo|${t}|${u}`, p * 11 + c]) }
   const cols = [[m.name, m.id, 'all'], ...(r.reg == null ? [] : [[`${m.name}，只看${RG[r.reg]}`, m.id, r.reg]]), ['10 個標的', 'ALL', 'all']];
-  const cell = (c, b) => c.n ? `<td${thin(c.n)}><strong>${pc(c.g / c.n)}</strong></td><td${thin(c.n)}>${num(c.n)}</td><td${thin(c.n)}>${vtag(verdict(c, b))}</td>` : '<td>—</td><td>0</td><td>—</td>';
-  put($('match'), `<thead><tr><th>${spanName(tw)}，下一根收綠</th>${cols.map(c => `<th>${c[0]}</th><th>次數</th><th>和平常比</th>`).join('')}</tr></thead><tbody>` + rows.map(([n, k, i]) =>
+  const cell = (c, b) => { const v = verdict(c, b); return !c.n ? '<td><span class="note">沒有發生</span></td>' : `<td${thin(c.n)}><span class="verdict">${v == '偏綠' || v == '偏紅' ? vtag(v) : ''}</span> <strong>${pc(c.g / c.n)}</strong> <small>${num(c.n)} 次</small></td>` };
+  put($('match'), `<thead><tr><th>${spanName(tw)}</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>` + rows.map(([n, k, i]) =>
     `<tr><td style="white-space:normal;min-width:11em">${n}</td>${cols.map(([, mk, g]) => cell(at(mk, tw, k, i, g), base(mk, tw, t, g))).join('')}</tr>`).join('') + '</tbody>');
 }
 const clock = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' });
 function status() {
   const ok = IDS.filter(i => L[i].tf), bad = IDS.filter(i => L[i].err), old = Date.now() - D.end > 40 * K.MIN;
-  put($('stat'), bad.length == IDS.length ? '連不到 OKX，下面的歷史統計仍可使用。' : ok.length + bad.length < IDS.length ? `已讀取 ${ok.length} / ${IDS.length} 個標的。` :
-    `${pushed() ? '報價即時推送中' : '推送中斷，改成每 15 秒更新'}。${bad.length ? `讀取失敗：${bad.map(i => M[i].name).join('、')}。` : ''}`);
+  const live = pushed() && !bad.length;
+  put($('stat'), `<i class="dot ${live ? 'ok' : bad.length ? 'bad' : ''}"></i>` + (bad.length == IDS.length ? '連不到 OKX，下面的歷史統計仍可使用。' : ok.length + bad.length < IDS.length ? `已讀取 ${ok.length} / ${IDS.length} 個標的。` :
+    `${pushed() ? '報價即時推送中' : '推送中斷，改成每 15 秒更新'}。${bad.length ? `讀取失敗：${bad.map(i => M[i].name).join('、')}。` : ''}`));
   put($('fresh'), `統計算到 ${new Date(D.end).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Taipei' })} ${clock(D.end)}，${old ? '<strong>自動更新沒有在跑，請用 start.bat 開啟。</strong>' : '每 15 分鐘自動更新。'}`);
 }
 /* Today's sessions on a 24-hour bar, from 08:00 to 08:00 Taipei time */
@@ -313,7 +324,7 @@ function drawDay() {
   for (let t = from; t < from + K.DAY; t += Q) { const r = K.region(t), p = parts[parts.length - 1]; p && p.r == r ? p.n++ : parts.push({ t, r, n: 1 }) }
   const cur = K.region(now); let next = (Math.floor(now / Q) + 1) * Q; while (K.region(next) == cur) next += Q;
   put($('daynow'), `現在是<strong>${RG[cur]}</strong>，${left(Math.ceil((next - now) / 6e4) * 6e4).replace(/ 0 秒$/, '')}後進入${RG[K.region(next)]}。`);
-  put($('day'), parts.map(p => `<div class="s${p.r}" style="flex:${p.n}" title="${RG[p.r]} ${clock(p.t)} 到 ${clock(p.t + p.n * Q)}"><span>${RS[p.r]}</span><small>${clock(p.t)}</small></div>`).join('') + `<i style="left:${((now - from) / K.DAY * 100).toFixed(1)}%"></i>`);
+  put($('day'), parts.map(p => `<div class="s${p.r}${now >= p.t && now < p.t + p.n * Q ? ' on' : ''}" style="flex:${p.n}" title="${RG[p.r]} ${clock(p.t)} 到 ${clock(p.t + p.n * Q)}"><span>${RS[p.r]}</span><small>${clock(p.t)}</small></div>`).join('') + `<i style="left:${((now - from) / K.DAY * 100).toFixed(1)}%"></i>`);
 }
 let ticks = 0;
 function tick() {
@@ -332,13 +343,25 @@ async function refresh() {
   } catch (e) { console.warn('statistics not refreshed', e.message) }
 }
 
+/* One view at a time; the address keeps it, so links from the guide still work. */
+const USES = { sessions: ['mk', 'tf', 'win'], shape: ['mk', 'ses', 'tf', 'win'], streaks: ['mk', 'ses', 'tf', 'win'], combos: ['mk', 'ses', 'tf', 'win'], forming: ['mk', 'win'] };
+function view() {
+  const ids = [...document.querySelectorAll('main>section')].map(x => x.id), v = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'live', use = USES[v];
+  ids.forEach(i => $(i).hidden = i != v); $('filters').hidden = !use; ['mk', 'ses', 'tf', 'win'].forEach(i => $(i).hidden = !use?.includes(i));
+  document.querySelectorAll('#views a').forEach(a => { const on = a.hash == '#' + v; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); if (on) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 60 });
+  scrollTo(0, 0); if (v == 'live') drawDetail();
+}
+window.addEventListener('hashchange', view);
+const root = document.documentElement, themeName = () => $('theme').textContent = root.dataset.theme == 'light' ? '深色' : '淺色';
+$('theme').onclick = () => { root.dataset.theme = root.dataset.theme == 'light' ? 'dark' : 'light'; try { localStorage.setItem('ktheme', root.dataset.theme) } catch (e) {} themeName() };
+themeName();
 $('board').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.lm = st.mk = t.dataset.m; st.lt = st.tf = t.dataset.t; save(); drawBoard(); drawDetail(); draw() };
 $('lwin').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.lw = t.dataset.v; save(); drawPeriod(); recount() };
 $('mk').onchange = e => { st.mk = e.target.value; save(); draw() };
 $('ses').onchange = e => { st.ses = e.target.value == 'all' ? 'all' : +e.target.value; save(); draw() };
 $('shapes').onclick = e => { const t = e.target.closest('tr[data-s]'); if (!t) return; st.shp = [+t.dataset.s, +t.dataset.g]; save(); draw() };
 $('heat').onclick = e => { const t = e.target.closest('button'); if (!t) return; st.sel = [+t.dataset.p, +t.dataset.c]; save(); drawHeat() };
-draw(); drawFixed(); drawPeriod(); buildBoard(); drawBoard(); drawDetail(); status(); drawDay();
+draw(); drawFixed(); drawPeriod(); buildBoard(); drawBoard(); drawDetail(); status(); drawDay(); view();
 connect('business', 'candle15m', onCandle); connect('public', 'tickers', onTicker); syncAll();
 setInterval(tick, 250);
 setInterval(() => { if (!pushed() && !document.hidden) syncAll() }, 15000);   // only while the push feed is down

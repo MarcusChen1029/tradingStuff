@@ -52,6 +52,12 @@ function candleRegion(ts, kind, tf) {
   const off = ((x % DAY) + DAY) % DAY, step = TF[tf], from = Math.floor(off / step) * step;
   return region(ts - off + (from + Math.min(from + step, LENGTH[kind])) / 2);
 }
+/* Open time of the candle that contains `ts`, laid out as candleRegion does */
+function candleOpen(ts, kind, tf) {
+  const x = kind == 'utc' ? ts : ts + nyOffset(ts) + (kind == 'cme' ? 6 * HOUR : -9.5 * HOUR);
+  const off = ((x % DAY) + DAY) % DAY;
+  return ts - off + Math.floor(off / TF[tf]) * TF[tf];
+}
 /* First moment at or after `ts` (a quarter hour) inside trading hours */
 function nextOpen(ts, kind) { while (!session(ts, kind)) ts += 15 * MIN; return ts }
 /* bars: [ts,o,h,l,c] ascending, any step that divides the timeframe */
@@ -166,6 +172,6 @@ function closing(table, move, usual, part) {
   const i = table.findIndex(x => x[0] > u), a = table[i - 1], b = table[i], w = (u - a[0]) / (b[0] - a[0]);
   return { p: a[1] + w * (b[1] - a[1]), r: a[2] + w * (b[2] - a[2]), n: (w < .5 ? a : b)[4] };
 }
-const api = { TF, TFS, LENGTH, HOUR, MIN, DAY, REGIONS, PROGRESS, region, candleRegion, nextOpen, session, candles, shape, describe, state, features, numeric, predict, digit, clip, closing };
+const api = { TF, TFS, LENGTH, HOUR, MIN, DAY, REGIONS, PROGRESS, region, candleRegion, candleOpen, nextOpen, session, candles, shape, describe, state, features, numeric, predict, digit, clip, closing };
 if (typeof module != 'undefined') module.exports = api; else root.KCore = api;
 })(this);

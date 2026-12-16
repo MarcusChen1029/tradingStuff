@@ -293,15 +293,15 @@ function nextValidated(pairs, now) {
     const md = model(id, t), kind = M[id].session;
     if (!md.regions?.length) continue;
     for (let x = Math.floor(now / Q15) * Q15 + Q15; x < now + 8 * K.DAY; x += Q15) {
-      if (!K.session(x, kind)) continue;
+      if (!K.session(x, kind) || K.candleOpen(x, kind, t) != x) continue;
       const g = K.candleRegion(x, kind, t);
       if (md.regions[g]?.[4]) {
-        if (!best || x < best.x) best = { x, g };
+        if (!best || x < best.x) best = { x, g, id, t };
         break;
       }
     }
   }
-  return best ? `下一個通過驗證的時段是${RG[best.g]}，${left(best.x - now)}後（台灣 ${clock(best.x)}）。` : '';
+  return best ? `下一根算在通過驗證時段的 K：${M[best.id].name} ${TFN[best.t]}，台灣 ${clock(best.x)} 開盤（${left(best.x - now)}後），中間落在${RG[best.g]}。` : '';
 }
 function drawStrip() {
   const now = clockNow(), sts = IDS.map(i => rowState(L[i])), ok = IDS.filter((i, k) => sts[k] == 'ok');

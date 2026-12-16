@@ -1,9 +1,6 @@
-# Brainstorm/visual-companion artifacts
+# Claude Code work copies and brainstorm artifacts
+.claude/worktrees/
 .superpowers/
-
-# Runtime data (sqlite db, trained model files, bar cache)
-/data/
-backend/data/
 
 # Secrets
 .env

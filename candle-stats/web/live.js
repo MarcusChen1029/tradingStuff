@@ -294,7 +294,7 @@ function drawStrip() {
   put($('nowrows'), html);
   const soon = ok.flatMap(id => TFS.map(t => [id, t, L[id].tf[t]])).filter(([, , r]) =>
     r?.forming && r.next && !r.next.firm && (now - r.cur.from) / (r.cur.end - r.cur.from) >= .8 && isMark(r.next));
-  put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '');
+  put($('soon'), soon.length ? '即將定案：' + soon.map(([id, t, r]) => `${M[id].name} ${TFN[t]}下一根暫估偏${gr(r.next.p > .5)} ${pc(r.next.p)}，${left(r.cur.end - now)}後收盤定案`).join('；') + '。' : '即將定案：目前沒有快收盤、又會變成標記的暫估。');
 }
 function noMark(now, sts) {
   const failed = sts.filter(x => x == 'failed' || x == 'bad').length, loading = sts.filter(x => x == 'loading').length;

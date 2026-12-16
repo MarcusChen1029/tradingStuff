@@ -3,6 +3,7 @@
 /* Tabs are the <section>s of <main>; 統計 has sub-views (#sub-<name>, names in SUBS). Addresses: #live, #strategy,
    #check, #stats/<sub>, #data. The addresses of the page before the tidy-up still work: */
 const VIEWS = ['live', 'strategy', 'check', 'stats', 'data'];
+const TABN = { live: '即時', strategy: '策略', check: '驗證', stats: '統計', data: '資料' };
 const ALIAS = {
   sessions: ['stats', 'sessions'],
   shape: ['stats', 'shape'],
@@ -119,10 +120,14 @@ function route() {
   SUBS.forEach(i => $('sub-' + i).hidden = i != st.sub);
   document.querySelectorAll('#views a').forEach(a => a.hash == '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.querySelectorAll('#subs a').forEach(a => a.hash == '#stats/' + st.sub ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  document.title = { live: '即時', strategy: '策略', check: '驗證', stats: '統計・' + SUBN[st.sub], data: '資料' }[v] + '｜K 線機率';
+  $('title').textContent = TABN[v];
+  document.title = (v == 'stats' ? '統計・' + SUBN[st.sub] : TABN[v]) + '｜K 線機率';
   drawHere();
-  if (anchor) $(anchor).scrollIntoView();
-  else scrollTo(0, 0);
+  if (anchor) {
+    $(anchor).scrollIntoView();
+    // on a fresh load the browser scrolls to the address's target after this; go back to the block once it has
+    if (document.readyState != 'complete') addEventListener('load', () => requestAnimationFrame(() => $(anchor).scrollIntoView()), { once: true });
+  } else scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 

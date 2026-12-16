@@ -20,7 +20,6 @@ function statRows(rows, b) {
     cells: [label, `<strong>${share(c)}</strong>`, vtag(mk[i]), num(c.n), c.n >= 5 ? bp(c.r / c.n) : '—', c3.n >= 5 ? bp(c3.r / c3.n) : '—'],
   } : null).filter(Boolean);
 }
-const markedLabels = (items, mk) => items.map((x, i) => mk[i] == 'up' || mk[i] == 'dn' ? `${x}（${WORD[mk[i]]}）` : null).filter(Boolean);
 
 /* ---- 統計 ---- */
 function drawStats() {

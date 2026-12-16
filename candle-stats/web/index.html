@@ -125,10 +125,11 @@ ul{margin:0;padding-left:1.2em;max-width:54em}li+li{margin-top:7px}
 /* phone tables: the label and the verdict stay on the first line, the rest goes under them with its own label */
 @media(max-width:640px){
 table.rows tr{display:flex;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--rule)}table.rows tr::after{content:"";order:1;flex-basis:100%}
-table.rows th,table.rows td{border:0;flex:0 0 5.6em;padding:9px 0 4px 8px;white-space:nowrap}table.rows th:first-child,table.rows td:first-child{flex:1 1 30%;padding-left:0;white-space:normal}
-table.rows .l2{order:2;flex:0 0 auto;padding:0 14px 8px 0;font-size:12px;text-align:left}table.rows th.l2{display:none}table.rows td.l2::before{content:attr(data-l) "\00a0";color:var(--soft)}
+table.rows th,table.rows td{border:0;flex:0 0 auto;min-width:5.6em;padding:9px 0 4px 8px;white-space:nowrap}table.rows thead th{flex:0 0 5.6em;white-space:normal}table.rows th:first-child,table.rows td:first-child{flex:1 1 30%;padding-left:0;white-space:normal}
+table.rows .l2{order:2;flex:0 0 auto;min-width:0;padding:0 14px 8px 0;font-size:12px;text-align:left}table.rows th.l2{display:none}table.rows td.l2::before{content:attr(data-l) "\00a0";color:var(--soft)}
 table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom:0}}
 @media(max-width:380px){.board th:first-child{width:17%;padding-left:6px}.board button{padding-inline:1px;column-gap:3px}}
+.swipe{display:none}@media(max-width:640px){.swipe{display:block;margin-top:10px}}
 </style></head><body>
 <div class="top"><div class="in bar">
 <a class="brand" href="#live"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><g fill="var(--dn)"><path d="M3 2h1v18H3z"/><path d="M1 6h5v10H1z"/></g><g fill="var(--up)"><path d="M12 0h1v17h-1z"/><path d="M10 3h5v10h-5z"/></g></svg>K 線機率</a>
@@ -142,8 +143,8 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <span id="winnote" hidden>準確率紀錄只記「全部」</span>
 </div></div>
 <main class="in">
-
-<section id="live"><div class="head"><h1>即時</h1><p class="lead" id="livesub"></p></div>
+<h1 id="title">即時</h1>
+<section id="live"><div class="head"><p class="lead" id="livesub"></p></div>
 <div class="strip" id="nowstrip" aria-live="polite"><header><h2>現在</h2><span id="daynow"></span></header>
 <div id="nowrows"><p class="say soft">讀取中…</p></div><p id="soon" class="soft"></p>
 <p class="state"><span id="stat">正在連線 OKX…</span><span id="fresh"></span></p></div>
@@ -154,7 +155,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <aside class="card" id="side"><div class="info" id="detail"></div><div id="chart"></div></aside></div>
 <div class="group"><h2>和現在一樣的情況，過去怎麼走</h2><p class="lead">下一根收綠的比例和次數；標出偏綠或偏紅的，才是和平常明顯不同。</p><div class="scroll cap"><table class="rows" id="match"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></section>
 
-<section id="strategy" hidden><h1>策略</h1><p class="lead" id="stratverdict">結論整理中。</p>
+<section id="strategy" hidden><p class="lead" id="stratverdict">結論整理中。</p>
 <div class="group" id="stratbt"><p class="empty">回測數字整理中</p></div>
 <div class="group"><h2>基準：照 70% 的格子下單</h2><p class="lead">每 30 天用過去一段挑出命中率 70% 以上的條件，看它們在後面 30 天的表現，10 個標的合計。</p><div class="cap" id="walk"></div></div>
 <div class="group"><h2>檢定後還站得住的規律</h2><p class="lead">10 個標的合起來，用較新的一半資料找，再用較舊的一半確認。</p>
@@ -162,7 +163,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <div class="group"><h2 id="handh">盤與盤的接續</h2><p class="lead">一個盤收漲或收跌，下一個盤同方向的比例。</p><div class="scroll cap"><table class="rows" id="hand"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div>
 <p class="note closing">這裡是歷史回測，不是投資建議。</p></section>
 
-<section id="check" hidden><h1>驗證</h1><p class="lead">這些機率能不能信。</p>
+<section id="check" hidden><p class="lead">這些機率能不能信。</p>
 <div class="group"><h2>目前的發現</h2><p id="find"></p></div>
 <div class="group" id="modelhow"><h2>機率怎麼算</h2><p class="empty">說明整理中。</p></div>
 <div class="group"><h2>沒看過的資料上的表現</h2><p class="lead">模型用舊資料訓練，再拿它沒看過的最新一段驗證；比特幣和其他標的分開。</p><div class="scroll cap"><table class="rows" id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></div>
@@ -174,7 +175,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。</p></div>
 <div class="group"><h2>多少是運氣</h2><p class="lead">把 K 線隨機打亂 100 次，再數有幾格達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></section>
 
-<section id="stats" hidden><h1>統計</h1><p class="lead" id="scope"></p>
+<section id="stats" hidden><p class="lead" id="scope"></p>
 <nav class="seg sub" id="subs" aria-label="統計分類"><a href="#stats/streaks">連續</a><a href="#stats/shape">型態</a><a href="#stats/combos">跨時間軸</a><a href="#stats/sessions">時段</a><a href="#stats/forming">這根</a></nav>
 <div class="subv" id="sub-streaks"><div class="group"><h2>連續幾根之後，下一根收綠的機率</h2><p class="lead" id="streaklead"></p><div class="cap" id="streak"></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></div>
 <div class="subv" id="sub-shape"><div class="group"><h2>每種 K 線型態的下一根</h2><p class="lead">點一列，右邊看它出現在高檔或低檔、大 K 是什麼顏色時的差別。</p>
@@ -183,7 +184,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <div class="group"><h2>上一根的大小</h2><p class="lead">高低差和前 20 根的中位數相比。</p><div class="cap" id="size"></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p></div></div>
 <div class="subv" id="sub-combos"><div class="group"><h2>兩個時間軸一起看</h2><p class="lead">直的是大時間軸已收完的連續 K，橫的是小時間軸的；格子是小時間軸下一根收綠的機率，點一格看各期間。</p>
 <div class="seg" id="pair" role="group" aria-label="時間軸組合" style="margin-top:10px"></div>
-<div class="two"><div><div class="scroll"><table class="heat" id="heat"></table></div><p class="note fdr" id="heatnote"></p></div><aside class="panel" id="combo"></aside></div></div>
+<div class="two"><div><p class="note swipe">表格可以左右滑動，左邊的列名不動。</p><div class="scroll"><table class="heat" id="heat"></table></div><p class="note fdr" id="heatnote"></p></div><aside class="panel" id="combo"></aside></div></div>
 <div class="group cap"><h2 id="alt"></h2><div id="align"></div></div></div>
 <div class="subv" id="sub-sessions"><div class="group"><h2>哪個時段比較有規律</h2><p class="lead" id="sesfind"></p><div class="scroll cap"><table class="rows" id="sest"></table></div><p class="note fdr">標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。</p>
 <p class="note" style="margin-top:8px">亞洲盤是東京開盤到香港收盤，歐洲盤是倫敦 8:00 到 16:30，紐約盤是 9:30 到 16:00，已算進夏令時間，沒有排除各國假日。一根 K 用它的中間時刻決定屬於哪個時段。</p></div>
@@ -191,7 +192,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <div class="subv" id="sub-forming"><div class="group"><h2>「80% 收綠」通常是這樣來的</h2><p class="lead" id="insidelead"></p>
 <p class="note" style="margin-top:6px">大 K 還沒收、前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。</p><div class="cap" id="inside"></div><p class="note" id="formspan" style="margin-top:12px"></p></div></div></section>
 
-<section id="data" hidden><h1>資料</h1><p class="lead">10 個標的的資料長度，和這頁用的詞。</p>
+<section id="data" hidden><p class="lead">10 個標的的資料長度，和這頁用的詞。</p>
 <div class="group"><h2>標的和資料</h2><div class="scroll cap"><table class="rows" id="mkts"></table></div></div>
 <div class="group"><h2>怎麼讀這些數字</h2><ul>
 <li>15 分 K 來自 OKX 永續合約，從上市日算起；1 小時以上來自 Yahoo 的期貨或股票，約兩年；比特幣全部用 OKX。</li>

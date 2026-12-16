@@ -197,3 +197,101 @@ def test_late_rows_are_counted_apart(db):
     right = sum((r["c"] > r["o"]) == ((r["model"] if r["signal"] else r["usual"]) > .5) for r in late if r["c"] != r["o"])
     assert out["late"] == [4, sum(r["c"] != r["o"] for r in late), right]
     assert out["written"] == stop + 96 * Q + 11_000
+
+
+# ---------- 3. forming-candle odds and tables ----------
+
+def us_hours(days, start="2026-06-01", missing=()):
+    """Yahoo-like 1h bars of a us stock (9:30, 10:30 ... 15:30 New York) with random moves."""
+    t0 = int(np.datetime64(start, "ms").astype(np.int64))
+    ts = np.arange(t0, t0 + days * S.DAY, 30 * S.MIN)
+    day, off, ok = S.sessions(ts, "us")
+    ts = ts[ok & (off % S.HOUR == 0) & ~np.isin(ts, missing)]
+    c = 100 * np.exp(np.cumsum(np.random.default_rng(4).normal(0, .004, len(ts))))
+    o = np.r_[100, c[:-1]]
+    return S.build(ts, o, np.maximum(o, c) * 1.001, np.minimum(o, c) * .999, c, "us", ["1h", "4h", "1d"])
+
+
+def test_time_left_is_taken_from_the_trading_hours():
+    f = us_hours(10)
+    t = f["1h"]["t"]
+    at = int(np.flatnonzero((t + S.ny_offset(t)) % S.DAY == 15 * S.HOUR + 30 * S.MIN)[0])     # 15:30 New York
+    for parent, want in (("1d", 30 / 390), ("4h", 30 / 150)):
+        p = f[parent]["of"][f["1h"]["first"][at]]
+        assert S.share_left(f, parent, np.array([p]), t[at], S.LENGTH["us"])[0] == pytest.approx(want)
+
+
+def test_end_rows_sit_at_the_median_of_their_cases():
+    ts = np.arange(96 * 60) * Q
+    rng = np.random.default_rng(2)
+    c = 100 * np.exp(np.cumsum(rng.standard_t(2, len(ts)) * .003))
+    o = np.r_[100, c[:-1]]
+    f = S.build(ts, o, np.maximum(o, c), np.minimum(o, c), c, "utc", S.TFS)
+    x = S.progress(f, "1h", "1d", 0, 10**15)
+    g, h = f["1d"], f["1h"]
+    us = []
+    for p in range(len(g["t"])):
+        for k in range(1, 24):
+            j = h["of"][g["first"][p]] + k
+            if g["ready"][p] and g["col"][p] != 0 and j < len(h["t"]) and h["of"][g["first"][p]] <= j <= h["of"][g["last"][p]]:
+                us.append((h["o"][j] / g["o"][p] - 1) / g["usual"][p] / np.sqrt((24 - k) / 24))
+    us = np.array(us)
+    for b, m in ((0, us < S.U_EDGES[0]), (len(S.U_EDGES), us >= S.U_EDGES[-1])):
+        assert x[b, 0] == m.sum() > 0
+        assert x[b, 3] / x[b, 0] == pytest.approx(np.median(us[m]))
+
+
+def test_no_forming_row_says_0_or_100_percent():
+    v = np.array([[40, 0, 0, -2 * 40, 30], [60, 20, 0, -.5 * 60, 50], [60, 40, 0, .5 * 60, 50], [40, 40, 0, 2 * 40, 30]], float)
+    for rows in (A.curve(v, 1), A.steps(v)):
+        assert all(0 < r[1] < 1 for r in rows)
+    assert A.curve(v, 1)[0][1] == pytest.approx((0 + 20 * 21 / 62) / 60, abs=1e-4)
+
+
+def test_short_tables_are_pulled_toward_the_full_one_and_count_candles_once():
+    v = np.array([[30, 18, -30, -2 * 30, 20], [30, 12, 0, 0, 20], [30, 30, 30, 2 * 30, 20]], float)
+    ids = (np.r_[[0] * 30, [1] * 30, [2] * 30], np.r_[np.arange(30) % 20, np.arange(30) % 20, 100 + np.arange(30) % 20])
+    assert [r[4] for r in A.steps(v, 10)] == [40, 20]
+    rows = A.steps(v, 10, ids)
+    assert [r[4] for r in rows] == [20, 20]                     # bins 0 and 1 are the same 20 candles
+    full = {"1d": [[[-2, .2, -10, 500, 100], [2, .8, 10, 500, 100]]]}
+    got = A.shrink({7: {"1d": [rows]}, 90: {"1d": [rows]}}, full)
+    assert got[90]["1d"][0] == rows
+    r = got[7]["1d"][0][0]
+    want = .2 + (r[0] + 2) / 4 * .6
+    assert r[1] == pytest.approx((rows[0][1] * 60 + 200 * want) / 260, abs=1e-4)
+
+
+def test_inside_follows_the_trading_hours_not_the_bars_that_came():
+    f = us_hours(120)
+    t = f["1h"]["t"]
+    local = (t + S.ny_offset(t)) % S.DAY
+    gone = t[(local == 10 * S.HOUR + 30 * S.MIN) & (np.arange(len(t)) % 3 == 0)]       # some mornings lose a bar
+    f = us_hours(120, missing=gone)
+    plan, a, full = S.scheduled(f, "1h", "4h", S.LENGTH["us"])
+    assert full == 4 and set(plan.tolist()) == {3, 4}
+    x = S.inside(f, "1h", "4h", 0, 10**15, length=S.LENGTH["us"])
+    assert x[2].sum() > 0                                       # three hours of the morning block are in the table
+    assert A.block(f, "1h", "4h", "us") == "紐約 09:30–13:30" and A.block(f, "4h", "1d", "us") == "全天"
+
+
+def test_luck_compares_with_the_binomial_expectation():
+    tab = {"streak|15m": np.array([[10, 5, 0], [10, 5, 0]], float), "size|1h": np.array([[5, 5, 0]], float),
+           "streak|1h": np.array([[10, 9, 0]], float)}
+    real, tested, p = A.chances(tab)
+    assert (real, tested) == (1, 3)
+    assert p[:2] == pytest.approx([2 * 176 / 1024] * 2)
+    assert p[2] == pytest.approx(sum(__import__("scipy.stats").stats.binom.pmf(g, 10, .9) for g in (0, 1, 2, 3, 7, 8, 9, 10)))
+    assert A.spread([.5, .5]) == (1.0, 0, 2) and A.spread([.1] * 100)[0] == pytest.approx(10)
+    split = {"streak|15m": np.array([[[10, 9, 0], [10, 1, 0]]], float)}             # two sessions, one row
+    real, tested, p = A.chances(split)
+    tail = sum(__import__("scipy.stats").stats.binom.pmf(g, 10, .9) for g in (0, 1, 2, 3, 7, 8, 9, 10))
+    assert (real, tested) == (2, 2) and p == pytest.approx([tail, tail])
+
+
+def test_btc_correlation_uses_days_both_markets_closed():
+    days = np.arange(20000, 20400)
+    rng = np.random.default_rng(1)
+    btc = dict(zip(days.tolist(), (100 * np.cumprod(1 + rng.normal(0, .02, len(days)))).tolist()))
+    week = {d: v for d, v in btc.items() if (d + 3) % 7 < 5}
+    assert A.corr(dict(BTC=btc, X=week), 20400 * S.DAY) == [[1.0, 1.0], [1.0, 1.0]]

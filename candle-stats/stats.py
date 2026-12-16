@@ -292,18 +292,37 @@ def split(key):
     return tf in ("15m", "1h") and group != "hour"
 
 
-def inside(frames, child, parent, start, end, kmax=5):
+def scheduled(frames, child, parent, length=LENGTH["utc"]):
+    """(children each parent should have, its block's start in the session, the block size that counts).
+
+    From the trading hours alone (`length`: the session's length), not from the bars that came.
+    The block size that counts is the most common one; a tie goes to the longer block.
+    """
+    g, base = frames[parent], frames["base"]
+    off = base["off"][g["first"]]
+    if parent == "1d":
+        a, b = np.zeros_like(off), np.full_like(off, length)
+    else:
+        a = off // TF[parent] * TF[parent]
+        b = np.minimum(a + TF[parent], length)
+    n = -(-b // TF[child]) - a // TF[child]
+    count = np.bincount(n) if len(n) else np.zeros(1, int)
+    return n, a, len(count) - 1 - int(np.argmax(count[::-1]))
+
+
+def inside(frames, child, parent, start, end, kmax=5, length=LENGTH["utc"]):
     """A parent candle is still forming and its first k children share one colour.
 
     [k-1, colour] -> cases, next child green, parent closes green, summed return from now
-    to the parent's close. Only parents with the usual number of children count.
+    to the parent's close. Only parents of the usual block (scheduled(): by the trading hours,
+    not by the bars that came) with all their children count.
     """
     f, g = frames[child], frames[parent]
     a, b = f["of"][g["first"]], f["of"][g["last"]]
     n = b - a + 1
-    full = np.bincount(n).argmax()
+    plan, _, full = scheduled(frames, child, parent, length)
     out = np.zeros((kmax, 2, 4))
-    ok = (n == full) & (g["t"] >= start) & (g["t"] < end) & (g["col"] != 0)
+    ok = (plan == full) & (n == full) & (g["t"] >= start) & (g["t"] < end) & (g["col"] != 0)
     a, up, close = a[ok], g["col"][ok] > 0, g["c"][ok]
     if not len(a):
         return out
@@ -316,30 +335,52 @@ def inside(frames, child, parent, start, end, kmax=5):
     return out
 
 
-def progress(frames, child, parent, start, end, kind=None):
+def share_left(frames, parent, p, t, length=LENGTH["utc"]):
+    """Share of parent candle p still to come at time t, from its scheduled open and close
+    (the same quantity the page uses: 1 - (now - from) / (end - from))."""
+    i = frames[parent]["first"][p]
+    base = frames["base"]
+    opened = base["ts"][i] - base["off"][i]    # the session's open
+    if parent == "1d":
+        a, b = np.zeros_like(opened), np.full_like(opened, length)
+    else:
+        a = base["off"][i] // TF[parent] * TF[parent]
+        b = np.minimum(a + TF[parent], length)
+    return (opened + b - t) / (b - a)
+
+
+def progress(frames, child, parent, start, end, kind=None, length=LENGTH["utc"], ids=None):
     """Chance that a forming candle closes green, from how far it has moved and the time left.
 
-    u = (move since the open / usual range) / sqrt(share of the candle still to come).
+    u = (move since the open / usual range) / sqrt(share of the candle still to come), the share
+    from the scheduled times (`length`: the session's length), as on the page.
     [bin of u] -> cases, green, summed return from now to the close, summed u, candles. One candle
-    can be several cases, so the last column is the real sample size.
+    can be several cases, so the last column is the real sample size. In the two open-ended end
+    bins the summed u is cases x the median u, so a heavy tail does not drag the row outwards.
     With `kind` a first axis is added: the group (PROGRESS) of the parent's region.
+    With a list `ids`, (group, bin, parent's open time) of every case is added to it.
     """
     f, g = frames[child], frames[parent]
     p = g["of"][f["first"]]
     p = p[p < len(g["t"])]                     # the parent must have finished
     k = np.arange(len(p)) - f["of"][g["first"]][p]
-    n = (f["of"][g["last"]] - f["of"][g["first"]] + 1)[p]
     ok = (k > 0) & g["ready"][p] & (g["col"][p] != 0) & (g["t"][p] >= start) & (g["t"][p] < end)
-    p, k, n, now = p[ok], k[ok], n[ok], f["o"][:len(p)][ok]
-    u = (now / g["o"][p] - 1) / g["usual"][p] / np.sqrt(1 - k / n)
+    p, now = p[ok], f["o"][:len(p)][ok]
+    rest = np.maximum(share_left(frames, parent, p, f["t"][:len(ok)][ok], length), .02)
+    u = (now / g["o"][p] - 1) / g["usual"][p] / np.sqrt(rest)
     bins, size = np.digitize(u, U_EDGES), len(U_EDGES) + 1
     grp = PROGRESS[candle_region(g["t"][p], parent, kind)] if kind else np.zeros(len(p), int)
     groups = PROGRESS.max() + 1 if kind else 1
     out = tally((grp, bins), g["col"][p], (g["c"][p] / now - 1) * 1e4, (groups, size))
     cell = grp * size + bins
+    mid = u.copy()
+    for c in np.unique(cell[(bins == 0) | (bins == size - 1)]):
+        mid[cell == c] = np.median(u[cell == c])
     once = np.unique(cell * (len(g["t"]) + 1) + p) // (len(g["t"]) + 1)
     out = np.concatenate([out, *(np.bincount(a, b, groups * size).reshape(groups, size, 1)
-                                 for a, b in ((cell, u), (once, None)))], -1)
+                                 for a, b in ((cell, mid), (once, None)))], -1)
+    if ids is not None:
+        ids.append((grp, bins, g["t"][p]))
     return out if kind else out[0]
 
 

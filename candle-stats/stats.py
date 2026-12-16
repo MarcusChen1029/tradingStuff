@@ -492,3 +492,11 @@ def bh(p, q=0.10):
     if good.any():
         keep[order[: np.flatnonzero(good).max() + 1]] = True
     return keep
+
+
+def cluster_se(v, t):
+    """Mean of v and its standard error with whole UTC days (of the times t) as the independent units."""
+    _, inv = np.unique(t // DAY, return_inverse=True)
+    s, k = np.bincount(inv, v), np.bincount(inv)
+    mean, g = v.sum() / len(v), len(s)
+    return float(mean), float(np.sqrt(g / max(g - 1, 1) * ((s - mean * k) ** 2).sum()) / len(v))

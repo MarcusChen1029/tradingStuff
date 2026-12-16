@@ -157,7 +157,8 @@ const pushed = () => Date.now() - Math.min(...Object.values(feed)) < 20000;
 
 /* ---- the numbers ---- */
 function model(id, t) {
-  const m = D.model[id == 'BTC' ? 'BTC' : 'rest'][t], w = st.win;
+  // {} when the data has no model for this group or timeframe: every caller then falls back to the plain rate
+  const m = (D.model?.[id == 'BTC' ? 'BTC' : 'rest'] || {})[t] || {}, w = st.win;
   return w == 'all' ? m : m.recent?.[w] ?? m;
 }
 /* Can this market x timeframe give a signal at all in the chosen period: the model passes, it could be

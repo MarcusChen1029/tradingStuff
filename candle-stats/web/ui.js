@@ -28,7 +28,7 @@ const SUBS = ['streaks', 'shape', 'combos', 'sessions', 'forming'];
 const SUBN = { streaks: '連續', shape: '型態', combos: '跨時間軸', sessions: '時段', forming: '這根' };
 const FDR = '標記用 10% 錯誤發現率控制；沒標記不代表沒有差別。';
 // the 5-minute bars behind the 15m 「這根」 odds start here (analyze.py; a later stats file may say so itself)
-const FORMING_FROM = () => D.forming_from || Date.UTC(2026, 8, 16);
+const FORMING_FROM = () => D.since15 ?? D.forming_from ?? Date.UTC(2026, 8, 16);
 const prior = t => '上一根' + TFN[t].replace(/^\d/, ' $&');
 const periods = () => ['all', ...WS];
 const spanName = w => w == 'all' ? '全部期間' : '過去' + WN[w];

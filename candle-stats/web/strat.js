@@ -7,8 +7,11 @@ const KStrat = (() => {
   const SPANS = ['all', 'd90'];
   const TFX = ['15m', '1h'];
   const ok = F => Array.isArray(F) && F[0] > 0 && F[1] != null;
-  const pm = (x, d = 1) => x == null ? '' : ` <small>± ${x.toFixed(d)}</small>`;
+  // ± with one decimal, two when it would round to 0.0
+  const pmt = (x, d = 1) => x.toFixed(+x.toFixed(d) == 0 ? d + 1 : d);
+  const pm = (x, d = 1) => x == null ? '' : ` <small>± ${pmt(x, d)}</small>`;
   const fBp = F => ok(F) ? bp(F[1]) + pm(F[2]) : '<small>沒有資料</small>';
+  const fN = F => ok(F) ? signed(F[1]) + pm(F[2]) : '<small>沒有資料</small>';   // bp without the unit, for the dense list
   const fPc = F => ok(F) ? pc(F[1]) + (F[2] == null ? '' : pm(F[2] * 100)) : '<small>沒有資料</small>';
   const tval = F => ok(F) && F[2] > 0 ? F[1] / F[2] : 0;
   const day = t => tpe(t, { year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -77,10 +80,10 @@ const KStrat = (() => {
   function figs(w, x) {
     const v = x && w.get(x);
     if (!v) return null;
-    if (w.kind == 'trade') return { n: v.n, win: fPc(v.win), gross: fBp(v.gross), net: fBp(v.net), netF: v.net, grossF: v.gross };
-    if (w.kind == 'limit') return { n: v.gross[0], win: `<small>成交</small> ${fPc(v.fill)}`, gross: fBp(v.gross), net: fBp(v.net), netF: v.net, grossF: v.gross };
-    if (w.kind == 'hold') return { n: v.net[0], win: '<small>沒有統計</small>', gross: fBp(v.gross), net: fBp(v.net), netF: v.net, grossF: v.gross };
-    if (w.kind == 'exec') return { n: v.cost ? v.cost[0] : 0, win: `<small>成交</small> ${fPc(v.fill)}`, gross: '<small>不是一筆交易</small>', net: `<small>比市價</small> ${fBp(v.cost)}`, costF: v.cost };
+    if (w.kind == 'trade') return { n: v.n, win: fPc(v.win), gross: fN(v.gross), net: fN(v.net), netF: v.net, grossF: v.gross };
+    if (w.kind == 'limit') return { n: v.gross[0], win: `<small>成交</small> ${fPc(v.fill)}`, gross: fN(v.gross), net: fN(v.net), netF: v.net, grossF: v.gross };
+    if (w.kind == 'hold') return { n: v.net[0], win: '<small>沒有統計</small>', gross: fN(v.gross), net: fN(v.net), netF: v.net, grossF: v.gross };
+    if (w.kind == 'exec') return { n: v.cost ? v.cost[0] : 0, win: `<small>成交</small> ${fPc(v.fill)}`, gross: '<small>不是一筆交易</small>', net: `<small>比市價</small> ${fN(v.cost)}`, costF: v.cost };
     const m = marksOf(v);
     return { n: m ? m[0] : 0, win: `<small>猜對</small> ${fPc(m)}`, gross: '<small>只算方向</small>', net: '<small>只算方向</small>', rightF: m };
   }
@@ -104,7 +107,7 @@ const KStrat = (() => {
     const sp = S().spans;
     const head = win(A).length ? `測了 ${A.length} 種用法，${win(A).length} 種在扣掉手續費後是正的，而且超過兩個標準誤。` : `測了 ${A.length} 種用法，沒有一種在扣掉手續費後是正的。`;
     const tail = B.length ? (win(B).length ? `最近 90 天有 ${win(B).length} 種是正的。` : '最近 90 天也沒有。') : '';
-    put($('stratverdict'), `<strong>${head}</strong>比特幣 ${TFX.map(t => TFN[t]).join('和')} K，用模型在沒看過的資料上的預測回測 ${Math.round(sp.all.days)} 天（${day(sp.all.start)} 起）；${tail}`);
+    put($('stratverdict'), `<strong>${head}</strong>比特幣 ${TFX.map(t => TFN[t]).join('和 ')} K，用模型在沒看過的資料上的預測回測 ${Math.round(sp.all.days)} 天（${day(sp.all.start)} 起）；${tail}`);
   }
 
   function drawCost() {
@@ -138,9 +141,9 @@ const KStrat = (() => {
     const seg = `<div class="seg stseg" role="group" aria-label="回測的時間軸">${TFX.filter(t => S().all[t]).map(t => `<button type="button" data-tf="${t}" aria-pressed="${t == tf}">${TFN[t]} K</button>`).join('')}</div>`;
     return `<div class="group"><h2>每種用法的回測</h2><p class="lead">比特幣 ${TFN[tf]} K；勝率是扣掉手續費後賺錢的比例。點一列看規則和細節。</p>${seg}` +
       `<div class="two"><div><div class="scroll"><table class="rows" id="strows">${grid([
-        { h: '用法', k: 1 }, { h: '筆數', k: 1, n: 1 }, { h: '勝率', n: 1 }, { h: '每筆平均（扣費前）', n: 1, l: '扣費前' },
-        { h: '扣費後', n: 1, l: '扣費後' }, { h: '最近 90 天', n: 1, l: '最近 90 天' }], rows, '這個時間軸沒有回測。')}</table></div>` +
-      `<p class="note fdr">單位 bp（0.01%）。± 是標準誤，以整天為單位；少於 30 筆的列是淡色。最近 90 天一欄是扣費後（只看方向的兩列是猜對比例）。合併幾組的 ± 是近似值。</p></div>` +
+        { h: '用法', k: 1 }, { h: '筆數', k: 1, n: 1 }, { h: '勝率', n: 1 }, { h: '扣費前 bp', n: 1, l: '扣費前' },
+        { h: '扣費後 bp', n: 1, l: '扣費後' }, { h: '最近 90 天', n: 1, l: '最近 90 天' }], rows, '這個時間軸沒有回測。')}</table></div>` +
+      `<p class="note fdr">每筆平均，單位 bp（0.01%）。± 是標準誤，以整天為單位；少於 30 筆的列是淡色。最近 90 天一欄是扣費後（只看方向的兩列是猜對比例）。合併幾組的 ± 是近似值。</p></div>` +
       `<aside class="panel" id="stpanel">${panel(W.find(w => w.id == my.sel), tf)}</aside></div></div>`;
   }
 
@@ -161,7 +164,7 @@ const KStrat = (() => {
         const a = xs[0] && xs[0].S2;
         if (a && ok(a.signal.net) && ok(a.random.net)) {
           const d = a.signal.net[1] - a.random.net[1], se = Math.hypot(a.signal.net[2] || 0, a.random.net[2] || 0);
-          more = `<p class="note">全部期間，模型方向扣費後 ${bp(a.signal.net[1])}，擲硬幣 ${bp(a.random.net[1])}：模型${d >= 0 ? '少虧' : '多虧'} ${Math.abs(d).toFixed(1)} bp（± ${se.toFixed(1)}），但兩者都是負的。</p>`;
+          more = `<p class="note">全部期間，模型方向扣費後 ${bp(a.signal.net[1])}，擲硬幣 ${bp(a.random.net[1])}：模型${d >= 0 ? '少虧' : '多虧'} ${Math.abs(d).toFixed(1)} bp（± ${pmt(se)}），但兩者都是負的。</p>`;
         }
       }
       return head + tab(rows) + more;
@@ -189,12 +192,12 @@ const KStrat = (() => {
     const f = fees(), A = tally('all'), pos = A.filter(r => r.F[1] > 0 && r.t > 2);
     const best = A.slice().sort((a, b) => b.F[1] - a.F[1])[0], gmax = A.filter(r => ok(r.G)).sort((a, b) => b.G[1] - a.G[1])[0];
     const out = [];
-    if (best) out.push(`單獨拿來進出場，${A.length} 種用法扣掉手續費後${pos.length ? `有 ${pos.length} 種是正的` : '都不是正的'}；最好的是「${best.w.name}」（${TFN[best.tf]}），每筆 ${bp(best.F[1])} ± ${best.F[2].toFixed(1)}。` +
+    if (best) out.push(`單獨拿來進出場，${A.length} 種用法扣掉手續費後${pos.length ? `有 ${pos.length} 種是正的` : '都不是正的'}；最好的是「${best.w.name}」（${TFN[best.tf]}），每筆 ${bp(best.F[1])} ± ${pmt(best.F[2])}。` +
       (gmax ? `扣費前最多 ${bp(gmax.G[1])}（「${gmax.w.name}」，${TFN[gmax.tf]}），${gmax.G[1] < f.ll ? `比最便宜的掛單進出一趟 ${f.ll} bp 還少` : `超過最便宜的掛單進出一趟 ${f.ll} bp`}。` : '') +
       '<span class="cite">根據：每種用法的回測，全部期間</span>');
     const ex = TFX.map(tf => [tf, S().all[tf]]).filter(([, x]) => x && x.S4);
     if (ex.length) {
-      const sav = ex.map(([tf, x]) => { const c = s4(x, '0').cost; return `${TFN[tf]} ${c[1] <= 0 ? '少花' : '多花'} ${Math.abs(c[1]).toFixed(1)} bp ± ${c[2].toFixed(1)}`; });
+      const sav = ex.map(([tf, x]) => { const c = s4(x, '0').cost; return `${TFN[tf]} ${c[1] <= 0 ? '少花' : '多花'} ${Math.abs(c[1]).toFixed(1)} bp ± ${pmt(c[2])}`; });
       const spread = Math.max(...ex.map(([, x]) => { const v = Object.keys(lean).map(l => s4lean(x, l)[1]); return Math.max(...v) - Math.min(...v); }));
       const fill = pool(ex.map(([, x]) => s4(x, '0').fill));
       out.push(`本來就要下的單，在開盤價掛單比開盤市價單：${sav.join('、')}（成交 ${pc(fill[1])}，沒成交的收盤用市價補）；按模型偏向分開看，差別${spread < 1 ? '不到 1 bp' : `最多 ${spread.toFixed(1)} bp`}。<span class="cite">根據：本來就要買／賣時用掛單</span>`);
@@ -212,7 +215,7 @@ const KStrat = (() => {
       out.push(`${hi ? '規律集中在盤後和週末' : '盤後和週末的標記沒有一致地比較準'}：${q.map(r => `${TFN[r.tf]}標記在盤後和週末猜對 ${pc(r.qu[1])}（${num(r.qu[0])} 筆），其他時段 ${pc(r.ot[1])}（${num(r.ot[0])} 筆），差距${r.sig ? '超過' : '在'}兩個標準誤${r.sig ? '' : '以內'}`).join('；')}。<span class="cite">根據：只看方向的兩列</span>`);
     }
     const rs = TFX.flatMap(tf => (S().all[tf] && S().all[tf].S7 ? S().all[tf].S7.all : []).filter(r => r.lo >= 5 && r.right[0] >= 30).map(r => r.right[1] * 100));
-    if (rs.length) out.push(`只看方向、不看漲跌幅的合約，是唯一讓 ${Math.floor(Math.min(...rs))}–${Math.ceil(Math.max(...rs))}% 的命中直接變成損益的方式；但這類市場的價格通常已經反映這種機率，結算用的是別的價格來源，在台灣也受限制或不開放，要先有一段紙上紀錄才知道結果。<span class="cite">根據：只看方向（全部時段），離 50% 5 點以上的各列</span>`);
+    if (rs.length) out.push(`只看方向、不看漲跌幅的合約，是唯一讓 ${Math.round(Math.min(...rs))}–${Math.round(Math.max(...rs))}% 的命中直接變成損益的方式；但這類市場的價格通常已經反映這種機率，結算用的是別的價格來源，在台灣也受限制或不開放，要先有一段紙上紀錄才知道結果。<span class="cite">根據：只看方向（全部時段），離 50% 5 點以上的各列</span>`);
     return `<div class="group"><h2>這些數字可以怎麼用</h2><p class="lead">以下是上面幾張表的事實整理，會跟著每天重算的數字更新。</p><ol class="stuse">${out.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
   }
 

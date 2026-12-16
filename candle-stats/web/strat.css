@@ -4,7 +4,8 @@
 /* strategy list: a row is selected by clicking anywhere on it; the first cell is the button */
 #strows tr[data-w]{cursor:pointer}#strows tr[data-w]:hover{background:var(--raised)}
 #strows tr[aria-selected=true]{background:var(--raised);box-shadow:inset 2px 0 var(--mark)}
-#strows td:first-child{padding-block:2px}
+#strows td:first-child{padding-block:2px;min-width:10em}
+#strows th,#strows td{padding-inline:8px}
 #strows button{border:0;background:none;padding:0 0 0 10px;text-align:left;min-height:42px;white-space:normal;line-height:1.35}
 #strows td:last-child,#strows th:last-child{padding-right:10px}
 #strows tr.base button{color:var(--soft)}

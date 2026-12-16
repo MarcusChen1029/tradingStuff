@@ -59,11 +59,15 @@ function drawModelHow() {
     all.some(m => mdl(m).check.recent90) ? '每張表最後一列是最近 90 天單獨算的結果，看它最近有沒有變差。' : '',
   ].filter(Boolean);
   put($('modelhow'), `<h2>機率怎麼算</h2><ul class="howto">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`);
+  // 4 小時 and 日線 are never split by session (analyze.py judge), so a passing one has no table and is not old data
+  const split = ok.filter(([, t]) => bySession(t));
   put($('sesval'), `<h2>各時段的驗證</h2><p class="lead">通過驗證的模型，依下一根所在的時段分開算；訊號是離 50% 至少 5 個百分點的機率。</p>` +
     (!ok.length ? '<p class="empty">目前沒有通過驗證的模型，所以沒有分時段的表。</p>' :
-      !ok.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA}</p>` :
-        `<div class="two half">${ok.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。` +
-        (ok.some(m => mdl(m).check.recent90) ? '最近 90 天那一列用同樣兩項標準（排序、機率準度）只看最近 90 天；資料短，比較難達標。「通過驗證」是照全部期間判的，不會因為這一列改變。' : '') + '</p>'));
+      !split.length ? '<p class="empty">目前通過驗證的只有 4 小時或日線的模型，它們不分時段，所以沒有分時段的表。</p>' :
+        !split.some(m => mdl(m).sessions?.length) ? `<p class="empty">${OLDDATA}</p>` :
+          `<div class="two half">${split.map(sessionTable).join('')}</div><p class="note fdr">沒有通過的時段在即時頁不會標出來。淡色：訊號少於 30 次。「說」是訊號平均說的機率，「實際」是方向猜對的比例。` +
+          (split.some(m => mdl(m).check.recent90) ? '最近 90 天那一列用同樣兩項標準（排序、機率準度）只看最近 90 天；資料短，比較難達標。「通過驗證」是照全部期間判的，不會因為這一列改變。' : '') +
+          (split.length < ok.length ? '4 小時和日線的模型不分時段，所以不在表裡。' : '') + '</p>'));
 }
 /* 實際紀錄: rows written late are counted apart; when the log was last written */
 function drawRecLate() {

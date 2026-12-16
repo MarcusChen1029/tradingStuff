@@ -396,6 +396,91 @@ def features(frames, tf):
     return cols, f["pat"], ok
 
 
+# Numeric inputs added to the one-hot ones, by timeframe of the model.
+BLOCKS = {"15m": ("mag", "shape", "reg", "rsign", "rm1", "rs4", "par"),
+          "1h": ("mag", "shape", "reg", "rsign", "rm1", "rs4", "chi"), "4h": (), "1d": ()}
+
+
+def lagged(x, k):
+    out = np.full(len(x), np.nan)
+    if k < len(x):
+        out[k:] = x[:len(x) - k]
+    return out
+
+
+def cap(v, a=4.0):
+    return np.clip(v, -a, a)
+
+
+def numeric(frames, tf, kind, blocks, after=None):
+    """Numeric inputs, one row per finished candle of tf, columns in block order.
+
+    Row i holds only what is known when candle i+1 opens. That is the real next candle for every
+    row but the newest one, which is predicted at `after` (nan without it). Sizes are in units of
+    the usual range; the session terms use the session of the candle that is predicted.
+    web/core.js numeric() repeats this for the newest row.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        x = _numeric(frames, tf, kind, blocks, after)
+    if after is None and len(x):
+        x[-1] = np.nan
+    return x
+
+
+def _numeric(frames, tf, kind, blocks, after):
+    f, base = frames[tf], frames["base"]
+    o, h, l, c = (f[k].astype(float) for k in "ohlc")
+    usual = np.where(f["ready"], f["usual"], np.nan)
+    tn = np.r_[f["t"][1:], 0 if after is None else after].astype(np.int64)   # open of the predicted candle
+    nxt = f["last"] + 1                                                      # base bar where it opens
+    ret = c / o - 1
+    m1, s4 = cap(ret / usual), cap((c / lagged(o, 3) - 1) / usual / np.sqrt(4))
+    out = []
+    if "mag" in blocks:
+        out += [m1] + [cap(lagged(ret, k) / usual) for k in (1, 2, 3)]
+        out += [cap((c / lagged(o, k - 1) - 1) / usual / np.sqrt(k)) for k in (4, 16, 64)] + [np.abs(m1), m1 * np.abs(m1)]
+    if "shape" in blocks:
+        safe = np.where(h > l, h - l, np.nan)
+        top, bot = np.fmax(rolling(h, LOOK, np.max), h), np.fmin(rolling(l, LOOK, np.min), l)
+        out += [np.clip(np.log(np.maximum((h / l - 1) / usual, 1e-3)), -3, 3),
+                np.nan_to_num((h - np.maximum(o, c)) / safe, nan=0.0), np.nan_to_num((np.minimum(o, c) - l) / safe, nan=0.0),
+                np.nan_to_num((c - l) / safe, nan=0.5) - 0.5,
+                np.where(top > bot, (c - bot) / np.where(top > bot, top - bot, 1), 0.5) - 0.5,
+                np.clip(np.log(usual / rolling(h / l - 1, 100, np.median)), -2, 2)]
+    if tf in ("15m", "1h"):
+        r = np.eye(len(REGIONS))[candle_region(tn, tf, kind)]
+        terms = dict(reg=np.ones(len(o)), rsign=np.sign(c - o), rm1=np.nan_to_num(m1), rs4=np.nan_to_num(s4))
+        out += [col for k, v in terms.items() if k in blocks for col in (r * v[:, None]).T]
+    if "par" in blocks:                       # the last finished bigger candle, and the one that is forming
+        nb, end = len(base["ts"]), f["last"]
+        day, off, _ = sessions(tn, kind)
+        for up in TFS[TFS.index(tf) + 1:]:
+            u = frames[up]
+            j = np.r_[u["of"], len(u["o"])][nxt] - 1           # newest finished one, as in features()
+            jj = np.maximum(j, 0)
+            pu = np.where(u["ready"], u["usual"], np.nan)
+            step = 0 if TF[up] == DAY else TF[up]
+            same = day * 1000 + (off // step if step else 0) == base["day"][end] * 1000 + (base["off"][end] // step if step else 0)
+            pn = u["of"][end] + ~same                           # the bigger candle the predicted one belongs to
+            first = np.r_[0, np.flatnonzero(np.diff(u["of"])) + 1, nb]
+            start = first[np.minimum(pn, len(first) - 1)]
+            new = start >= nxt                                  # the predicted candle starts it
+            st = np.minimum(start, nb - 1)
+            fu = rolling(np.r_[u["h"] / u["l"] - 1, np.nan], LOOK, np.median)   # its usual range, known at its open
+            fu = fu[np.minimum(pn, len(fu) - 1)]
+            move = cap(np.where(new, 0.0, (c / base["o"][st] - 1) / np.where(fu > 0, fu, np.nan)))
+            frac = np.where(new, 0.0, np.clip((tn - base["ts"][st]) / min(TF[up], LENGTH[kind]), 0, 1))
+            out += [cap(np.where(j >= 0, (u["c"] / u["o"] - 1)[jj] / pu[jj], np.nan)), move, frac, move * frac]
+    if "chi" in blocks:                       # the last smaller candles
+        for ch in TFS[:TFS.index(tf)]:
+            g = frames[ch]
+            ci = np.minimum(g["of"][f["last"]], len(g["t"]) - 1)
+            cu = np.where(g["ready"], g["usual"], np.nan)[ci]
+            cb = g["c"] / g["o"] - 1
+            out += [cap(cb[ci] / cu), cap(cb[np.maximum(ci - 1, 0)] / cu), np.clip(g["streak"][ci], -5, 5) / 5]
+    return np.column_stack(out) if out else np.zeros((len(o), 0))
+
+
 # ---------- checks ----------
 
 def bh(p, q=0.10):

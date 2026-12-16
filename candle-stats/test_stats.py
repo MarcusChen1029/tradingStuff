@@ -145,6 +145,26 @@ def test_nothing_about_a_candle_changes_when_later_bars_arrive():
             assert (x[:n] == y).all()
 
 
+@pytest.mark.parametrize("kind", ["utc", "cme", "us"])
+def test_numeric_inputs_use_only_the_past(kind):
+    """Rows do not change when later bars are removed, and the newest row predicted at the real
+    next open equals the row that was built with the whole history."""
+    rng = np.random.default_rng(6)
+    ts = ms("2026-01-05") + np.arange(96 * 200) * S.M15
+    ts = ts[S.sessions(ts, kind)[2]]
+    c = 100 * np.exp(np.cumsum(rng.normal(0, .002, len(ts))))
+    o = np.r_[100, c[:-1]]
+    h, l = np.maximum(o, c) * (1 + rng.random(len(ts)) * .002), np.minimum(o, c) * (1 - rng.random(len(ts)) * .002)
+    a = S.build(ts, o, h, l, c, kind, S.TFS)
+    for cut in rng.integers(len(ts) // 2, len(ts) - 200, 6):
+        b = S.build(ts[:cut], o[:cut], h[:cut], l[:cut], c[:cut], kind, S.TFS, end=int(ts[cut - 1]) + S.M15)
+        for tf in ("15m", "1h"):
+            n = len(b[tf]["t"])
+            x, y = S.numeric(a, tf, kind, S.BLOCKS[tf]), S.numeric(b, tf, kind, S.BLOCKS[tf], after=a[tf]["t"][n])
+            assert x.shape[1] == {"15m": 55, "1h": 46}[tf] and np.isfinite(x[n - 1]).all()
+            assert np.array_equal(x[:n], y, equal_nan=True), (kind, tf, cut)
+
+
 def test_engulfing_and_breakout():
     ts, o, h, l, c = (x.copy() for x in bars([1, -1] * 15 + [1]))
     assert c[-2] < o[-2]                       # the candle before is red

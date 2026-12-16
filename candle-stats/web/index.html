@@ -169,14 +169,15 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <section id="check" hidden><p class="lead">這些機率能不能信。</p>
 <div class="group"><h2>目前的發現</h2><p id="find"></p></div>
 <div class="group" id="modelhow"><h2>機率怎麼算</h2><p class="empty">說明整理中。</p></div>
-<div class="group"><h2>沒看過的資料上的表現</h2><p class="lead">模型用舊資料訓練，再拿它沒看過的最新一段驗證；比特幣和其他標的分開。</p><div class="scroll cap"><table class="rows" id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></div>
-<div class="group" id="record"><h2>實際紀錄</h2><p class="lead" id="recn"></p>
-<div id="recbody"><div class="two half"><div><h3>有訊號的預測，依時段</h3><div id="recsig"></div></div><div><h3>沒有訊號的平常比例，依時段</h3><div id="recoff"></div></div></div>
+<div class="group"><h2>沒看過的資料上的表現</h2><p class="lead">每個月用之前的資料重新訓練，只在它沒看過的下一個月計分；比特幣和其他標的分開。</p><div class="scroll cap"><table class="rows" id="cal"></table></div><p class="note" id="caln" style="margin-top:12px"></p></div>
+<div class="group" id="sesval"><h2>各時段的驗證</h2><p class="empty">整理中。</p></div>
+<div class="group" id="record"><h2>實際紀錄</h2><p class="lead" id="recn"></p><p class="note" id="reclate" hidden></p>
+<div id="recbody"><div class="two half"><div><h3>通過驗證的預測，依時段</h3><div id="recsig"></div></div><div><h3>沒通過驗證的平常比例，依時段</h3><div id="recoff"></div></div></div>
 <p class="note" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆。</p>
 <h3 id="rech" style="margin-top:28px"></h3><div class="scroll"><table class="rows" id="recall"></table></div>
 <h3 id="recl" style="margin-top:28px"></h3><div class="scroll cap"><table class="rows" id="reclog"></table></div></div>
 <p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，更新器記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。start.bat 的視窗關著時不會記，也不會事後補。</p></div>
-<div class="group"><h2>多少是運氣</h2><p class="lead">把 K 線隨機打亂 100 次，再數有幾格達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></section>
+<div class="group" id="luckg"><h2>多少是運氣</h2><p class="lead">假如過去完全沒有規律，每個期間也會有幾格碰巧達到 70%。</p><div class="scroll cap"><table class="rows" id="luck"></table></div><p class="note" id="luckn" style="margin-top:12px"></p></div></section>
 
 <section id="stats" hidden><p class="lead" id="scope"></p>
 <nav class="seg sub" id="subs" aria-label="統計分類"><a href="#stats/streaks">連續</a><a href="#stats/shape">型態</a><a href="#stats/combos">跨時間軸</a><a href="#stats/sessions">時段</a><a href="#stats/forming">這根</a></nav>
@@ -200,15 +201,17 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <div class="group"><h2>怎麼讀這些數字</h2><ul>
 <li>15 分 K 來自 OKX 永續合約，從上市日算起；1 小時以上來自 Yahoo 的期貨或股票，約兩年；比特幣全部用 OKX。</li>
 <li>報價由 OKX 即時推送；統計在每根 15 分 K 收完後重算，模型和驗證每天重算一次，前提是用 start.bat 開啟。</li>
+<li id="srcnote">比特幣的模型全部用 OKX 的 K 線訓練；其他 9 個標的的 1 小時、4 小時和日線模型用 Yahoo 的價格訓練，即時看的卻是 OKX 的價格，所以從不當成訊號。</li>
+<li id="cedge"></li>
 <li>報酬沒有扣手續費、滑價和資金費率。這是過去的統計，不是投資建議。</li></ul></div>
 <div class="group"><h2>這頁用的詞</h2><dl class="gloss">
 <dt>期間</dt><dd>統計用多久的資料：全部、一年、半年、三個月、一個月、半個月、一週。即時和統計共用同一個選擇。</dd>
 <dt>時段</dt><dd>依股市開盤分成七段：亞洲盤、亞歐重疊、歐洲盤、歐美重疊、紐約盤、盤後、週末。一根 K 看它的中間時刻；4 小時和日線不分時段。</dd>
-<dt>通過驗證</dt><dd>模型在沒看過的資料上，排序能力比亂猜好三個標準誤以上；分標的、時間軸和時段，每天重新檢查。</dd>
+<dt>通過驗證</dt><dd>模型每個月用之前的資料重新訓練，只在沒看過的月份計分；排序和機率本身都比只用平常的收綠比例好三個標準誤以上。時段另外檢查：排序好三個標準誤以上、機率不比平常差。每天重算。</dd>
 <dt>訊號</dt><dd>通過驗證、而且離 50% 至少 5 個百分點的機率。只有這種數字會標色塊。</dd>
 <dt>這根／下一根</dt><dd>這根是還沒收盤的 K，下一根是它收盤後的那一根。這根開盤預測在這根開始時就算好，整根不變；下一根暫估在這根收盤前會一直變。</dd>
 <dt>偏綠／偏紅</dt><dd>用 10% 錯誤發現率控制後，比例和平常明顯不同。沒標記不代表沒有差別。</dd>
 <dt>每筆平均</dt><dd>每一次之後的平均漲跌，單位 bp（0.01%），負數用 − 號，還沒扣手續費。</dd>
 <dt>次數／筆數</dt><dd>次數是歷史統計裡發生的次數；筆數是實際記下、對完答案的預測。</dd></dl></div></section>
 </main>
-<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="chance.js"></script><script src="ui.js"></script><script src="live.js"></script><script src="views.js"></script><script src="strat.js"></script><script src="app.js"></script></body></html>
+<script src="stats.js"></script><script src="bars.js"></script><script src="record.js"></script><script src="core.js"></script><script src="chance.js"></script><script src="ui.js"></script><script src="live.js"></script><script src="views.js"></script><script src="check.js"></script><script src="strat.js"></script><script src="app.js"></script></body></html>

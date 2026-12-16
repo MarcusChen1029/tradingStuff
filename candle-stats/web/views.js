@@ -100,6 +100,15 @@ function drawHeat() {
     `<p class="big">${share(q)}</p><p>下一根 ${TFN[c]}收綠。和平常的 ${pc(b)} 比：${vtag(sel ? sel.mk : 'few')}。</p>` +
     `<table class="rows mini">${grid([{ h: '期間', k: 1 }, { h: '收綠', k: 1, n: 1 }, { h: '次數', n: 1 }, { h: '每筆平均', n: 1 }], prow)}</table>`);
   put($('heatnote'), FDR + (z == 'all' || bySession(c) ? '' : ''));
+  showPicked();
+}
+/* On a narrow screen the heat table scrolls sideways: bring the chosen cell into view (past the sticky row names) */
+function showPicked() {
+  const box = $('heat').parentElement, b = $('heat').querySelector('button[aria-pressed=true]');
+  if (!b || !box.clientWidth || box.scrollWidth <= box.clientWidth) return;
+  const head = $('heat').querySelector('th')?.offsetWidth || 0, o = box.getBoundingClientRect(), c = b.closest('td').getBoundingClientRect();
+  const x = c.left - o.left + box.scrollLeft;
+  if (x - head < box.scrollLeft || x + c.width > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, x + c.width / 2 - (box.clientWidth + head) / 2);
 }
 function drawAlign() {
   const { mk, win } = st, tf = st.pair.split('|')[0];
@@ -169,7 +178,9 @@ function drawHours() {
     const p = x.g / x.n, d = Math.max(-.15, Math.min(.15, p - .5)) / .3 * 100, k = mks[i] == 'up' || mks[i] == 'dn' ? mks[i] : x.n < 30 ? 'fw' : 'nt';
     return `<div title="${x.h} 點 ${pc(p)}，${num(x.n)} 次"><i class="${k}" style="${d > 0 ? `bottom:50%;height:${d}%` : `top:50%;height:${-d}%`}"></i><span>${x.h}</span></div>`;
   }).join(''));
-  put($('hn'), `${mname(mk)}・${spanName(win)}：${odd.length ? `和平常明顯不同的是 ${odd.map(x => `${x.h} 點 ${pc(x.g / x.n)}`).join('、')}，有顏色的柱子` : '沒有哪個小時和平常明顯不同'}。${FDR}`);
+  const blank = hs.filter(x => x.n < 5).length;
+  put($('hn'), `${mname(mk)}・${spanName(win)}：${odd.length ? `和平常明顯不同的是 ${odd.map(x => `${x.h} 點 ${pc(x.g / x.n)}`).join('、')}，有顏色的柱子` : '沒有哪個小時和平常明顯不同'}。` +
+    (blank ? `空白的 ${blank} 個小時是休市或不到 5 次，不畫。` : '') + FDR);
 }
 function drawInside() {
   const w = insideWin(), groups = [['15m', '1h'], ['1h', '4h'], ['4h', '1d']];
@@ -182,12 +193,23 @@ function drawInside() {
         cells: [`前 ${k + 1} 根都是<strong class="${cls(col)}">${gr(col)}</strong>`, n >= 5 ? `<strong>${pc(same(pg))}</strong>` : '—', n >= 5 ? pc(same(g)) : '—', num(n)],
       } : null;
     })).filter(Boolean);
-    return `<div class="group"><h3>${TFN[u]} K 裡的 ${TFN[c]} K</h3><div class="scroll"><table class="rows">` +
+    return `<div class="group"><h3>${TFN[u]} K 裡的 ${TFN[c]} K</h3>${blockNote(u)}<div class="scroll"><table class="rows">` +
       grid([{ h: `目前（${TFN[u]}還沒收）`, k: 1 }, { h: `${TFN[u]}最後同色`, k: 1, n: 1 }, { h: `下一根 ${TFN[c]}同色`, n: 1, l: '下一根同色' }, { h: '次數', n: 1 }], rows, '這個範圍裡沒有發生。') +
       '</table></div></div>';
   }).join(''));
-  const months = Math.max(1, Math.round((D.end - FORMING_FROM()) / (30 * K.DAY)));
-  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(FORMING_FROM(), { year: 'numeric', month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K，所以一年、半年和三個月的數字相同。`);
+  const from = D.since15 ?? FORMING_FROM(), months = Math.max(1, Math.round((D.end - from) / (30 * K.DAY)));
+  put($('formspan'), `即時頁 15 分的「這根」機率只用 ${tpe(from, { year: 'numeric', month: 'numeric', day: 'numeric' })} 起約 ${months} 個月的 5 分 K，所以一年、半年、三個月和全部的數字相同。`);
+}
+/* Which part of the trading day a parent's inside table covers (stats.js inside_block); nothing when it is the whole day */
+function blockNote(u) {
+  const ib = D.inside_block || {}, ids = st.mk == 'ALL' ? IDS : [st.mk], by = {};
+  for (const id of ids) {
+    const b = ib[id]?.[u];
+    if (b && b != '全天') (by[b] ??= []).push(M[id].name);
+  }
+  const say = b => b.startsWith('不含') ? `${b.slice(2)} 那段的 K 不算` : `只算${b} 那段的 K`;
+  const parts = Object.entries(by).map(([b, ns]) => (st.mk == 'ALL' ? ns.join('、') + '：' : '') + say(b));
+  return parts.length ? `<p class="note blk">${parts.join('；')}。</p>` : '';
 }
 
 /* ---- 策略 ---- */
@@ -203,10 +225,11 @@ function ruleName(k, i) {
   return `${i.map((x, j) => TFN[TFS[TFS.indexOf(c) + j]] + gr(x)).reverse().join('、')}，看下一根 ${TFN[c]}`;
 }
 function drawStrategy() {
-  put($('walk'), D.walk.map(x => `<h3>用過去 ${x.look} 天挑，共挑中 ${num(x.picks)} 格</h3>` +
+  const all10 = st.mk == 'ALL' ? '' : `<p class="note wkall">這一段和下一段固定是 10 個標的合計，不跟著上面選的標的；只有「盤與盤的接續」會跟著。</p>`;
+  put($('walk'), all10 + D.walk.map(x => `<div class="wk"><h3>用過去 ${x.look} 天挑，共挑中 ${num(x.picks)} 格</h3>` +
     [['挑選時', x.before], ['之後 30 天', x.after]].map(([l, p], i) =>
       `<div class="row"><span>${l}</span><div class="track"><i class="${i ? 'n' : 'n2'}" style="width:${(p * 100).toFixed(1)}%"></i></div><span><strong>${pc(p)}</strong></span></div>`).join('') +
-    `<p class="note">之後 ${num(x.n)} 筆，每筆平均 ${bp(x.bps)}，扣掉 10 bp 手續費是 ${bp(x.bps - 10)}。</p>`).join(''));
+    `<p class="note">之後 ${num(x.n)} 筆，每筆平均 ${bp(x.bps)}，扣掉 10 bp 手續費是 ${bp(x.bps - 10)}。</p></div>`).join(''));
   const hold = D.rules.rows.filter(r => r.hold), top = hold.slice(0, 20);
   put($('rules'), grid([
     { h: '條件', k: 1 },
@@ -266,18 +289,18 @@ function drawCheck() {
     return [`${n} ${TFN[t]}`, pc(c.hit), useful ? '<strong>通過驗證</strong>' : '<span class="soft">沒有通過</span>', num(c.n), pc(c.top_hit), bp(c.top_bps)];
   }))));
   const bins = D.model.BTC['15m'].check.bins.filter(b => b[1] >= 100);
-  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。判定標準是排序能力比亂猜好三個標準誤以上，每天重新驗證；沒通過的不會在即時表標色塊。報酬還沒扣手續費。`);
+  put($('caln'), `比特幣 15 分的估計值對照實際值：${bins.map(b => `${pc(b[0])} → ${pc(b[2] / b[1])}`).join('，')}。「通過驗證」的標準見上面「機率怎麼算」，每天重算；沒通過的不會在即時表標色塊。報酬還沒扣手續費。`);
   put($('luck'), grid([
     { h: '期間', k: 1 },
     { h: '達到 70% 的格子', k: 1, n: 1 },
-    { h: '打亂後平均', n: 1 },
-    { h: '打亂 90% 範圍', n: 1 },
+    { h: '隨機時的期望', n: 1 },
+    { h: '隨機時 90% 範圍', n: 1 },
   ], WS.filter(w => D.luck[w]).map(w => {
     const l = D.luck[w];
-    return [WN[w], `<strong>${num(l.real)}</strong> / ${num(l.tested)}`, num(l.sim), `${num(l.lo)} 到 ${num(l.hi)}`];
+    return [WN[w], `<strong>${num(l.real)}</strong> / ${num(l.tested)}`, num(Math.round(l.sim)), `${num(l.lo)} 到 ${num(l.hi)}`];
   })));
   const l365 = D.luck[365];
-  put($('luckn'), l365 ? `過去一年有 ${num(l365.real)} 格達到 70%，完全隨機的市場平均也會有 ${num(l365.sim)} 格，所以看到一格 70% 不代表有規律。` : '');
+  put($('luckn'), l365 ? `格子和統計頁一樣，15 分和 1 小時依時段分開算。期望是把每格依它的次數和那個時間軸、時段平常的收綠比例，算出碰巧達到 70% 的機率再加總。過去一年有 ${num(l365.real)} 格達到 70%，沒有規律時也會有約 ${num(Math.round(l365.sim))} 格，所以看到一格 70% 不代表有規律。` : '');
   drawRecord();
 }
 
@@ -293,8 +316,8 @@ function drawRecord() {
   const mine = R.groups.filter(g => mk == 'ALL' || g[0] == mk);
   const sum = f => mine.filter(f).reduce((z, g) => ({ n: z.n + g[5], g: z.g + g[6], e: z.e + g[7], r: z.r + g[8] }), { n: 0, g: 0, e: 0, r: 0 });
   const done = sum(() => true);
-  put($('recn'), `從 ${when(R.since)} 開始記，${mname(mk)}已經對完 <strong>${num(done.n)}</strong> 筆；記的是「全部」期間的模型。` +
-    (R.kept != null && R.kept < .995 ? `這段時間的 15 分 K 有記到 ${Math.floor(R.kept * 100)}%，其他是更新器沒開的時候。` : ''));
+  put($('recn'), `${when(R.since)} 起，${mname(mk)}已對完 <strong>${num(done.n)}</strong> 筆（「全部」期間的模型）。` +
+    (R.kept != null && R.kept < .995 ? `15 分 K 記到 ${Math.floor(R.kept * 100)}%，其餘是更新器沒開時。` : ''));
   const md = D.model[mk == 'BTC' ? 'BTC' : 'rest'][tf];
   const byRegion = s => {
     const items = bySession(tf) ? RG.map((t, i) => [t, sum(g => g[1] == tf && g[3] == s && g[2] == i)]).filter(x => x[1].n) : [];
@@ -305,7 +328,7 @@ function drawRecord() {
   };
   const sig = byRegion(1), off = byRegion(0);
   const why = mk == 'ALL' ? '通過驗證的標的和時段才會有。' : md.useful ? '通過驗證的時段才會有。' : `${mname(mk)} ${TFN[tf]}目前沒有通過驗證，所以不會有。`;
-  put($('recsig'), sig || `<p class="empty">${mname(mk)} ${TFN[tf]}還沒有對完的訊號預測。${why}</p>`);
+  put($('recsig'), sig || `<p class="empty">${mname(mk)} ${TFN[tf]}還沒有對完的通過驗證預測。${why}</p>`);
   put($('recoff'), off || `<p class="empty">${mname(mk)} ${TFN[tf]}還沒有對完的平常比例。</p>`);
   const cells = c => c.n ? [`<span class="${few(c.n)}">${share(c)}</span>`, num(c.n)] : ['—', '0'];
   put($('rech'), `各時間軸合計（${mname(mk)}）`);
@@ -315,12 +338,12 @@ function drawRecord() {
   }).filter(Boolean);
   put($('recall'), grid([
     { h: '時間軸', k: 1 },
-    { h: '有訊號猜對', k: 1, n: 1, l: '有訊號' },
+    { h: '通過驗證猜對', k: 1, n: 1, l: '通過驗證' },
     { h: '筆數', k: 1, n: 1 },
     { h: '照機率應該猜對', n: 1, l: '應該' },
     { h: '順著猜每筆平均', n: 1, l: '每筆平均' },
-    { h: '有色塊猜對', n: 1, l: '色塊' },
-    { h: '筆數', n: 1, l: '色塊筆數' },
+    { h: '有訊號猜對', n: 1, l: '訊號' },
+    { h: '筆數', n: 1, l: '訊號筆數' },
     { h: '平常比例猜對', n: 1, l: '平常比例' },
     { h: '筆數', n: 1, l: '平常筆數' },
   ], trows, `${mname(mk)}還沒有對完的紀錄。`));

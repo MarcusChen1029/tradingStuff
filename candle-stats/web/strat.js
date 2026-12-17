@@ -157,6 +157,12 @@ const KStrat = (() => {
       cls: c[tf].move[0] < 30 ? 'few' : '' }));
     const t = c['15m'], lines = [];
     if (t && t.marks) lines.push(`15 分 K 平均只走約 ${Math.round(t.move[1])} bp，市價進出一趟 ${f.mm} bp，所以要猜對約${CN[Math.min(10, Math.round(t.even[0] / 10))]}成才打平；回測期間的訊號猜對 ${pc(t.marks[1])}，連最便宜的掛單進出（${t.even[2].toFixed(1)}%）也${t.marks[1] * 100 >= t.even[2] ? '達到' : '不到'}。`);
+    // a signal rate above the cheapest break-even line still loses: say why right under the table
+    for (const tf of TFX) {
+      const r = c[tf], s2 = ways().find(w => w.id == 's2'), x = blk('all', tf), g = s2 && x && figs(s2, x);
+      if (!r || !r.marks || r.marks[1] * 100 < r.even[2]) continue;
+      lines.unshift(`<strong>${TFN[tf]} K 的訊號猜對 ${pc(r.marks[1])}，高過「掛單進出」的 ${r.even[2].toFixed(1)}%，為什麼還是不賺？</strong>打平的比例是粗估，假設每一筆賺或賠都剛好是平均每根走；而且掛單要等價格穿過才成交，收盤時掛的單不一定成交，所以回測沒有兩邊都掛單的做法。回測裡最便宜的「掛在開盤價進、收盤市價出」要猜對 ${r.even[1].toFixed(1)}%${g && ok(g.netF) ? `，扣掉手續費後每筆平均 ${bp(g.netF[1])}` : ''}。`);
+    }
     return `${h}<p class="lead">每根 K 平均走多少，和每種下單方式要猜對幾成才打平。</p>` +
       `<div class="scroll cap"><table class="rows" id="stcost">${grid([
         { h: '時間軸', k: 1 }, { h: '平均每根走', k: 1, n: 1, l: '每根走' },
@@ -179,7 +185,7 @@ const KStrat = (() => {
     return `<div class="group"><h2>每種用法的回測</h2><p class="lead">比特幣 ${TFN[tf]} K，每筆平均。點一列看規則和細節。</p>` +
       readLine(`每一列是一種進出場的方式；看「扣費後」那一欄，負數就是賠錢，單位是 ${term('bp')}。點一列，就會看到它的規則和細節。`) + seg +
       `<div class="two"><div><div class="scroll"><table class="rows" id="strows">${grid([
-        { h: '用法', k: 1 }, { h: '筆數', k: 1, n: 1 }, { h: '比例', n: 1 }, { h: '扣費前 bp', n: 1, l: '扣費前' },
+        { h: '用法', k: 1 }, { h: '筆數', k: 1, n: 1 }, { h: '比例（看前面的小字）', n: 1, l: '比例' }, { h: '扣費前 bp', n: 1, l: '扣費前' },
         { h: '扣費後 bp', n: 1, l: '扣費後' }, { h: '最近 90 天', n: 1, l: '最近 90 天' }], rows, '這個時間軸沒有回測。')}</table></div>` +
       `<p class="note fdr">單位 bp（0.01%）。比例一欄：${term('profit')}是扣掉手續費後賺錢的交易占幾成，成交是掛單成交的比例，猜對是方向猜對的比例。± 是${term('err', '誤差')}（一個標準誤），以整天為單位；平均要超過誤差的兩倍才算明顯；少於 30 筆的列是淡色。最近 90 天一欄是扣費後（只看方向的兩列是猜對比例）。合併幾組的 ± 是近似值。上面的結論只算單獨進出場的 6 種，不算擲硬幣對照、掛單成本和只看方向的列。</p></div>` +
       `<aside class="panel" id="stpanel">${panel(W.find(w => w.id == my.sel), tf)}</aside></div></div>`;

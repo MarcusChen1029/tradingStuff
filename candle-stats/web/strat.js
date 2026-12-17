@@ -51,12 +51,13 @@ const KStrat = (() => {
   const posN = a => a.filter(r => r.F[1] > 0).length;              // positive on average
 
   /* The ways tested, in table order. Each: id, name, rule(tf), base (a comparison row), kind, get(span block).
-     訊號 = the page glossary term: a validated model's chance at least 5 points from 50%. */
+     訊號 here = any chance at least 5 points from 50%, in every session (strategy.py does not look at which
+     sessions pass); the glossary's 訊號 is the passing sessions only. early() says so under the cost table. */
   function ways() {
     const f = fees();
     const W = [
       { id: 's1', name: '照訊號市價進出', kind: 'trade', fee: f.mm,
-        rule: `模型的機率離 50% 至少 5 個百分點（訊號）時，開盤用市價順著它進場、收盤用市價出場；手續費一趟 ${f.mm} bp。`,
+        rule: `模型的機率離 50% 至少 5 個百分點（訊號；回測裡每個時段都算，沒通過驗證的時段也算）時，開盤用市價順著它進場、收盤用市價出場；手續費一趟 ${f.mm} bp。`,
         get: x => x.S1 && x.S1.all },
       { id: 's1q', name: '照訊號市價進出，只在盤後和週末', kind: 'trade', fee: f.mm,
         rule: `同上，只做盤後和週末（美股收盤到隔天亞洲開盤、週六日）的訊號；手續費一趟 ${f.mm} bp。`,
@@ -125,11 +126,20 @@ const KStrat = (() => {
     put($('stratspan'), `比特幣 ${names} K，用模型在沒看過的資料上的預測回測 ${Math.round(sp.all.days)} 天（${day(sp.all.start)} 起）${tail ? '；' + tail : '。'}`);
   }
 
-  /* 驗證 counts a model's marks from its own first scored month; the backtest starts later for all timeframes */
+  /* Why 策略 and 驗證 count different signals: the backtest (strategy.py) takes every prediction at least 5 points
+     from 50%, in every session, the failing ones too; 驗證 counts the passing sessions only, each model from its
+     own first scored month */
   function early() {
     const st0 = S().spans.all.start, c = S().all.cost;
-    const tfs = TFX.filter(tf => c[tf]?.marks && D.model?.BTC?.[tf]?.check?.first < st0);
-    return tfs.length ? `訊號猜對的比例只算回測期間（${day(st0)} 起）；「驗證」頁的比特幣 ${tfs.map(t => TFN[t]).join('和 ')}從它自己第一個驗證月算起，開始得比較早，但只算通過驗證的時段，所以兩邊的訊號次數和猜對的比例會有一點不同。` : '';
+    const tfs = TFX.filter(tf => c[tf]?.marks);
+    if (!tfs.length) return '';
+    const fail = tfs.map(tf => {
+      const n = (D.model?.BTC?.[tf]?.sessions || []).map((s, i) => s && s.pass === false ? RG[i] : '').filter(Boolean);
+      return n.length ? `${TFN[tf]}的${n.join('、')}` : '';
+    }).filter(Boolean);
+    const before = tfs.filter(tf => D.model?.BTC?.[tf]?.check?.first < st0);
+    return `這裡的訊號猜對只算回測期間（${day(st0)} 起），而且每個時段都算，沒通過驗證的時段也算進來${fail.length ? `（${fail.join('；')}）` : ''}；` +
+      `「驗證」頁只算通過驗證的時段${before.length ? `，比特幣 ${before.map(t => TFN[t]).join('和 ')}還從它自己第一個驗證月算起，開始得比較早` : ''}，所以兩邊的訊號次數和猜對的比例會有一點不同。`;
   }
 
   function drawCost() {

@@ -489,8 +489,10 @@ function drawRow(id) {
 const drawBoard = () => IDS.forEach(drawRow);
 /* The board shows one of two figures: the next candle (default) or the one still open. */
 function drawView() {
-  const next = st.lv != 'now';
-  put($('lv'), [['next', '下一根'], ['now', '這根']].map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${next == (v == 'next')}">${n}</button>`).join(''));
+  const next = st.lv != 'now', bs = $('lv').querySelectorAll('button[data-v]');
+  // the buttons stay once drawn, so a pressed one keeps the keyboard focus; only aria-pressed changes
+  if (bs.length == 2) bs.forEach(b => b.setAttribute('aria-pressed', String(next == (b.dataset.v == 'next'))));
+  else put($('lv'), [['next', '下一根'], ['now', '這根']].map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${next == (v == 'next')}">${n}</button>`).join(''));
   put($('btitle'), next ? '下一根收綠的機率' : '這根收綠的機率');
   // #how is not redrawn by the tick, so it may hold a term
   put($('how'), next ? `每格的大字是${term('cur', '下一根')}收綠的機率；小字（前面寫「開盤」，手機上是「開」）是<b>這根</b>開盤時算好的預測。最左邊的小圖是這根 K 現在的樣子；底下的細條越長，離 50% 越遠。標題右邊的按鈕可以換成看「這根」。` :
@@ -503,8 +505,9 @@ function drawView() {
 function drawLiveSub() {
   let pairs = [], N = null;
   try {
-    pairs = [['BTC', '比特幣'], ['XAU', '其他 9 個標的']].flatMap(([id, n]) => TFS.filter(t => candidate(id, t)).map(t =>
-      ({ name: `${n} ${TFN[t]}`, ses: RS.filter((_, i) => model(id, t).regions?.[i]?.[4]) })));
+    // modelName (ui.js) spells the pair the way 驗證 does: 比特幣 15 分, 比特幣日線
+    pairs = [['BTC', 'BTC'], ['XAU', 'rest']].flatMap(([id, g]) => TFS.filter(t => candidate(id, t)).map(t =>
+      ({ name: modelName([g, t]), t, ses: RS.filter((_, i) => model(id, t).regions?.[i]?.[4]) })));
     put($('livesub'), pairs.length ? `${vt(true)}的只有：${pairs.map(p => p.name).join('、')}${st.win != 'all' ? `（${WN[st.win]}期間的模型）` : ''}。` :
       `${spanName(st.win)}的模型沒有一個通過驗證，表上的數字都只是歷史。`);
   } catch (e) {
@@ -534,13 +537,15 @@ function drawLiveSub() {
     }
   };
   const fallback = `${vt(true)} 的數字才有一點預測力；有多準，看「驗證」頁。`;
+  // N pools the passing sessions; a passing pair that is not split by session (4 小時, 日線) is not in it
+  const unsplit = pairs.filter(p => !bySession(p.t)).map(p => p.name).join('、');
   if (pairs.length) item(() => st.win != 'all' ? '這段期間的模型沒有分開算「猜對幾次」；改回「全部」才有。' :
-    hasN ? `${vt(true)} 有訊號時，100 次大約猜對 ${N} 次（拿模型沒看過的資料來考，只算通過驗證的時段），${coinWord(N)}。` : fallback, fallback);
+    hasN ? `${vt(true)} 有訊號時，100 次大約猜對 ${N} 次（拿模型沒看過的資料來考，只算通過驗證的時段${unsplit ? `；${unsplit}不分時段，不在這個數字裡` : ''}），${coinWord(N)}。` : fallback, fallback);
   item(() => {
     const split = pairs.filter(p => p.ses.length);
     if (!split.length) return '';
     const one = split.length == pairs.length && split.every(p => p.ses.join() == split[0].ses.join());
-    return `只在這些 ${term('ses')} 才算：${one ? split[0].ses.join('、') : split.map(p => `${p.name}：${p.ses.join('、')}`).join('；')}。`;
+    return `只在這些${term('ses')}才算：${one ? split[0].ses.join('、') : split.map(p => `${p.name}：${p.ses.join('、')}`).join('；')}。`;
   });
   item(() => {
     const all = IDS.length * TFS.length, can = IDS.reduce((a, id) => a + TFS.filter(t => candidate(id, t)).length, 0);
@@ -620,12 +625,14 @@ function drawDetail() {
     return;
   }
   // three rows in time order: ① the opening prediction, ② now, ③ the next candle; each says its status (section F)
-  const rows = [], dash = '<span class="soft">—</span>', per = st.win == 'all' ? '' : '（只記「全部」期間）';
+  const rows = [], dash = '<span class="soft">—</span>';
   const ses = o => o.reg == null ? '' : RG[o.reg];
   // ① 這根開盤預測
   const o = r.open;
   if (o) {
-    const q = '<b class="q">這根開盤時算好的機率，整根不變。</b>', rec = `「驗證」頁的實際紀錄記的就是這個數字${per}。`;
+    // the record keeps the 全部 model's opening prediction only: with another 期間 this figure is not the logged one
+    const q = '<b class="q">這根開盤時算好的機率，整根不變。</b>', rec = st.win == 'all' ? '「驗證」頁的實際紀錄記的就是這個數字。' :
+      `「驗證」頁的實際紀錄只記「全部」期間的開盤預測，不是這個${WN[st.win]}期間的數字。`;
     rows.push(line('open', `① 這根開盤預測${o.p == null ? '' : vt(o.useful)}`, o.p == null ? dash : figure(o),
       o.p == null ? nullWhy(l, o) : isMark(o) ? `${q}${ses(o)}通過驗證，而且離 50% 至少 5 個百分點，所以是訊號。${rec}` :
       o.useful ? `${q}${ses(o)}通過驗證，但離 50% 不到 5 個百分點，不算訊號。${rec}` : `${q}${statusOf(id, t, o)}。${rec}`));

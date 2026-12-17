@@ -30,9 +30,12 @@ Everything uses public endpoints: no key, no orders.
 
 ## The page
 
-Five tabs: 即時 (live odds), 策略 (backtests), 驗證 (validation and the prediction record),
-統計 (streaks, shapes, timeframe combinations, sessions, the forming candle) and 資料
-(markets and the words the page uses). `web/guide.html` explains every tab with pictures.
+Five numbered tabs, in reading order: 1 即時 (live odds), 2 驗證 (validation and the prediction
+record), 3 策略 (backtests), 4 統計 (streaks, shapes, timeframe combinations, sessions, the
+forming candle) and 5 資料 (updates, the words the page uses, markets). `web/guide.html` is
+the user guide for outsiders: what the page is and is not, each tab with a marked picture,
+the three numbers of a cell, the two marks, the public copy, `start.bat`, and a table of the
+page's messages with what to do.
 
 Each live cell shows three numbers: the prediction made when the current candle opened
 (fixed for the whole candle; this is what the record logs), the chance that the current
@@ -64,6 +67,18 @@ keeps is a separate one (branch `cloud-data`); neither is copied into the other.
 
 Tests: `python -m pytest` in `candle-stats` (the comparison with `core.js` needs node and
 `data/`). On 2026-12-17 all 117 pass in about a minute.
+
+Page checks: `tools/page_checks.js` loads `web/index.html` in headless Chrome, one fresh load per
+check, and checks the page's layout, wording, keyboard and phone behaviour, also with older or
+missing data files (copies in `%TEMP%\candle-page-checks`; it never writes into `web/`). It needs
+the four generated data files in `web/` (or `--data` pointing at a folder that has them) and the
+same playwright-core as the guide pictures (see below); no server is needed:
+
+    set NODE_PATH=%TEMP%\pw\node_modules
+    node tools\page_checks.js --web web
+
+It prints one PASS or FAIL line per check and ends with `TOTAL pass=N fail=N` (67 checks, a few
+minutes; exit code 1 when one fails). `--only M07,G` runs some of them.
 
 ## Trading sessions
 
@@ -113,19 +128,23 @@ time (56.9% on 15m and on 1h; 55-56% in the newest 90 days). The 策略 tab show
 
 ## Guide pictures
 
-`tools/guide_shots.js` regenerates every picture in `web/guide/` (desktop 1440 and phone 390
-wide, numbered callouts drawn from element selectors) and updates the image sizes in
-`web/guide.html`. It needs Google Chrome and playwright-core; install playwright-core outside
-the repo and point `NODE_PATH` at it:
+`tools/guide_shots.js` regenerates the 14 pictures in `web/guide/` (11 on a 1440-wide desktop:
+`live-top`, `live-board`, `live-detail`, `check-top`, `check-sesval`, `check-record`,
+`strategy-top`, `strategy-rows`, `stats-top`, `stats-streak`, `data-top`; 3 on a 390-wide
+phone: `phone-first`, `phone-board`, `phone-term`), draws numbered callouts from element
+selectors and updates the image sizes in `web/guide.html`. It loads the page straight from a
+folder (no server) and never asks the font host. It needs Google Chrome and playwright-core;
+install playwright-core outside the repo and point `NODE_PATH` at it:
 
     npm install --prefix "%TEMP%\pw" playwright-core
-    cd web
-    python -m http.server 5197
-    (second window, in candle-stats)
     set NODE_PATH=%TEMP%\pw\node_modules
-    node tools\guide_shots.js http://127.0.0.1:5197/
+    node tools\guide_shots.js --dir web --cloud
 
-Shoot within about 10 minutes of an update (let `start.bat` run, or call `update.cycle()` once
-from Python in `candle-stats`), so the pictures show fresh statistics and no "not running" notice. A missing selector
-stops the run and names it; `--only live-board,data` makes only some pictures.
-Callout numbers follow the numbered lists in `guide.html`, so change both together.
+`--cloud` shows the page as the public GitHub copy, the one most readers open; the guide's
+pictures are taken that way. `--data <folder>` takes the four data files from another folder.
+Shoot within about 10 minutes of an update, so the pictures show fresh statistics and no "not
+running" notice. A missing selector stops the run and names it; `--only live-board,data-top`
+makes only some pictures. Callout numbers follow the numbered lists in `guide.html`, so change
+both together. Sentences the guide quotes from the page are in `<q>` elements (with
+`data-in` naming the page state that shows them, e.g. `cloud+stale`): reword the page and the
+guide together.

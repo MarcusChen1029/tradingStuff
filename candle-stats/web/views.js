@@ -288,11 +288,15 @@ function drawCheck() {
     add(() => `${vt(true)}的只有：${ok.map(modelName).join('、')}。`);
     add(() => {
       const N = sigAll().in100;
-      return N == null ? '' : `有訊號時，100 次大約猜對 ${N} 次，${coinWord(N)}（${k > 1 ? `${k} 個模型合起來，` : ''}只算通過驗證的時段；每個模型各自的數字在下面「到底多準？」）。`;
+      // sigAll pools the passing sessions only: a passing model that is not split by session (4 小時, 日線) is not in N
+      const pooled = ok.filter(([g, t]) => sigPool(D.model[g][t].sessions).n), kp = pooled.length;
+      const rest = ok.filter(m => !pooled.includes(m)).map(modelName).join('、');
+      const who = kp < k ? `這個數字只算${pooled.map(modelName).join('、')}，${rest}沒有分時段的成績，` : kp > 1 ? `${kp} 個模型合起來，` : '';
+      return N == null ? '' : `有訊號時，100 次大約猜對 ${N} 次，${coinWord(N)}（${who}只算通過驗證的時段；每個模型各自的數字在下面「到底多準？」）。`;
     });
     add(() => good.length ? '訊號的方向多半是：漲多了之後偏紅、跌多了之後偏綠。' : '');
     add(() => {
-      if (typeof KStrat == 'undefined') return '';
+      if (!D.strategy?.all || typeof KStrat == 'undefined') return '';
       const A = KStrat.tally('all');
       return !A.length ? '' : A.some(r => r.F[1] > 0) ? '照訊號交易的回測結果見「策略」。' : '照訊號交易的回測，扣掉手續費後沒有一組賺錢（見「策略」）。';
     });
@@ -336,10 +340,12 @@ function drawRecord() {
     try {
       const tot = f => R.groups.filter(f).reduce((z, g) => ({ n: z.n + g[5], g: z.g + g[6] }), { n: 0, g: 0 });
       const a = tot(() => true), v = tot(g => g[3] == 1), s = tot(g => g[4] == 1), apart = Array.isArray(R.late);
-      put($('recsum'), `到目前為止，${apart ? '準時記下、而且' : ''}已經對完答案的預測共 <strong>${num(a.n)}</strong> 筆，猜對 ${num(a.g)} 筆（全部標的、全部時間軸）。` +
-        `其中${vt(true)}的 ${num(v.n)} 筆，猜對 ${num(v.g)} 筆；當中有訊號的 ${num(s.n)} 筆，猜對 ${num(s.g)} 筆。` +
+      // nothing scored yet: one sentence instead of a row of zeros
+      put($('recsum'), (!a.n ? `到目前為止，還沒有${apart ? '準時記下、' : ''}對完答案的預測；記下的 K 收盤、對完答案後，這裡才開始算。` :
+        `到目前為止，${apart ? '準時記下、而且' : ''}已經對完答案的預測共 <strong>${num(a.n)}</strong> 筆，猜對 ${num(a.g)} 筆（全部標的、全部時間軸）。` +
+        `其中${vt(true)}的 ${num(v.n)} 筆，猜對 ${num(v.g)} 筆；當中有訊號的 ${num(s.n)} 筆，猜對 ${num(s.g)} 筆。`) +
         (apart && R.late[0] > 0 ? `另外 ${num(R.late[0])} 筆是晚記下的，分開算，不在上面的數字裡。` : '') +
-        (v.n < 600 ? '通過驗證的還不到 600 筆，現在不能下結論。' : ''));
+        (a.n && v.n < 600 ? '通過驗證的還不到 600 筆，現在不能下結論。' : ''));
     } catch (e) {
       console.warn('views.js: #recsum', e);
       put($('recsum'), '');
@@ -379,11 +385,11 @@ function drawRecord() {
     { h: '時間軸', k: 1 },
     { h: '通過驗證猜對', k: 1, n: 1, l: '通過驗證' },
     { h: '筆數', k: 1, n: 1 },
-    { h: '照機率應該猜對', n: 1, l: '應該' },
-    { h: '順著猜每筆平均', n: 1, l: '每筆平均' },
-    { h: '有訊號猜對', n: 1, l: '訊號' },
+    { h: '照機率應該猜對', n: 1, l: '照機率應該' },
+    { h: '順著猜每筆平均（bp）', n: 1, l: '順著猜每筆平均' },
+    { h: '有訊號猜對', n: 1, l: '有訊號猜對' },
     { h: '筆數', n: 1, l: '訊號筆數' },
-    { h: '只是歷史猜對', n: 1, l: '只是歷史' },
+    { h: '只是歷史猜對', n: 1, l: '只是歷史猜對' },
     { h: '筆數', n: 1, l: '歷史筆數' },
   ], trows, `${mname(mk)}還沒有對完的紀錄。`));
   put($('recl'), `最近的預測（${mname(mk)}，${TFN[tf]}）`);

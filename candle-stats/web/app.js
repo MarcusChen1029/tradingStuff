@@ -255,7 +255,11 @@ document.addEventListener('click', e => {
   const w = e.target.closest('[data-win]');
   if (w) { setWin(w.dataset.win); $('title').focus({ preventScroll: true }); }
   // 回到預設 on 統計
-  if (e.target.closest('[data-reset="stats"]')) { st.mk = 'ALL'; st.ses = 'all'; st.tf = '1h'; st.win = 'all'; fixState(); save(); drawHere(); recount(); }
+  // the button hides itself: focus goes to the sub-view links right after it, not to <body>
+  if (e.target.closest('[data-reset="stats"]')) {
+    st.mk = 'ALL'; st.ses = 'all'; st.tf = '1h'; st.win = 'all'; fixState(); save(); drawHere(); recount();
+    ($('subs')?.querySelector('a[aria-current]') || $('subs')?.querySelector('a'))?.focus({ preventScroll: true });
+  }
 });
 // the local pickers: 期間 on 即時, 標的 and 時間軸 of 實際紀錄, 標的 of 盤與盤的接續
 document.addEventListener('change', e => {

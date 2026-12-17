@@ -182,7 +182,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
   <p class="links"><a class="more" href="#check">怎麼驗證的</a><a class="more" href="#strategy">回測的結果</a><a class="more" href="#forming">「80% 會收綠」是怎麼來的</a></p>
  </div>
 </div>
-<p class="note daylab">今天的<span class="term" data-term="ses">時段</span>（台灣時間）；直線是現在。</p>
+<p class="note daylab">今天的<span class="term" data-term="ses">時段</span>（台灣時間）；直線是現在。歐美是歐美重疊、亞歐是亞歐重疊（太窄時不寫字）；週六、週日算週末。</p>
 <div class="day" id="day" aria-label="今天的時段，台灣時間"></div>
 <div class="desk">
  <div class="card" id="boardcard">
@@ -245,10 +245,10 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
  <p class="pickrow" id="recpick">下面兩張圖和兩張表只看：<label>標的 <select id="recmk" data-pick="mk"></select></label><label>時間軸 <select id="rectf" data-pick="tf"></select></label></p>
  <p class="note" id="recn"></p>
  <div id="recbody">
+  <p class="read" id="recaxisnote"><b>先看筆數，再比兩張圖的高低。</b>要分辨 54% 和 50%，大約要 600 筆；筆數少的時候，只是歷史那張圖比通過驗證那張高，也可能只是碰巧。圖裡的直線是照當時的機率應該猜對的比例。</p>
   <div class="two half"><div><h3><span class="vt v">通過驗證</span>的預測，依時段</h3><div id="recsig"></div></div>
    <div><h3><span class="vt h">只是歷史</span>的數字，依時段</h3><div id="recoff"></div></div></div>
-  <p class="note" id="recaxisnote" style="margin-top:12px">直線是照當時的機率應該猜對的比例。要分辨 54% 和 50%，大約要 600 筆；筆數少的時候，只是歷史那張圖比通過驗證那張高，也可能只是碰巧。</p>
-  <details class="fold" data-level="2"><summary><h3 id="rech"></h3><span class="sum">每個時間軸一列；只跟著上面的「標的」變，不看「時間軸」。</span></summary><div class="scroll cap"><table class="rows" id="recall"></table></div></details>
+  <details class="fold" data-level="2"><summary><h3 id="rech"></h3><span class="sum">每個時間軸一列；只跟著上面的「標的」變，不看「時間軸」。</span></summary><div class="scroll cap"><table class="rows" id="recall"></table></div><p class="note" style="margin-top:12px">順著猜每筆平均：照預測的方向，每筆平均走了多少，單位是 <span class="term" data-term="bp">bp</span>（1 bp = 0.01%）。</p></details>
   <details class="fold" data-level="2"><summary><h3 id="recl"></h3><span class="sum">最新的在最上面；跟著上面的「標的」和「時間軸」變。</span></summary><div class="scroll cap"><table class="rows" id="reclog"></table></div></details>
  </div>
  <p class="note" style="margin-top:14px">每根 K 開始後一分鐘左右，自動更新會記下這根的開盤預測（「全部」期間的模型），收盤後對答案，記下的數字不會再改。高於 50% 算猜綠，其他算猜紅，收平的不算。<span id="recgap">start.bat 的視窗關著時不會記，也不會事後補。</span></p>
@@ -284,7 +284,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <p class="note" style="margin-top:8px">亞洲盤是東京開盤到香港收盤，歐洲盤是倫敦 8:00 到 16:30，紐約盤是 9:30 到 16:00，已算進夏令時間，沒有排除各國假日。一根 K 用它的中間時刻決定屬於哪個時段。</p></div>
 <div class="group"><h2>一天中的每個小時，1 小時 K 收綠的機率</h2><p class="lead">台灣時間；中線是 50%，上下緣是 35% 和 65%。</p><div class="hours" id="hours"></div><p class="note" id="hn" style="margin-top:34px"></p></div></div>
 <div class="subv" id="sub-forming"><div class="group"><h2>「80% 收綠」通常是這樣來的</h2><p class="lead" id="insidelead"></p>
-<p class="note" style="margin-top:6px">大 K 還沒收、前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。</p><div class="cap" id="inside"></div><p class="note" id="formspan" style="margin-top:12px"></p></div></div>
+<p class="note" style="margin-top:6px">大 K 還沒收、前幾根小 K 全部同色時，大 K 最後同色的機率很高，因為價格已經先走了一段。</p><p class="read"><b class="rk">怎麼讀</b>每一列是大 K 裡已經收完的小 K（例如前 2 根都是綠）。第二欄是那根大 K 最後也收同色的比例，通常很高；第三欄是下一根小 K 也同色的比例，大多接近一半一半。兩欄問的是不同的事。</p><div class="cap" id="inside"></div><p class="note" id="formspan" style="margin-top:12px"></p></div></div>
 <p class="next"><a href="#data"><small>下一步</small>5 資料：多久更新、每個詞的意思</a></p>
 </section>
 
@@ -292,7 +292,7 @@ table.rows tr.none td{flex:1 1 100%}table.rows tbody tr:last-child{border-bottom
 <p class="lead">這一頁回答三件事：多久更新一次、每個詞的意思、資料從哪裡來。</p>
 <div class="group" id="upd"><h2>多久更新一次？停了會怎樣？</h2><ul>
 <li>價格：由 OKX 即時推送，隨時在動。</li>
-<li>統計和機率：每根 15 分 K 收完後重算一次，也就是大約每 15 分鐘；模型和驗證每天重算一次，<span id="runby">前提是用 start.bat 開啟</span>。</li>
+<li>統計和機率：每根 15 分 K 收完後重算一次，也就是大約每 15 分鐘（<span id="runby">前提是用 start.bat 開啟</span>）；模型和驗證每天重算一次。</li>
 <li>怎麼知道有沒有在更新：看「即時」頁「現在看這裡」最下面那一行，會寫「統計算到 幾月幾日 幾點幾分」。</li>
 <li>如果超過 40 分鐘沒有更新，那一行會多一句粗體字：<span id="updstop">「自動更新沒有在跑，請用 start.bat 開啟」</span>。這時統計是舊的，價格還是即時的。</li></ul></div>
 <div class="group" id="gloss"><h2>這頁用的詞</h2><p class="lead">頁面上有虛線的字，點一下就會看到同一段解釋。右上角的「名詞」隨時可以回到這裡；它旁邊的「說明」是有圖的完整使用說明，再旁邊可以切換深色和淺色。</p>

@@ -32,7 +32,13 @@
   // On a phone the box is a sheet at the bottom of the screen (CSS only)
   function place() {
     tip.style.left = tip.style.top = '';
-    if (sheet.matches || !anchor) return;
+    if (!anchor) return;
+    if (sheet.matches) {
+      // the sheet covers the bottom of the screen: scroll the word up so it stays visible above it
+      const over = anchor.getBoundingClientRect().bottom + 8 - tip.getBoundingClientRect().top;
+      if (over > 0) scrollBy(0, over);
+      return;
+    }
     const r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     const page = document.documentElement.clientWidth;
     const left = Math.max(8, Math.min(r.left, page - w - 8));

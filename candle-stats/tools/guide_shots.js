@@ -1,18 +1,23 @@
 #!/usr/bin/env node
-/* Regenerates every picture of web/guide.html from a served copy of the page.
+/* Regenerates every picture of web/guide.html.
 
-   node tools/guide_shots.js <base-url> [--only name,name] [--out dir] [--draft] [--no-html]
+   node tools/guide_shots.js --dir <web folder> [--data <folder>] [--cloud] [--only name,name] [--out dir] [--no-html]
+   node tools/guide_shots.js <base-url> [--only name,name] [--out dir] [--no-html]
 
-   <base-url>  where web/ is served, e.g. http://127.0.0.1:5197/ (python -m http.server 5197 in web/)
+   --dir       serve the page straight from this folder (no web server needed); the page loads under
+               http://candle.test/ inside the browser only
+   --data      take stats.js, bars.js, record.js and version.js from this folder instead (default: --dir)
+   --cloud     show the page as the copy on GitHub Pages (stats.js read as "cloud": true); the guide's pictures are
+               taken this way, because most readers open the public copy
+   <base-url>  or: where web/ is served, e.g. http://127.0.0.1:5197/ (python -m http.server 5197 in web/)
    --only      make only these pictures (names as in SHOTS below)
    --out       folder for the PNGs (default: web/guide next to this script's folder)
-   --draft     allow the selectors in LATER to be missing (a page without the 驗證/策略 additions);
-               each missing one is printed and its callout skipped. Without --draft a missing selector stops the run.
    --no-html   do not rewrite the width/height attributes of the <img> tags in web/guide.html
 
    Needs playwright-core and Google Chrome (channel "chrome"). playwright-core is not a dependency of the
    project: install it outside the repo (npm install --prefix "%TEMP%\pw" playwright-core) and point NODE_PATH
-   at that node_modules folder (see README).
+   at that node_modules folder (see README). The web font host is never asked: the pictures use the fallback fonts
+   the page names, so a run does not depend on it.
 
    Every callout is drawn from an element selector: a box around the element(s) and a numbered badge.
    Numbers follow the order of the marks, and guide.html's numbered lists follow the same order. */
@@ -30,67 +35,68 @@ try {
 const args = process.argv.slice(2);
 const flag = n => args.includes(n);
 const val = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const BASE = args.find(a => /^https?:\/\//.test(a));
-if (!BASE) {
-  console.error('usage: node tools/guide_shots.js <base-url> [--only a,b] [--out dir] [--draft] [--no-html]');
+const DIR = val('--dir') && path.resolve(val('--dir'));
+const DATA = val('--data') ? path.resolve(val('--data')) : DIR;
+const URL0 = args.find(a => /^https?:\/\//.test(a));
+if (!DIR && !URL0) {
+  console.error('usage: node tools/guide_shots.js --dir <web folder> [--data dir] [--cloud] [--only a,b] [--out dir] [--no-html]');
   process.exit(2);
 }
-const ROOT = BASE.endsWith('/') ? BASE : BASE + '/';
+const ROOT = DIR ? 'http://candle.test/' : URL0.endsWith('/') ? URL0 : URL0 + '/';
 const OUT = path.resolve(val('--out') || path.join(__dirname, '..', 'web', 'guide'));
 const ONLY = (val('--only') || '').split(',').filter(Boolean);
-const DRAFT = flag('--draft');
-// ids added by the 驗證/策略 work (web/check.js, web/strat.js); a page built before it lacks them
-const LATER = ['#sesval', '#reclate', '#cedge', '#srcnote'];
+const CLOUD = flag('--cloud');
 
 /* A target is a CSS selector string, or {sel, text, nth, up, sub}:
    text = keep elements whose text contains it; nth = keep only that one (0-based);
    up = replace each by its closest ancestor matching up; sub = then select inside each. */
 /* A mark is [target, badge position, gap]: position two letters, t/m/b then l/c/r (default tl).
-   A shot's right = the clip's right edge at most this many css px from the page's left edge (default: the window). */
+   A shot's right = the clip's right edge at most this many css px from the page's left edge (default: the window).
+   pre = steps done before the picture, in order: {click: css}, {open: css of <details>}, {to: css, y} (scroll it
+   to y px below the top of the window, default 70), {wait: ms}. screen = take the window as it is (the first screen, or a box that sits at
+   the bottom of a phone screen) instead of a clip of the whole page. */
 const col = (table, n) => `${table} tr>:nth-child(${n})`;
-// the first board cell that shows a model estimate (「暫」) and an opening prediction under it;
-// in a session that did not pass, 比特幣 15 分 shows only the plain rate and its small line is empty
+// the first board cell that shows a model estimate (「暫」) and an opening prediction under it
 const cell = sub => ({ sel: '#board button:has(i.tag):has(small span)', nth: 0, sub });
 const SHOTS = [
-  // 即時
-  { name: 'live-board', view: 'live', area: ['#title', '#livesub', '#nowstrip', '#day', { sel: '#board', up: '.card' }], marks: [
-    ['#nowrows', 'tl'], ['#day', 'bl'], ['#lv', 'tc'], [cell('b'), 'tr', 2], [cell('small'), 'mr', 2],
-    [cell('.tilt'), 'br', 3], [{ sel: '#board button', text: '成交太少', nth: 0 }, 'tr', 1], ['#how', 'bl'], ['#nowstrip .state', 'tr']] },
+  // 1 即時
+  { name: 'live-top', view: 'live', area: ['#title', '#intro', '#day'], marks: [
+    ['#what', 'tl'], ['#nowrows', 'tl'], ['#nowstrip .state', 'bl'], ['#trustbox', 'tr'], ['#day', 'bl']] },
+  { name: 'live-board', view: 'live', area: [{ sel: '#board', up: '.card' }], marks: [
+    ['#lv', 'tl'], ['#key', 'tl'], [cell('b'), 'tr', 2], [cell('small'), 'mr', 2], [cell('.tilt'), 'br', 3],
+    [{ sel: '#board button', text: '休市', nth: 0 }, 'tr', 1], [{ sel: '#boardcard .foot' }, 'bl', 2]] },
   { name: 'live-detail', view: 'live', area: ['#side'], marks: [
-    ['#detail .note', 'tl'], [{ sel: '#detail .three', nth: 0 }, 'tl'], [{ sel: '#detail .three', nth: 1 }, 'tl'],
-    [{ sel: '#detail .three', nth: 2 }, 'tl'], ['#chart', 'bl', -6]], pad: 14 },
-  { name: 'live-match', view: 'live', area: [{ sel: '#match', up: '.group' }], right: 948, marks: [
-    [col('#match', 2), 'bc', -2], [col('#match', 3), 'bc', -2], [col('#match', 4), 'bc', 3]] },
-  { name: 'live-phone', view: 'live', phone: true, area: ['#nowstrip', { sel: '#board', up: '.card' }], marks: [
-    ['#nowrows', 'tl'], [cell(), 'tr', 1], ['#lv', 'tl']], pad: 10 },
-  // 策略
-  { name: 'strategy', view: 'strategy', area: ['#title', '#stratverdict', '#stratbt'], marks: [['#stratverdict', 'tl'], ['#stcost', 'tl'],
-    [{ sel: '#stratbt > .group', nth: 0 }, 'tl'], [{ sel: '#stratbt > .group', nth: 1 }, 'tl']] },
-  { name: 'strategy-walk', view: 'strategy', area: [{ sel: '#walk', up: '.group' }], right: 948, marks: [] },
-  // 驗證
-  { name: 'check-model', view: 'check', area: ['#modelhow', { sel: '#cal', up: '.group' }, '#sesval'], marks: [
-    ['#modelhow', 'tl'], [col('#cal', 3), 'bc', -2], ['#caln', 'tl'], ['#sesval', 'tl']] },
-  { name: 'check-record', view: 'check', area: ['#record'], marks: [['#recn', 'tr'], ['#reclate', 'tl'], ['#recsig', 'tl'], ['#recoff', 'tl']] },
-  { name: 'check-luck', view: 'check', area: [{ sel: '#luck', up: '.group' }], right: 948, marks: [
-    [col('#luck', 2), 'bc', -2], [col('#luck', 3), 'bc', -2], [col('#luck', 4), 'bc', 3]] },
-  // 統計
-  { name: 'stats-filter', view: 'stats/shape', area: ['#views', '#filters .in', '#subs'], marks: [
-    [{ sel: '#views', sub: 'a' }, 'mr', 0], ['#mk', 'bl', 2], ['#ses', 'bl', 2], ['#tf', 'bl', 2], ['#win', 'bl', 2], ['#subs', 'bl', 2]], pad: 16 },
-  { name: 'stats-phone', view: 'stats/streaks', phone: true, area: ['#views', '#filters .in', '#subs'], marks: [
-    ['#filters .in', 'bc', 2], ['#subs', 'tc', 2]], pad: 10 },
-  { name: 'stats-streak', view: 'stats/streaks', area: [{ sel: '#streak', up: '.group' }], marks: [
+    ['#sidelead', 'tr'], [{ sel: '#detail .three', nth: 0 }, 'tr'], [{ sel: '#detail .three', nth: 1 }, 'tr'],
+    [{ sel: '#detail .three', nth: 2 }, 'tr'], ['#chart', 'bl', -6]] },
+  // 2 驗證
+  { name: 'check-top', view: 'check', area: ['#title', { sel: '#check > .lead' }, { sel: '#find', up: '.group' }, '#ratesg'], right: 948, marks: [
+    [{ sel: '#check > .lead' }, 'tr'], ['#find', 'tr'], [{ sel: '#rates tbody tr', nth: 0 }, 'tl', 2], ['#ratesg .read', 'mr', 2]] },
+  { name: 'check-sesval', view: 'check', area: ['#sesval'], right: 1080, marks: [
+    ['#sesval .read', 'tr'], [{ sel: '#sesval table.sesv', nth: 0, sub: 'tr>:nth-child(3)' }, 'bc', -2],
+    [{ sel: '#sesval table.sesv', nth: 0, sub: 'tr>:nth-child(5)' }, 'bc', -2], [{ sel: '#sesval table.sesv tbody tr:last-child' }, 'bl', 2]] },
+  { name: 'check-record', view: 'check', area: ['#record'], marks: [
+    ['#recsum', 'tr'], ['#reclate', 'tr'], ['#recpick', 'tr'], ['#recsig', 'tr'], ['#recoff', 'tr'], [{ sel: '#recbody > details' }, 'tr', 2]] },
+  // 3 策略
+  { name: 'strategy-top', view: 'strategy', area: ['#title', '#stratverdict', '#stratspan', '#stratsum', { sel: '#strategy > p.note', nth: 1 }], right: 960, marks: [
+    ['#stratverdict', 'tl'], ['#stratsum', 'tl'], [{ sel: '#strategy > p.note', nth: 1 }, 'bl', 2]] },
+  { name: 'strategy-rows', view: 'strategy', area: [{ sel: '#stratbt > h2', nth: 0 }, '#stcost', { sel: '#stratbt > .group', nth: 0 }], marks: [
+    ['#stcost', 'tl'], [{ sel: '#stratbt .stseg', sub: 'button' }, 'tr', 2], [{ sel: '#stratbt .two table tbody tr', nth: 0 }, 'tl', 2], ['#stpanel', 'tr']] },
+  // 4 統計
+  { name: 'stats-top', view: 'stats/streaks', area: ['#filters .in', '#title', { sel: '#stats > .lead', nth: 0 }, '#scope', '#statread', '#subs'], marks: [
+    ['#filters .slot', 'bl', 2], ['#scope', 'tr'], ['#statread', 'tr'], [{ sel: '#subs', sub: 'a' }, 'tr', 2]], pad: 9 },
+  { name: 'stats-streak', view: 'stats/streaks', area: [{ sel: '#streak', up: '.group' }], right: 960, marks: [
     [{ sel: '#streak .row:not(.axis):not(.few) i', nth: 5 }, 'tl', 3], [{ sel: '#streak .row:not(.axis) b', nth: 0 }, 'tr', 3],
     [{ sel: '#streak .row:not(.axis) u', nth: 2 }, 'mr', 5], [{ sel: '#streak .row:not(.axis)', nth: 0, sub: ':scope>span:last-child' }, 'tr', 2]] },
-  { name: 'stats-shapes', view: 'stats/shape', area: [{ sel: '#shapes', up: '.group' }], marks: [
-    ['#shapes tr[aria-selected=true]', 'tl', 0], [col('#shapes', 2), 'bc', -2], [col('#shapes', 3), 'bc', -2], ['#ctx', 'tr', 0]] },
-  { name: 'stats-heat', view: 'stats/combos', area: [{ sel: '#pair', up: '.group' }], marks: [
-    ['#pair', 'tl'], ['#heat button[aria-pressed=true]', 'tl', 0], ['#combo', 'tr', 0]] },
-  { name: 'stats-sessions', view: 'stats/sessions', area: [{ sel: '#sest', up: '.group' }], right: 948, marks: [
-    [col('#sest', 2), 'bc', -2], [col('#sest', 3), 'bc', -2], [col('#sest', 4), 'bc', -2], [col('#sest', 5), 'bc', -2]] },
-  { name: 'stats-forming', view: 'stats/forming', area: [{ sel: '#inside .group', nth: 0 }], marks: [
-    [{ sel: '#inside table', nth: 0, sub: 'tr>:nth-child(2)' }, 'bc', -2], [{ sel: '#inside table', nth: 0, sub: 'tr>:nth-child(3)' }, 'bc', -2]] },
-  // 資料
-  { name: 'data', view: 'data', area: [{ sel: '#mkts', up: '.group' }, { sel: '#cedge', up: '.group' }], right: 948, marks: [['#srcnote', 'tl'], ['#cedge', 'tl']] },
+  // 5 資料
+  { name: 'data-top', view: 'data', area: ['#title', { sel: '#data > .lead' }, '#upd ul', '#gloss h2', '#gloss .lead', { sel: '#glosslist dd', nth: 3 }], right: 960, pad: 12, marks: [
+    ['#upd ul', 'tr'], ['#gloss .lead', 'tr'], [{ sel: '#glosslist dd', nth: 0 }, 'tr', 3]] },
+  // phone, 390 wide
+  { name: 'phone-first', view: 'live', phone: true, screen: true, marks: [
+    ['#views', 'bl', 1], ['#what summary', 'tr', 2], ['#whattrust', 'tr', 2], ['#routeline', 'tr', 2]] },
+  { name: 'phone-board', view: 'live', phone: true, area: [{ sel: '#board', up: '.card' }], marks: [
+    ['#lv', 'tl'], [cell(), 'tr', 1], [{ sel: '#board button', text: '休市', nth: 0 }, 'tr', 1]], pad: 10 },
+  { name: 'phone-term', view: 'live', phone: true, screen: true, pre: [{ to: '#key', y: 240 }, { click: '#key button.term[data-term=pass]' }, { wait: 700 }], marks: [
+    ['#key button.term[data-term=pass]', 'tr', 2], ['#tip', 'tc', 2]] },
 ];
 
 // runs in the page: the bounding box (document coordinates) of a target, or a string naming what is missing
@@ -106,7 +112,6 @@ function boxOf(t) {
   return { l: Math.min(...r.map(x => x.left)) + scrollX, t: Math.min(...r.map(x => x.top)) + scrollY,
     r: Math.max(...r.map(x => x.right)) + scrollX, b: Math.max(...r.map(x => x.bottom)) + scrollY };
 }
-const later = t => LATER.includes(typeof t == 'string' ? t : t.sel);
 
 async function ready(p) {
   await p.waitForFunction(() => document.querySelectorAll('#board button').length >= 40 && !document.querySelector('#board .ph'), null, { timeout: 60000 })
@@ -117,32 +122,43 @@ async function ready(p) {
 async function go(p, view) {
   await p.evaluate(v => { location.hash = v; }, view);
   await p.waitForTimeout(600);
+  await p.evaluate(() => scrollTo(0, 0));
   const id = view.split('/')[0];
   const shown = await p.evaluate(id => { const s = document.getElementById(id); return !!s && !s.hidden; }, id);
   if (!shown) throw new Error(`view #${id} did not open for address #${view}`);
 }
+async function prep(p, s) {
+  for (const st of s.pre || []) {
+    if (st.wait) { await p.waitForTimeout(st.wait); continue; }
+    const ok = await p.evaluate(st => {
+      if (st.open) { document.querySelectorAll(st.open).forEach(d => { d.open = true; }); return true; }
+      const e = document.querySelector(st.click || st.to);
+      if (!e) return false;
+      if (st.to) { scrollTo(0, e.getBoundingClientRect().top + scrollY - (st.y || 70)); return true; }
+      e.click();
+      return true;
+    }, st);
+    if (!ok) throw new Error(`${s.name}: step ${JSON.stringify(st)} found nothing`);
+    await p.waitForTimeout(400);
+  }
+}
 
 async function shoot(p, s, dpr) {
+  await prep(p, s);
   const marks = [];
   for (const m of s.marks) {
     const b = await p.evaluate(boxOf, m[0]);
-    if (typeof b == 'string') {
-      if (DRAFT && later(m[0])) { console.warn(`  ${s.name}: skipped callout ${marks.length + 1} (${b})`); continue; }
-      throw new Error(`${s.name}: callout ${marks.length + 1} ${b}`);
-    }
+    if (typeof b == 'string') throw new Error(`${s.name}: callout ${marks.length + 1} ${b}`);
     marks.push([b, m[1] || 'tl', m[2] == null ? 3 : m[2]]);
   }
   const area = [];
-  for (const a of s.area) {
+  for (const a of s.area || []) {
     const b = await p.evaluate(boxOf, a);
-    if (typeof b == 'string') {
-      if (DRAFT && later(a)) { console.warn(`  ${s.name}: area part skipped (${b})`); continue; }
-      throw new Error(`${s.name}: area ${b}`);
-    }
+    if (typeof b == 'string') throw new Error(`${s.name}: area ${b}`);
     area.push(b);
   }
   const pad = s.pad ?? 24;
-  const clip = await p.evaluate(([marks, area, pad, right]) => {
+  const clip = await p.evaluate(([marks, area, pad, right, screen]) => {
     document.querySelectorAll('.gshot').forEach(x => x.remove());
     marks.forEach(([q, pos, g], i) => {
       const d = document.createElement('div');
@@ -153,15 +169,37 @@ async function shoot(p, s, dpr) {
       d.innerHTML = `<b style="${v};${h}">${i + 1}</b>`;
       document.body.append(d);
     });
+    if (screen) return null;
     const W = Math.min(innerWidth, right || Infinity);
     const x = Math.max(0, Math.min(...area.map(q => q.l)) - pad), y = Math.max(0, Math.min(...area.map(q => q.t)) - pad);
     return { x, y, width: Math.min(W, Math.max(...area.map(q => q.r)) + pad) - x, height: Math.max(...area.map(q => q.b)) + pad - y };
-  }, [marks, area, pad, s.right]);
-  await p.screenshot({ path: path.join(OUT, s.name + '.png'), clip, fullPage: true });
+  }, [marks, area, pad, s.right, !!s.screen]);
+  const file = path.join(OUT, s.name + '.png');
+  if (s.screen) await p.screenshot({ path: file });
+  else await p.screenshot({ path: file, clip, fullPage: true });
   await p.evaluate(() => document.querySelectorAll('.gshot').forEach(x => x.remove()));
-  const size = [Math.round(clip.width), Math.round(clip.height)];
+  const vp = p.viewportSize();
+  const size = s.screen ? [vp.width, vp.height] : [Math.round(clip.width), Math.round(clip.height)];
   console.log(`${s.name}.png ${size[0]}x${size[1]} css px (x${dpr}), ${marks.length} callouts`);
   return size;
+}
+
+async function serve(ctx) {
+  // fonts are never asked for: a run must not wait on the font host
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  if (!DIR) return;
+  const DF = ['stats.js', 'bars.js', 'record.js', 'version.js'];
+  await ctx.route(ROOT + '**', route => {
+    const u = decodeURIComponent(new URL(route.request().url()).pathname);
+    const name = path.basename(u == '/' ? 'index.html' : u);
+    const file = path.join(DF.includes(name) ? DATA : DIR, u == '/' ? 'index.html' : u);
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
+    if (CLOUD && name == 'stats.js') {
+      const text = fs.readFileSync(file, 'utf8'), head = 'window.KSTATS={';
+      return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: text.includes('"cloud":true') ? text : head + '"cloud":true,' + text.slice(head.length) });
+    }
+    return route.fulfill({ path: file });
+  });
 }
 
 (async () => {
@@ -176,25 +214,28 @@ async function shoot(p, s, dpr) {
       const list = todo.filter(s => !!s.phone == phone);
       if (!list.length) continue;
       const dpr = phone ? 2 : 1.5;
-      const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: dpr, colorScheme: 'dark' });
-      const p = await ctx.newPage();
-      const errors = [];
-      p.on('pageerror', e => errors.push(e.message));
-      // fixed choices so every run shows the same blocks: BTC, 15m, all data, detail on BTC 15m
-      await p.addInitScript(() => {
-        localStorage.setItem('ktheme', 'dark');
-        localStorage.setItem('kstat3', JSON.stringify({ mk: 'BTC', ses: 'all', tf: '15m', win: 'all', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '15m', lv: 'next', sub: 'streaks' }));
-      });
-      await p.goto(ROOT + 'index.html#live');
-      await ready(p);
-      // sticky bars would cover the clips; the callout style
-      await p.addStyleTag({ content: '.top,.filters{position:static!important}.gshot{position:absolute;z-index:99;border:2.5px solid #f08c3a;border-radius:4px;pointer-events:none}.gshot b{position:absolute;width:26px;height:26px;border-radius:50%;background:#f08c3a;color:#17110b;font:700 15px/26px "Public Sans",sans-serif;text-align:center}' });
       for (const s of list) {
+        // a fresh load per picture, so a click or an open box of one picture never shows in the next
+        const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: dpr,
+          isMobile: phone, hasTouch: phone, colorScheme: 'dark', locale: 'zh-TW', timezoneId: 'Asia/Taipei' });
+        await serve(ctx);
+        const p = await ctx.newPage();
+        const errors = [];
+        p.on('pageerror', e => errors.push(e.message));
+        // fixed choices so every run shows the same blocks: 10 標的合計 on 統計, 1 小時, all data, detail on BTC 1h; all tabs seen
+        await p.addInitScript(() => {
+          localStorage.setItem('ktheme', 'dark');
+          localStorage.setItem('kstat3', JSON.stringify({ mk: 'ALL', ses: 'all', tf: '1h', win: 'all', pair: '15m|1h', sel: [5, 8], shp: [2, 1], lm: 'BTC', lt: '1h', lv: 'next', sub: 'streaks' }));
+        });
+        await p.goto(ROOT + 'index.html#live');
+        await ready(p);
+        // sticky bars would cover the clips; the callout style
+        await p.addStyleTag({ content: (s.screen ? '' : '.top,.filters{position:static!important}') + '.gshot{position:absolute;z-index:99;border:2.5px solid #f08c3a;border-radius:4px;pointer-events:none}.gshot b{position:absolute;width:26px;height:26px;border-radius:50%;background:#f08c3a;color:#17110b;font:700 15px/26px "Public Sans",sans-serif;text-align:center}' });
         await go(p, s.view);
         sizes[s.name] = await shoot(p, s, dpr);
+        if (errors.length) throw new Error(s.name + ': page errors: ' + errors.join(' | '));
+        await ctx.close();
       }
-      if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
-      await ctx.close();
     }
   } finally {
     await browser.close();

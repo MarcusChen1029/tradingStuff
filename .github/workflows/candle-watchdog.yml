@@ -1,0 +1,30 @@
+# Starts candle-cloud again when its chain has stopped (see candle-stats/CLOUD.md). A few seconds an
+# hour. The only schedule left: if GitHub's schedule never fires, press Run workflow on candle-cloud once.
+name: candle-watchdog
+
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: candle-watchdog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write                  # to read candle-cloud's runs and start one
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check the chain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/candle_watchdog.py --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

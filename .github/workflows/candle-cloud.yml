@@ -1,26 +1,49 @@
 # candle-stats on GitHub: one prediction cycle per quarter hour, logged to a branch, page on Pages.
-# What runs where and how to stop it: candle-stats/CLOUD.md.
+# What runs where, how to start and stop it: candle-stats/CLOUD.md.
+#
+# A chain, not a schedule (GitHub's schedule never fired for this workflow): every run starts its
+# own successor with `gh workflow run ... -f wait=yes`, in job `next`, 5 s before the quarter hour
+# its cycle belongs to; so the start of the next link does not depend on how long this cycle, the
+# log commit or the Pages deploy take. The successor's first job `gate` goes through the
+# environment `tick` (test: `tick-test`), whose wait timer holds it without a runner; then `record`
+# waits on the runner for the quarter hour and runs one cycle. A run started by hand (no wait input)
+# skips the gate and records at once. Concurrency is per job (record, publish), not per run, so a
+# successor's timer starts at once instead of after this run has finished.
 name: candle-cloud
+run-name: >-
+  candle-cloud ${{ inputs.wait == 'yes' && format('link after run {0}', inputs.parent)
+  || (inputs.parent == 'watchdog' && 'started by the watchdog' || 'started by hand') }}${{
+  github.ref != 'refs/heads/main' && format(' (test, links {0}{1})', inputs.links || '0', inputs.fail == 'yes' && ', fail' || '') || '' }}
 
 on:
-  schedule:                         # 5 minutes before each quarter hour; update.py waits for it
-    - cron: '10 * * * *'            # one line per slot, so github.event.schedule names the slot's minute
-    - cron: '25 * * * *'
-    - cron: '40 * * * *'
-    - cron: '55 * * * *'
   workflow_dispatch:
+    inputs:
+      wait:
+        description: 'yes = wait in the environment gate first (set by the chain; leave empty)'
+        required: false
+        default: ''
+      links:
+        description: 'test runs only: successors still to start (live runs on main chain without end)'
+        required: false
+        default: ''
+      fail:
+        description: 'test runs only: yes = make the cycle step 300 s longer and fail on purpose'
+        required: false
+        default: ''
+      parent:
+        description: 'set by the chain or the watchdog: who started this run'
+        required: false
+        default: ''
 
 permissions: {}
 
-concurrency:
-  group: candle-cloud-${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
-  cancel-in-progress: false
-
 env:
-  # Live only on main. Any other ref, whatever the trigger, is a test run with its own log branch.
+  # Live only on main. Any other ref is a test run with its own log branch and no Pages.
   MODE: ${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
   LOG_BRANCH: ${{ github.ref == 'refs/heads/main' && 'cloud-data' || 'cloud-data-test' }}
-  WAIT_MAX: ${{ github.ref == 'refs/heads/main' && '420' || '600' }}
+  # A link reaches the cycle step about three minutes before the quarter hour and waits for it. A
+  # link up to 420 s late runs at once; one more than 420 s late waits for the quarter hour after.
+  WAIT_MAX: '480'
   PYTHONUNBUFFERED: '1'
 
 defaults:
@@ -28,27 +51,119 @@ defaults:
     shell: bash
 
 jobs:
+  gate:
+    # Only for links of the chain. The wait timer of the environment is the pause between two
+    # cycles; no runner is held while it runs. deployment: false = no deployment record.
+    if: inputs.wait == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read                   # to read when this run was created
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'tick' || 'tick-test' }}
+      deployment: false
+    steps:
+      - name: Check the wait timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          # If the environment lost its timer (deleted and re-created, set to 0, no timers on the
+          # plan), hold the runner here instead, so that links do not follow each other at once.
+          now=$(date -u +%s)
+          made=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at) \
+            && made=$(date -u -d "$made" +%s) || made=''
+          if [ -n "$made" ] && [ $((now - made)) -lt 540 ]; then
+            echo "::warning::The wait timer of the environment held this link only $((now - made)) s; holding it here until 660 s after it was created."
+            sleep $((made + 660 - now))
+          fi
+          echo "Wait timer passed at $(date -u '+%H:%M:%S') UTC${made:+, $(( $(date -u +%s) - made )) s after the run was created}."
+
+  next:
+    # The chain: starts the successor 5 s before the quarter hour that this run's cycle belongs to
+    # (at once when it is more than WAIT_MAX + 30 s away), in its own job, so that neither a failed
+    # or slow cycle nor the Pages deploy can delay or stop it, and the record job needs no actions
+    # permission. Cancelling a run before this step has started stops the chain.
+    needs: gate
+    if: ${{ !cancelled() && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write                  # to start the successor (workflow_dispatch) and list runs
+    steps:
+      - name: Wait until just before the quarter hour
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          q=$(( ((now - 3) / 900 + 1) * 900 ))   # the next quarter hour, counted as update.py counts it
+          if [ $((q - now)) -le $((WAIT_MAX + 30)) ] && [ $((q - 5)) -gt "$now" ]; then
+            echo "Waiting $((q - 5 - now)) s, until 5 s before $(date -u -d "@$q" '+%H:%M') UTC."
+            sleep $((q - 5 - now))
+          else
+            echo "The next quarter hour is $((q - now)) s away: the successor is started at once."
+          fi
+
+      - name: Start the next link
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINKS: ${{ inputs.links }}
+        run: |
+          set -uo pipefail
+          wf=candle-cloud.yml
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/$wf"
+          say() { echo "$1"; echo "decision=$1" >> "$GITHUB_OUTPUT"; echo "Next link: $1" >> "$GITHUB_STEP_SUMMARY"; }
+          get() { local out i; for i in 1 2 3; do if out=$(gh api "$@"); then printf '%s' "$out"; return 0; fi; sleep 5; done; return 1; }
+          extra=()
+          if [ "$MODE" = test ]; then
+            left=${LINKS:-0}; [[ "$left" =~ ^[0-9]+$ ]] || left=0
+            if [ "$left" -le 0 ]; then say "test chain finished (links 0): no successor"; exit 0; fi
+            extra=(-f "links=$((left - 1))")
+          fi
+          # One chain only. A run on this ref that has not started yet (younger than 30 min; older
+          # ones are stuck) is a successor already; a newer run in progress starts its own.
+          sel='select(.id != '"$GITHUB_RUN_ID"') | select(((.status == "queued" or .status == "pending" or .status == "waiting" or .status == "requested") and ((.created_at | fromdateiso8601) > (now - 1800))) or (.status == "in_progress" and .run_number > '"$GITHUB_RUN_NUMBER"'))'
+          # 0: start one; 1: no successor needed; 2: could not tell
+          check() {
+            local s b
+            s=$(get "$api" --jq .state) || { why="could not read the workflow state"; return 2; }
+            [ "$s" = active ] || { why="workflow is $s: no successor"; return 1; }
+            b=$(get "$api/runs?branch=$GITHUB_REF_NAME&per_page=30" --jq "[.workflow_runs[] | $sel | \"\(.id) \(.status)\"] | join(\", \")") \
+              || { why="could not list the runs"; return 2; }
+            [ -z "$b" ] || { why="run(s) $b already there: no successor"; return 1; }
+            return 0
+          }
+          # checked again before every try: a try that failed may still have started a run, and
+          # Disable may have been pressed meanwhile
+          for try in 1 2 3; do
+            rc=0; check || rc=$?             # (steps run with bash -e)
+            if [ "$rc" -eq 1 ]; then say "$why"; exit 0; fi
+            if [ "$rc" -eq 2 ]; then say "$why"; exit 1; fi
+            if gh workflow run "$wf" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+                 -f wait=yes -f "parent=$GITHUB_RUN_ID" "${extra[@]}"; then
+              say "successor started at $(date -u '+%H:%M:%S') UTC ${extra[*]}"; exit 0
+            fi
+            sleep 10
+          done
+          say "could not start the successor"; exit 1
+
   record:
+    needs: gate
+    if: ${{ !cancelled() && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # one cycle at a time per log branch; live and test never share a group
+    concurrency:
+      group: candle-cloud-record-${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
       - name: Note the start
         id: start
-        env:
-          CRON: ${{ github.event.schedule }}   # empty unless started by the schedule
         run: |
           set -euo pipefail
-          now=$(date -u +%s)
-          echo "at=$now" >> "$GITHUB_OUTPUT"
-          # the slot: the latest time at or before now with the cron line's minute; none unless scheduled
-          slot=""
-          if [ -n "${CRON:-}" ]; then
-            m="${CRON%% *}"; slot=$(( now / 3600 * 3600 + 10#$m * 60 ))
-            if [ "$slot" -gt "$now" ]; then slot=$(( slot - 3600 )); fi
-          fi
-          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "at=$(date -u +%s)" >> "$GITHUB_OUTPUT"
           if [ "$MODE" != live ] && [ "$LOG_BRANCH" = cloud-data ]; then
             echo "A test run may not write cloud-data."; exit 1
           fi
@@ -112,17 +227,23 @@ jobs:
         working-directory: candle-stats
         env:
           CANDLE_CLOUD: '1'
+          FAIL: ${{ inputs.fail }}
         run: |
           set -euo pipefail
           t0=$(date -u +%s)
+          echo "at=$t0" >> "$GITHUB_OUTPUT"
           status=0
           python update.py --once --wait-max "$WAIT_MAX" 2>&1 | tee "$RUNNER_TEMP/cycle.txt" || status=$?
           t1=$(date -u +%s)
-          # the wait as update.py itself reports it: "once: waiting 412.0 s, until ..." (no such line: no wait)
+          # the wait as update.py itself reports it: "once: waiting 72.0 s, until ..." (no such line: no wait)
           wait=$(sed -n 's/^once: waiting \([0-9.]*\) s.*/\1/p' "$RUNNER_TEMP/cycle.txt" | head -n 1)
           wait=${wait:-0}
           echo "wait=$wait" >> "$GITHUB_OUTPUT"
           echo "took=$(awk -v a="$t0" -v b="$t1" -v w="$wait" 'BEGIN { printf "%.0f", b - a - w }')" >> "$GITHUB_OUTPUT"
+          # test only: a cycle 300 s longer that then fails, to prove that neither delays the next link
+          if [ "$MODE" = test ] && [ "${FAIL:-}" = yes ]; then
+            echo "Test input fail=yes: this step takes 300 s longer and then fails on purpose."; sleep 300; exit 1
+          fi
           exit "$status"
 
       # 6: also after a failed cycle, so rows written before the failure are kept
@@ -175,23 +296,25 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           AT: ${{ steps.start.outputs.at }}
-          SLOT: ${{ steps.start.outputs.slot }}
+          CYC: ${{ steps.cycle.outputs.at }}
           WAITED: ${{ steps.cycle.outputs.wait }}
           TOOK: ${{ steps.cycle.outputs.took }}
           LINE: ${{ steps.export.outputs.line }}
+          KIND: ${{ inputs.wait == 'yes' && 'chain link' || 'started without wait' }}
         run: |
           set -uo pipefail
           t() { if [ -n "$1" ]; then date -u -d "@$1" '+%Y-%m-%d %H:%M:%S UTC'; else echo '-'; fi; }
-          late='-'
-          if [ -n "$AT" ] && [ -n "$SLOT" ]; then late="$(( AT - SLOT )) s after the slot"; fi
-          if [ "$EVENT" != schedule ]; then late="started by $EVENT, not by the cron"; fi
+          lead='-'
+          if [ -n "$CYC" ]; then
+            q=$(( (CYC / 900 + 1) * 900 )); lead="$(( q - CYC )) s before the quarter hour $(date -u -d "@$q" '+%H:%M') UTC"
+          fi
           {
-            echo "### candle-cloud: $MODE run, log branch \`$LOG_BRANCH\`"
+            echo "### candle-cloud: $MODE run ($KIND), log branch \`$LOG_BRANCH\`"
             echo ""
             echo "| | |"
             echo "|---|---|"
-            echo "| cron slot | $(t "$SLOT") |"
-            echo "| started | $(t "$AT"), $late |"
+            echo "| job started | $(t "$AT") |"
+            echo "| cycle step reached | $(t "$CYC"), $lead |"
             echo "| waited | ${WAITED:--} s |"
             echo "| cycle | ${TOOK:--} s |"
             echo "| export | ${LINE:--} |"
@@ -202,9 +325,12 @@ jobs:
 
   publish:
     needs: record
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.record.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: candle-cloud-publish-${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

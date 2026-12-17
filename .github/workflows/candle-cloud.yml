@@ -146,9 +146,6 @@ jobs:
           set -euo pipefail
           t0=$(date -u +%s)
           echo "at=$t0" >> "$GITHUB_OUTPUT"
-          if [ "$MODE" = test ] && [ "${FAIL:-}" = yes ]; then
-            echo "Test input fail=yes: this step fails on purpose."; exit 1
-          fi
           status=0
           python update.py --once --wait-max "$WAIT_MAX" 2>&1 | tee "$RUNNER_TEMP/cycle.txt" || status=$?
           t1=$(date -u +%s)
@@ -157,6 +154,10 @@ jobs:
           wait=${wait:-0}
           echo "wait=$wait" >> "$GITHUB_OUTPUT"
           echo "took=$(awk -v a="$t0" -v b="$t1" -v w="$wait" 'BEGIN { printf "%.0f", b - a - w }')" >> "$GITHUB_OUTPUT"
+          # test only: fail after the cycle (keeps the timing of the chain), to prove the chain survives
+          if [ "$MODE" = test ] && [ "${FAIL:-}" = yes ]; then
+            echo "Test input fail=yes: this step fails on purpose."; exit 1
+          fi
           exit "$status"
 
       # 6: the chain. Right after the cycle and whatever happened before, so that a failure

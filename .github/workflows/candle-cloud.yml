@@ -136,7 +136,7 @@ jobs:
           # checked again before every try: a try that failed may still have started a run, and
           # Disable may have been pressed meanwhile
           for try in 1 2 3; do
-            check; rc=$?
+            rc=0; check || rc=$?             # (steps run with bash -e)
             if [ "$rc" -eq 1 ]; then say "$why"; exit 0; fi
             if [ "$rc" -eq 2 ]; then say "$why"; exit 1; fi
             if gh workflow run "$wf" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \

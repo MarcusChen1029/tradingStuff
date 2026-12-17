@@ -42,7 +42,7 @@ env:
   # Live only on main. Any other ref is a test run with its own log branch and no Pages.
   MODE: ${{ github.ref == 'refs/heads/main' && 'live' || 'test' }}
   LOG_BRANCH: ${{ github.ref == 'refs/heads/main' && 'cloud-data' || 'cloud-data-test' }}
-  # A link reaches the cycle step about a minute before the quarter hour and waits for it. A link
+  # A link reaches the cycle step about two minutes before the quarter hour and waits for it. A link
   # up to 7 minutes late runs at once instead of waiting for the quarter hour after.
   WAIT_MAX: '480'
   PYTHONUNBUFFERED: '1'

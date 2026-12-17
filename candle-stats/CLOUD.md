@@ -5,23 +5,82 @@ prediction in a branch of this repository and puts the page on GitHub Pages. `st
 the laptop works as before, with its own record in `data/predictions.db`; the two records are
 separate and the cloud never writes the laptop's file.
 
-## What runs where and when
+## How it runs: a chain, not a timetable
 
-`.github/workflows/candle-cloud.yml`, job `record`, on GitHub's free Ubuntu machines:
+The first version asked GitHub to start the workflow on a schedule (cron, every 15 minutes).
+On 2026-12-17 that schedule did not start a single run for more than five hours after it was
+switched on, while runs started by hand always worked; GitHub is known to do this with new
+schedules. So the workflow no longer depends on GitHub's schedule. It is a chain instead:
+every run starts the next run itself, and nothing on the laptop is needed.
 
-| Step | What |
+`.github/workflows/candle-cloud.yml`, on GitHub's free Ubuntu machines:
+
+| When | What |
 |---|---|
-| 10, 25, 40 and 55 minutes past each hour (UTC) | GitHub starts the run, 5 minutes before a quarter hour |
-| Start | Restore the candle files from the Actions cache, read the log branch into a fresh database |
-| Quarter hour + 3 s | `update.py --once --wait-max 420` waits for the candle to open, then runs one cycle (about 10 s; the daily check a few minutes) |
-| After the cycle | `record.py export` writes the day files; one commit to the log branch |
-| Then | Job `publish` puts `web/` on Pages (runs on `main` only) |
+| Right after a cycle (a quarter hour + about 15 s) | The run starts its successor ("link") with `gh workflow run`, before it writes the log |
+| The next 11 minutes | The successor waits in its first job `gate`. The Actions tab shows it as **Waiting**: an environment wait timer holds it, no machine is used and nothing is billed |
+| About 11½ minutes after the start | Job `record` gets a machine, restores the candle files and reads the log branch (about 25 s) |
+| About 2 minutes before the quarter hour | `update.py --once --wait-max 480` waits for the candle to open |
+| Quarter hour + 3 s | One cycle (about 10 s; after a long pause it catches up, a few minutes) |
+| Then | It starts the next link, writes the day files, makes one commit to the log branch; job `publish` puts `web/` on Pages |
 
-Each run's summary (Actions tab, open the run) shows the cron slot it belongs to, when it
-really started, how long it waited, how long the cycle took and the export line. That is how
-to see how punctual GitHub is. The slot is taken from the cron line that started the run (one
-line per slot), so it is right for any delay under an hour; runs started by hand or by a push
-have no slot.
+The chain keeps itself on time. Each link waits for the quarter hour before it starts the next
+one, so a link that arrives early simply waits a little longer; a link that arrives after the
+quarter hour (at most 480 s after it) runs at once, and the next one is on time again. A row
+counts as on time when it is written within 120 s after its candle opened.
+
+Measured on 2026-12-17 in test runs. With a 12-minute timer the links reached the cycle step 39
+and 135 s before the quarter hour, and once 89 s after it (that link followed a run that had to
+catch up 3 hours of data, a 4-minute cycle); its rows were still on time (96 s after the open).
+Because a live run also publishes the page (about 20 s more before its successor may start), the
+timer is now 11 minutes: the links then reached the cycle step 141 s before the quarter hour and
+wrote their rows 7 s after the open; a link that followed a late start reached it 37 s after and
+wrote its rows 43 s after the open, and the next one was early again.
+
+Each run's summary (Actions tab, open the run) shows when the cycle step was reached and how
+far that was from the quarter hour, how long it waited, how long the cycle took, what it did
+about the next link and the export line. The run's title says who started it: `link after run
+N` (the chain), `started by hand` or `started by the watchdog`.
+
+## Waiting, environments and the watchdog
+
+- **Waiting** in the Actions tab is normal: that is the next link inside its 11-minute timer.
+  There is always one run either Waiting or In progress while the chain is alive.
+- **Environments** (Settings, Environments): `tick` (live, used by `main`) and `tick-test` (test
+  runs on other branches). Each has only a wait timer of 11 minutes; no secrets, no reviewers.
+  The timer is the pause between two cycles: change it there, not in the workflow. One minute
+  less makes each link arrive a minute earlier; keep it between 10 and 12. The workflow uses
+  them with `deployment: false`, so they create no deployment records (checked: none).
+- **candle-watchdog** (`.github/workflows/candle-watchdog.yml`, logic in
+  `.github/scripts/candle_watchdog.py`) runs at minute 37 of every hour and takes a few seconds.
+  If `candle-cloud` is enabled but has no run that is Queued, Waiting or In progress, and its
+  newest run is more than 20 minutes old, it starts one. It is the only thing left that uses
+  GitHub's schedule: when that schedule works, a broken chain comes back within the hour; when
+  it does not, press Run workflow once (below).
+
+## Start, stop, come back
+
+Start (also after a break): Actions tab, `candle-cloud`, Run workflow, branch `main`, leave the
+fields empty, Run. That run records at once (or waits for the quarter hour when it is less than
+8 minutes away) and starts the chain. Pressing it while the chain runs does no harm: there is
+never more than one chain, because a run does not start a successor when one is already
+waiting, and GitHub keeps at most one running and one queued run.
+
+Stop: Actions tab, `candle-cloud`, `...`, Disable workflow (or `gh workflow disable
+candle-cloud`). A link that is already Waiting is not stopped by this: when its timer ends it
+still runs one cycle and publishes, then sees that the workflow is disabled and starts no
+successor. So up to about 15 minutes after Disable, one more run may appear and finish. To stop
+that one too, open it and Cancel run while it is still Waiting. Cancelling a run alone, without
+Disable, does not reliably stop the chain (a run that is already recording still starts its
+successor), so always Disable.
+
+Start again after a stop: Enable workflow, then Run workflow once. Enable alone does not start
+anything (except the watchdog, within the hour, when GitHub's schedule works). Nothing is lost;
+the log just has a gap for the time it was off.
+
+A run on any branch other than `main` (Run workflow on another branch) is a test: it writes
+`cloud-data-test`, uses `tick-test`, publishes nothing, and it chains only as many times as its
+`links` field says (empty = once, no chain). `fail = yes` makes its cycle fail on purpose.
 
 ## The log
 
@@ -32,34 +91,15 @@ the close; nothing is filled in for times the workflow did not run. `record.py e
 to write (and the run stops before committing) if a row would be lost or changed. The cloud log
 started empty; it does not contain the laptop's rows. Do not edit the branch by hand.
 
-## Stop and start
-
-Stop: Actions tab, `candle-cloud`, `...`, Disable workflow. Or `gh workflow disable candle-cloud`.
-Start again: Enable workflow there, or `gh workflow enable candle-cloud`. Nothing is lost;
-the log just has a gap for the time it was off.
-
-A run on any branch other than `main` (Run workflow on another branch) is a test: it writes
-`cloud-data-test`, waits up to 600 s and publishes nothing.
-
 ## Cost and limits
 
 - Free while the repository is public. Everything in it can be read by anyone: the code, the
   log and the page.
-- About 96 runs a day, each a few minutes, mostly waiting for the quarter hour.
-- GitHub can start a run late or skip one, most often at the top of the hour. A run that starts
-  after the quarter hour runs at once; if that is more than about 6½ minutes after its cron
-  time (the steps before the cycle take about half a minute), its rows are more than 120 s
-  after the open and count as late. A skipped run leaves those candles
-  missing. Neither is ever made to look on time.
-- GitHub switches schedules off after 60 days without activity in a public repository (whether
-  the workflow's own log commits count is not documented). Once off, Enable workflow starts it again.
-
-## Changing the lead time
-
-Both numbers are in `candle-cloud.yml`. The four cron lines (`10 * * * *`, `25 * * * *`,
-`40 * * * *`, `55 * * * *`) set when GitHub is asked to start (now 5 minutes before the
-quarter hour); change all four, and keep one minute per line, because the summary reads the
-slot from the line that started the run. `WAIT_MAX` (live 420 s) is how far ahead a run still
-waits for the next quarter hour instead of running at once; keep it about 2 minutes above the
-lead time. For 3 minutes: cron lines `12`, `27`, `42`, `57` (`12 * * * *` and so on) and
-`WAIT_MAX` 300. A longer lead catches more late starts; it only costs waiting time.
+- About 96 runs a day, each about three minutes on a machine (the 11 minutes of Waiting
+  cost nothing), plus 24 watchdog runs of a few seconds.
+- If GitHub is slow to hand out a machine, a link can be late; up to about 100 s after the
+  quarter hour still gives rows on time, later ones count as late and are never made to look on
+  time. If GitHub has an outage the chain can break; the watchdog or one press of Run workflow
+  brings it back.
+- GitHub switches schedules off after 60 days without activity in a public repository. That
+  only affects the watchdog; the chain itself does not use a schedule.

@@ -65,6 +65,18 @@ keeps is a separate one (branch `cloud-data`); neither is copied into the other.
 Tests: `python -m pytest` in `candle-stats` (the comparison with `core.js` needs node and
 `data/`). On 2026-12-17 all 117 pass in about a minute.
 
+Page checks: `tools/page_checks.js` loads `web/index.html` in headless Chrome, one fresh load per
+check, and checks the page's layout, wording, keyboard and phone behaviour, also with older or
+missing data files (copies in `%TEMP%\candle-page-checks`; it never writes into `web/`). It needs
+the four generated data files in `web/` (or `--data` pointing at a folder that has them) and the
+same playwright-core as the guide pictures (see below); no server is needed:
+
+    set NODE_PATH=%TEMP%\pw\node_modules
+    node tools\page_checks.js --web web
+
+It prints one PASS or FAIL line per check and ends with `TOTAL pass=N fail=N` (67 checks, a few
+minutes; exit code 1 when one fails). `--only M07,G` runs some of them.
+
 ## Trading sessions
 
 Asia is Tokyo's open to Hong Kong's close (00:00-08:00 UTC), Europe is London 8:00-16:30,

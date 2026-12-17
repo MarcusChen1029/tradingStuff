@@ -3,8 +3,9 @@
 python candle_watchdog.py --repo OWNER/NAME --ref main [--dry-run]
 
 - candle-cloud not active (Disable workflow was pressed): do nothing.
-- a run of candle-cloud on the ref is queued, pending, waiting, requested or in progress: the chain
-  is alive, do nothing.
+- a run of candle-cloud on the ref is in progress, or queued, pending, waiting or requested and
+  created less than 30 minutes ago: the chain is alive, do nothing. (A run that has not started
+  after 30 minutes is stuck and does not count; the chain's own runs ignore it in the same way.)
 - otherwise, if the newest run on the ref was created more than 20 minutes ago (or there is none):
   start one run (no wait input, so it records at once and starts the chain again).
 --dry-run says what it would do and starts nothing. Needs `gh` signed in (GH_TOKEN on Actions).
@@ -15,28 +16,40 @@ import datetime as dt
 import json
 import subprocess
 import sys
+import time
 
 WORKFLOW = "candle-cloud.yml"
-ALIVE = {"queued", "pending", "waiting", "requested", "in_progress"}
+NOT_STARTED = {"queued", "pending", "waiting", "requested"}
+STUCK = 30 * 60                       # seconds after which a run that has not started counts as stuck
 QUIET = 20 * 60                       # seconds since the newest run before the chain counts as broken
 
 
 def gh_json(*args):
-    out = subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True, encoding="utf-8")
-    return json.loads(out.stdout)
+    for i in range(3):                # one passing API error must not skip the check
+        out = subprocess.run(["gh", "api", *args], capture_output=True, text=True, encoding="utf-8")
+        if out.returncode == 0:
+            return json.loads(out.stdout)
+        if i < 2:
+            time.sleep(10)
+    out.check_returncode()
+
+
+def age_s(run, now):
+    return (now - dt.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))).total_seconds()
 
 
 def decide(state, runs, now):
     """(start?, reason) from the workflow state, the newest runs on the ref (API order) and now (aware UTC)."""
     if state != "active":
         return False, f"candle-cloud is {state}: nothing to do"
-    alive = [r for r in runs if r["status"] in ALIVE]
+    alive = [r for r in runs if r["status"] == "in_progress"
+             or (r["status"] in NOT_STARTED and age_s(r, now) < STUCK)]
     if alive:
         return False, "chain alive: " + ", ".join(f"run {r['id']} {r['status']}" for r in alive)
     if not runs:
         return True, "no run on this ref at all"
     newest = max(runs, key=lambda r: r["created_at"])
-    age = (now - dt.datetime.fromisoformat(newest["created_at"].replace("Z", "+00:00"))).total_seconds()
+    age = age_s(newest, now)
     if age <= QUIET:
         return False, f"no run alive, but the newest (run {newest['id']}, {newest['conclusion']}) is only {age:.0f} s old"
     return True, f"no run alive and the newest (run {newest['id']}, {newest['conclusion']}) is {age:.0f} s old"

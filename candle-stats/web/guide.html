@@ -36,7 +36,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <div class="top"><div class="in"><strong>使用說明</strong><a href="index.html">回到 K 線機率</a></div></div>
 <div class="in page"><nav class="toc" aria-label="目錄"><a href="#what">這個網頁是什麼</a><a href="#live">1 即時</a><a href="#check">2 驗證</a><a href="#strategy">3 策略</a><a href="#stats">4 統計</a><a href="#data">5 資料</a><a href="#three">一格的三個數字</a><a href="#marks">兩種標記</a><a href="#words">名詞和摺起來的區塊</a><a href="#cloud">雲端版</a><a href="#start">在自己的電腦上開</a><a href="#help">遇到問題怎麼辦</a></nav>
 <main><h1>怎麼看 K 線機率</h1>
-<p class="note">圖上的橘色編號，對應圖下面的步驟。圖裡的數字只是例子，頁面上的數字每 15 分鐘左右就會重算，你看到的會不同。在手機上，點一下圖片就能看原來的大小。</p>
+<p class="note">圖上的橘色編號，對應圖下面的步驟。圖裡的數字只是例子，頁面上的數字每 15 分鐘左右就會重算，你看到的會不同。圖是電腦畫面，在手機上字很小：點一下圖片會開原圖，可以放大、左右移動來看，看完按瀏覽器的「返回」回到這裡。</p>
 
 <section id="what"><h2>這個網頁是什麼，不是什麼</h2>
 <p>先說兩個詞。<b>K 線</b>是把一段時間（例如 15 分鐘）的價格畫成一根：記下這段時間開始和結束的價格，以及中間最高和最低的價格。</p>
@@ -53,34 +53,34 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 
 <section id="live"><h2>1 即時：下一根 K 線，收綠還是收紅？</h2><p class="note"><a href="index.html#live">在頁面上打開「1 即時」</a></p>
 <p>打開頁面先看到的就是這一頁。最上面三個區塊回答三件事：這個網頁在做什麼、現在看哪裡、可以信多少。</p>
-<figure><a href="guide/live-top.png"><img src="guide/live-top.png" width="1440" height="463" alt="即時頁最上面的三個區塊" loading="lazy"></a></figure>
+<figure><a href="guide/live-top.png"><img src="guide/live-top.png" width="1440" height="483" alt="即時頁最上面的三個區塊" loading="lazy"></a></figure>
 <ol class="n">
 <li><b>這個網頁在做什麼</b>：三句話的說明。右上角寫你看過五頁裡的幾頁。</li>
-<li><b>現在看這裡</b>：通過驗證的兩格（比特幣 15 分和 1 小時）各一列。每列寫這根開盤時的預測、下一根的暫估，以及現在有沒有訊號、為什麼。</li>
-<li><b>狀態列</b>：寫著<q>報價即時推送中</q>，代表價格是即時的；後面寫統計算到幾點。點<q>多久更新一次？</q>會跳到說明。</li>
+<li><b>現在看這裡</b>：通過驗證的兩格（比特幣 15 分和 1 小時）各一列。每列寫這根開盤時的預測、下一根暫估（都是收綠的機率），以及現在有沒有訊號、為什麼。通過驗證還不等於訊號：還要離 50% 至少 5 個百分點。</li>
+<li><b>狀態列</b>：寫著<q>報價即時推送中</q>，代表價格是即時的；後面寫統計算到幾點。點<q>多久更新一次？</q>會跳到「5 資料」的更新說明。</li>
 <li><b>可以信多少</b>：哪些數字通過驗證、猜對的比例、回測的結果。最下面三個連結，各通往一個細節。</li>
-<li><b>今天的時段</b>：<q>今天的時段（台灣時間）；直線是現在。</q>一天依各地股市的開盤時間分成幾段，叫做<b>時段</b>。</li></ol>
+<li><b>今天的時段</b>：<q>今天的時段（台灣時間）；直線是現在。</q>一天依各地股市的開盤時間分成七段，叫做<b>時段</b>：亞洲盤、亞歐重疊、歐洲盤、歐美重疊、紐約盤、盤後、週末。時段列上的「歐美」就是歐美重疊、「亞歐」是亞歐重疊（太窄時不寫字），週末只在週六、週日出現。「可以信多少」寫的是其中通過驗證的時段，並寫出哪幾段沒有通過。</li></ol>
 <p>往下是整張表：10 個標的，每個 4 種<b>時間軸</b>（一根 K 代表 15 分、1 小時、4 小時或一天），一共 40 格。</p>
-<figure><a href="guide/live-board.png"><img src="guide/live-board.png" width="853" height="959" alt="即時頁的 40 格表" loading="lazy"></a></figure>
+<figure><a href="guide/live-board.png"><img src="guide/live-board.png" width="853" height="979" alt="即時頁的 40 格表" loading="lazy"></a></figure>
 <ol class="n">
 <li><b>下一根／這根</b>：預設看下一根。<q>標題右邊的按鈕可以換成看「這根」。</q></li>
 <li><b>怎麼分辨數字</b>：<q>粗體加方塊：通過驗證</q>，<q>灰字：只是歷史</q>，<q>色塊：訊號</q>。帶「暫」字的，收盤前還會變。這幾種標記在<a href="#marks">兩種標記</a>有完整說明。</li>
 <li><b>大字</b>：<q>每格的大字是下一根收綠的機率；小字（前面寫「開盤」，手機上是「開」）是這根開盤時算好的預測。</q></li>
 <li><b>小字「開盤」</b>：這根開盤時就算好的預測，整根不變。</li>
 <li><b>細條</b>：<q>底下的細條越長，離 50% 越遠。</q></li>
-<li><b>沒有數字或寫著原因的格子</b>：例如「休市」是這個市場現在沒開。點那一格，右邊（手機上是表格下面）會說明。</li>
+<li><b>沒有數字或寫著原因的格子</b>：例如「休市」是這個市場現在沒開，那一格的大字是開盤後第一根的機率。點那一格，右邊（手機上是表格下面）會說明。</li>
 <li><b>兩個摺起來的區塊</b>：更細的讀法，和進階的「換一段期間來算」。預設的「全部」就好，不用改。</li></ol>
-<p>點表上任何一格，旁邊會出現那一格的三個數字，見<a href="#three">一格的三個數字</a>。再往下有一個摺起來的區塊「和現在一樣的情況，過去怎麼走」，它<q>只是歷史</q>。</p>
+<p>表的旁邊一打開就是比特幣 1 小時的三個數字；點表上任何一格，就換成那一格的，見<a href="#three">一格的三個數字</a>。再往下有一個摺起來的區塊「和現在一樣的情況，過去怎麼走」，它<q>只是歷史</q>。</p>
 <h3>在手機上</h3>
 <p>手機的第一個畫面是這樣：</p>
 <figure><a href="guide/phone-first.png"><img src="guide/phone-first.png" width="390" height="844" alt="手機上的第一個畫面" loading="lazy"></a></figure>
 <ol class="n">
-<li><b>五個分頁</b>：1 到 5，可以左右滑。打開過的分頁後面會打勾。</li>
+<li><b>五個分頁</b>：1 到 5，畫面更窄時可以左右滑。打開過的分頁後面會打勾。右上角的「說明」就是這份說明。</li>
 <li><b>這個網頁在做什麼</b>：點標題可以收起來，右邊寫看過幾頁。</li>
 <li><b>可以信多少</b>：只在手機這種窄畫面出現的一句話，一眼就知道哪些數字通過驗證。</li>
 <li><b>從哪裡開始</b>：第一次來時寫<q>第一次來？照最上面 1 到 5 的順序看，每一頁最下面有「下一步」。</q></li></ol>
 <p>往下滑就是同一張 40 格的表，只是字比較小：</p>
-<figure><a href="guide/phone-board.png"><img src="guide/phone-board.png" width="378" height="1080" alt="手機上的 40 格表" loading="lazy"></a></figure>
+<figure><a href="guide/phone-board.png"><img src="guide/phone-board.png" width="378" height="1100" alt="手機上的 40 格表" loading="lazy"></a></figure>
 <ol class="n">
 <li><b>下一根／這根</b>的切換。</li>
 <li><b>一格</b>：上面是下一根，下面的「開」是這根開盤時的預測。點一格，三個數字會出現在表格下面。</li>
@@ -100,11 +100,11 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <li><b>驗證</b>：這個時段有沒有通過。沒有通過的時段，即時頁上的數字只是歷史。</li>
 <li><b>訊號：說 → 實際</b>：箭頭左邊是模型說的機率，右邊是實際猜對的比例。</li>
 <li><b>最近 90 天</b>：只看最近 90 天有沒有變差。這一列沒達標，不會取消「通過驗證」。</li></ol>
-<figure><a href="guide/check-record.png"><img src="guide/check-record.png" width="1440" height="657" alt="驗證頁的實際紀錄" loading="lazy"></a></figure>
+<figure><a href="guide/check-record.png"><img src="guide/check-record.png" width="1440" height="653" alt="驗證頁的實際紀錄" loading="lazy"></a></figure>
 <ol class="n">
 <li><b>到目前為止的紀錄</b>：一共對完幾筆、猜對幾筆。</li>
 <li><b>最後寫入的時間</b>，和晚記下的筆數（晚記的分開算）。</li>
-<li><b>兩個選單</b>：<q>下面兩張圖和兩張表只看：</q>選定的標的和時間軸。</li>
+<li><b>兩個選單</b>：<q>下面兩張圖和兩張表只看：</q>選定的標的和時間軸。兩張圖上面先提醒：<q>先看筆數，再比兩張圖的高低。</q></li>
 <li><b>通過驗證的預測</b>，依時段：圓點是猜對的比例，橫線是可能的範圍，直線是照當時的機率應該猜對多少。</li>
 <li><b>只是歷史的數字</b>，同樣畫法，拿來對照。</li>
 <li><b>兩個摺起來的表</b>：各時間軸的合計，和最近的預測。</li></ol>
@@ -118,9 +118,9 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <li><b>結論</b>：一句話。寫這份說明時，它的結尾是<q>沒有一組賺錢</q>。</li>
 <li><b><q>為什麼不賺？</q></b>四句話：每根 K 動得很少、手續費多少、要猜對幾成才打平、最好的一組結果如何。</li>
 <li><b>範圍</b>：回測只用比特幣；<q>下面摺起來的三塊是 10 個標的的歷史統計</q>。</li></ol>
-<figure><a href="guide/strategy-rows.png"><img src="guide/strategy-rows.png" width="1440" height="1256" alt="策略頁的回測表" loading="lazy"></a></figure>
+<figure><a href="guide/strategy-rows.png"><img src="guide/strategy-rows.png" width="1440" height="1316" alt="策略頁的回測表" loading="lazy"></a></figure>
 <ol class="n">
-<li><b>手續費要多準才打平？</b>每根 K 平均走多少，和每種下單方式要猜對幾成才打平。拿它和右邊「訊號猜對」比。</li>
+<li><b>手續費要多準才打平？</b>每根 K 平均走多少，和每種下單方式要猜對幾成才打平。拿它和右邊「訊號猜對」比。表下面第一段說明：訊號猜對就算高過最便宜的「掛單進出」，為什麼還是不賺。</li>
 <li><b>15 分 K／1 小時 K</b>：下面的表換時間軸。</li>
 <li><b>每種用法一列</b>：<q>看「扣費後」那一欄，負數就是賠錢</q>。<q>點一列看規則和細節。</q></li>
 <li><b>右邊的細節</b>：點的那一列的規則，和它全部期間、最近 90 天的數字。</li></ol>
@@ -130,7 +130,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <p>這一頁讓你自己查：某種情況之後，下一根怎麼走。頁面開頭就說：<q>這一頁全部只是歷史：把過去的 K 線數一數，沒有驗證過能預測下一根。</q></p>
 <figure><a href="guide/stats-top.png"><img src="guide/stats-top.png" width="1440" height="350" alt="統計頁的選單和說明" loading="lazy"></a></figure>
 <ol class="n">
-<li><b>四個選單</b>：標的、時段、時間軸、期間。它們決定要數哪些 K 線。這排選單只在這一頁出現。</li>
+<li><b>四個選單</b>：標的、時段、時間軸、期間。它們決定要數哪些 K 線。這排選單只在這一頁出現；改過之後會多一個「回到預設」按鈕，一按就改回原樣。</li>
 <li><b>你現在看的是</b>：一句話寫出目前的選擇，和這些 K 線平常收綠的比例。</li>
 <li><b>怎麼讀</b>：這一頁所有表格的讀法。重點是<q>這是歷史上的差別，不是訊號。</q></li>
 <li><b>五種看法</b>：連續、型態、跨時間軸、時段、這根。點一個就換。</li></ol>
@@ -151,18 +151,18 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <p><q>這一頁回答三件事：多久更新一次、每個詞的意思、資料從哪裡來。</q></p>
 <figure><a href="guide/data-top.png"><img src="guide/data-top.png" width="948" height="522" alt="資料頁的更新說明和名詞" loading="lazy"></a></figure>
 <ol class="n">
-<li><b>多久更新一次？停了會怎樣？</b>價格隨時在動，統計大約每 15 分鐘重算一次。停了的時候頁面會寫什麼，也在這裡。</li>
+<li><b>多久更新一次？停了會怎樣？</b>價格隨時在動，統計大約每 15 分鐘重算一次，模型和驗證每天重算一次。停了的時候頁面會寫什麼，也在這裡。</li>
 <li><b>這頁用的詞</b>：頁面上每一個有虛線的詞都在這裡。<q>右上角的「名詞」隨時可以回到這裡</q>。</li>
 <li><b>一個詞一行</b>：左邊是詞，右邊是一兩句白話的解釋。</li></ol>
 <p>再往下是每個標的有多少天的資料，和資料從哪裡來。最後的連結回到 1 即時。</p></section>
 
 <section id="three"><h2>一格的三個數字</h2>
 <p>在 1 即時點任何一格，旁邊會出現這一格的三個數字。它們回答三個不同的問題，<q>三個數字回答三個不同的問題，所以不一樣是正常的。</q></p>
-<figure><a href="guide/live-detail.png"><img src="guide/live-detail.png" width="615" height="959" alt="一格的三個數字" loading="lazy"></a></figure>
+<figure><a href="guide/live-detail.png"><img src="guide/live-detail.png" width="615" height="979" alt="一格的三個數字" loading="lazy"></a></figure>
 <ol class="n">
 <li><b>這裡會換成你點的那一格</b>。三個數字照時間先後排：<q>依時間先後：① 這根開盤時 ② 現在 ③ 這根收盤後</q>。</li>
 <li><b>① 這根開盤預測</b>：<q>這根開盤時算好的機率，整根不變。</q>「2 驗證」的實際紀錄記的就是它。</li>
-<li><b>② 這根現在</b>：<q>照這根已經走的幅度，過去同樣情況最後收綠的比例。</q>它永遠只是歷史。快收盤時常常離 50% 很遠，因為價格已經走了一段，不代表模型改變看法。</li>
+<li><b>② 這根現在</b>（頁面上標著「不是預測」）：<q>照這根已經走的幅度，過去同樣情況最後收綠的比例。</q>它永遠只是歷史，不要拿來和 ① ③ 比大小。快收盤時常常離 50% 很遠，因為價格已經走了一段，不代表模型改變看法。</li>
 <li><b>③ 下一根暫估</b>：<q>把這根當成現在就收盤，下一根收綠的機率。</q>價格一動就變，這根收盤時才定案，變成下一根的開盤預測。</li>
 <li><b>最近的 K 線</b>：橫線是現在的價格。</li></ol></section>
 
@@ -185,7 +185,7 @@ dt{font-weight:600;margin-top:16px}dd{margin:2px 0 0;color:var(--soft)}:focus-vi
 <ol class="n">
 <li><b>有虛線的字</b>：點一下（電腦上也可以用鍵盤選到它再按 Enter）。</li>
 <li><b>解釋</b>：在手機上出現在畫面最下面，在電腦上出現在字的旁邊。按「關閉」、再點一次那個字、或按 Esc 就收起來；「全部名詞」通往 5 資料的名詞表。</li></ol>
-<p>所有的詞，都在 5 資料的「這頁用的詞」。頁面右上角的「名詞」隨時可以跳過去，旁邊的「使用說明」就是這份說明。</p></section>
+<p>所有的詞，都在 5 資料的「這頁用的詞」。頁面右上角的「名詞」隨時可以跳過去，旁邊的「使用說明」（手機上是「說明」）就是這份說明。</p></section>
 
 <section id="cloud"><h2>不開電腦也能看：雲端版</h2>
 <p>同一個頁面也放在網路上：<a href="https://marcuschen1029.github.io/tradingStuff/">marcuschen1029.github.io/tradingStuff</a>。手機和別台電腦都能開，不需要 <code>start.bat</code>。</p>

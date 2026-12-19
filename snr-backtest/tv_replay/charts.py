@@ -91,7 +91,7 @@ def load_orders():
         trades.append(dict(n=int(c[0]), day=day, side="long" if c[2] == "多" else "short",
                            at=at_time(day, c[3]), entry=float(NUM.search(c[4]).group()),
                            stop=float(NUM.search(c[5]).group()), tp=float(NUM.search(c[6]).group()),
-                           letter=letter,
+                           cells=c[4:7], letter=letter, reason=c[8], result=c[9],
                            r=float(r.group(1).replace("−", "-")) if r else None))
     for c in table_rows(text, "## 沒成交的掛單", "## 每日小計"):
         if not re.match(r"\d+/\d+", c[0]):
@@ -100,7 +100,7 @@ def load_orders():
         letter = re.search(r"[A-Z]+", c[6])
         pending.append(dict(day=day, side="long" if c[1] == "多" else "short", at=at_time(day, c[2]),
                             entry=float(NUM.search(c[3]).group()),
-                            letter=letter.group() if letter else "?", result=c[8]))
+                            cells=c[3:6], letter=letter.group() if letter else "?", reason=c[7], result=c[8]))
     return trades, pending
 
 

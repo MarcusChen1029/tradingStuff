@@ -3,8 +3,11 @@
 A filled trade is a position box (target zone and stop zone) from its fill to
 the exit that sim.py reports, with a dashed entry line from the order time to
 the fill. An order that never filled is a grey dashed line at its entry price
-until it was replaced or cancelled at a check. sim.py's R is compared with the
-R written in LOG.md, and the totals are printed.
+until it was replaced or cancelled. A check (London 15:45; New York 21:15, or
+22:15 from 11/02) cancels every waiting order at that close, so its line stops
+at the check line; an order put back at the same price shows again from the
+first bar it could fill in. sim.py's R is compared with the R written in
+LOG.md, and the totals are printed.
 
 Usage:  python charts.py        (writes charts/YYYY-MM-DD.png)
 """
@@ -28,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 YEAR = 2026
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 GOOD, BAD = "#0aac23", "#dc3c3d"
+LABEL_BOX = dict(facecolor="#ffffff", alpha=0.8, edgecolor="none", pad=1.0)  # keeps labels readable over candles
 NUM = re.compile(r"-?\d+(?:\.\d+)?")
 STAMP = re.compile(r"(\d\d/\d\d \d\d:\d\d)")
 
@@ -82,17 +86,18 @@ def load_orders():
             continue
         day = day_of(c[1])
         r = re.search(r"\*\*([−+-]?\d+\.\d+)R\*\*", c[9])
-        letter = re.search(r"代號 ([A-Z]+)", c[8])
+        # trades 7-13 name their TradingView box ("方塊 M"), later ones a letter ("代號 R"); the last one counts
+        letter = (re.findall(r"(?:代號|方塊)\s*([A-Z]+)", c[8] + " " + c[9]) or ["?"])[-1]
         trades.append(dict(n=int(c[0]), day=day, side="long" if c[2] == "多" else "short",
                            at=at_time(day, c[3]), entry=float(NUM.search(c[4]).group()),
                            stop=float(NUM.search(c[5]).group()), tp=float(NUM.search(c[6]).group()),
-                           letter=letter.group(1) if letter else "?",
+                           letter=letter,
                            r=float(r.group(1).replace("−", "-")) if r else None))
     for c in table_rows(text, "## 沒成交的掛單", "## 每日小計"):
         if not re.match(r"\d+/\d+", c[0]):
             continue
         day = day_of(c[0])
-        letter = re.match(r"[A-Z]+", c[6])
+        letter = re.search(r"[A-Z]+", c[6])
         pending.append(dict(day=day, side="long" if c[1] == "多" else "short", at=at_time(day, c[2]),
                             entry=float(NUM.search(c[3]).group()),
                             letter=letter.group() if letter else "?", result=c[8]))
@@ -120,6 +125,44 @@ def checks(day):
     return [("倫敦檢查", day.replace(hour=15, minute=45)), ("紐約檢查", day.replace(hour=ny[0], minute=ny[1]))]
 
 
+def live_spans(at, until, day, put_back):
+    """The stretches in which an order waited: from `at` until `until`, cut at each check it spans.
+
+    A check cancels a waiting order at the close of its bar. An order put back
+    at the same price waits again from two bars later, the bar after the next
+    close. Returns (start, end, cut_by_check) triples.
+    """
+    spans, s = [], at
+    for _, ct in checks(day):
+        if s <= ct < until:
+            spans.append((s, ct, True))
+            if not put_back:
+                return spans
+            s = ct + timedelta(minutes=30)
+    if s < until:
+        spans.append((s, until, False))
+    return spans
+
+
+TRIES = ((3, "bottom"), (-3, "top"), (15, "bottom"), (-15, "top"), (27, "bottom"), (-27, "top"))
+
+
+def place_label(ax, renderer, taken, x, y, text, color, size):
+    """Write a label just above its price; one that would cover an earlier label goes below, then further out."""
+    for dy, va in TRIES:
+        a = ax.annotate(text, (x, y), xytext=(0, dy), textcoords="offset points", ha="left", va=va,
+                        fontsize=size, color=color, zorder=6, bbox=LABEL_BOX)
+        box = a.get_window_extent(renderer).padded(2)
+        if not any(box.overlaps(b) for b in taken):
+            break
+        a.remove()
+    else:  # no free place: keep the first one
+        a = ax.annotate(text, (x, y), xytext=(0, TRIES[0][0]), textcoords="offset points", ha="left",
+                        va=TRIES[0][1], fontsize=size, color=color, zorder=6, bbox=LABEL_BOX)
+        box = a.get_window_extent(renderer).padded(2)
+    taken.append(box)
+
+
 def draw_day(day, bars, trades, pending):
     start = day.replace(hour=6 if day < datetime(YEAR, 11, 2) else 7)
     end = day.replace(hour=23, minute=45)
@@ -128,8 +171,13 @@ def draw_day(day, bars, trades, pending):
         return None
     times = [b[0] for b in rows]
 
-    def xi(t):
-        return min(max(bisect.bisect_left(times, t), 0), len(times) - 1)
+    def left(t):
+        """x of the left edge of the bar that opens at t (the chart's right end when t is past the last bar)."""
+        return bisect.bisect_left(times, t) - 0.5
+
+    def dashes(y, spans, color):
+        for s, e, cut in spans:  # a span cut by a check runs to the check line, the close of that bar
+            ax.hlines(y, left(s), left(e) + 1 if cut else left(e), color=color, lw=1.2, ls=(0, (4, 3)), zorder=4)
 
     fig, ax = plt.subplots(figsize=(14, 6.2), dpi=110)
     fig.patch.set_facecolor("#ffffff")
@@ -138,46 +186,40 @@ def draw_day(day, bars, trades, pending):
         ax.add_patch(Rectangle((i - 0.32, min(o, c)), 0.64, max(abs(c - o), 0.05),
                                facecolor="#ffffff" if c >= o else INK2, edgecolor=INK2, lw=0.8, zorder=3))
 
+    labels = []  # (x, price, text, colour, size): placed once the layout is final, so they can dodge each other
     day_r = 0.0
     for t in trades:
         fill, exit_, r = t["sim"]
         if fill is None:
             continue
-        x0, x1 = xi(fill) - 0.5, xi(exit_) + 0.5
+        x0, x1 = left(fill), left(exit_) + 1
         ax.add_patch(Rectangle((x0, min(t["entry"], t["tp"])), x1 - x0, abs(t["tp"] - t["entry"]),
                                facecolor=GOOD, alpha=0.14, edgecolor=GOOD, lw=1, zorder=1))
         ax.add_patch(Rectangle((x0, min(t["entry"], t["stop"])), x1 - x0, abs(t["stop"] - t["entry"]),
                                facecolor=BAD, alpha=0.14, edgecolor=BAD, lw=1, zorder=1))
-        ax.hlines(t["entry"], xi(t["at"]) - 0.5, x0, color=INK, lw=1.2, ls=(0, (4, 3)), zorder=4)
+        dashes(t["entry"], live_spans(t["at"], fill, day, put_back=True), INK)
         ax.hlines(t["entry"], x0, x1, color=INK, lw=1.2, zorder=4)
         top = max(t["entry"], t["tp"], t["stop"])
         side = "多" if t["side"] == "long" else "空"
         rr = t["r"] if t["r"] is not None else r
-        ax.text(x0, top, f" #{t['n']} {t['letter']} {side} {rr:+.2f}R".replace("-", "−"),
-                va="bottom", ha="left", fontsize=9.5, color=INK, zorder=6)
+        labels.append((x0, top, f" #{t['n']} {t['letter']} {side} {rr:+.2f}R".replace("-", "−"), INK, 9.5))
         day_r += rr
 
     order_times = sorted([t["at"] for t in trades] + [p["at"] for p in pending])
     for p in pending:
         later = [t for t in order_times if t > p["at"]]
-        stop_at = later[0] if later else end + timedelta(minutes=15)
-        if "撤單" in p["result"] and "同一個價位重掛" not in p["result"]:
-            for _, ct in checks(day):
-                if p["at"] <= ct < stop_at:
-                    stop_at = ct
-                    break
-        x0, x1 = xi(p["at"]) - 0.5, (xi(stop_at) - 0.5) if stop_at <= end else len(rows) - 0.5
+        until = later[0] if later else end + timedelta(minutes=15)
         side = "多" if p["side"] == "long" else "空"
-        ax.hlines(p["entry"], x0, x1, color=INK2, lw=1.2, ls=(0, (4, 3)), zorder=4)
-        ax.text(x0, p["entry"], f" {p['letter']} {side}（沒成交）", va="bottom", ha="left",
-                fontsize=9, color=INK2, zorder=6)
+        dashes(p["entry"], live_spans(p["at"], until, day, put_back="重掛" in p["result"]), INK2)
+        labels.append((left(p["at"]), p["entry"], f" {p['letter']} {side}（沒成交）", INK2, 9))
 
+    fixed = []  # texts the order labels must not cover
     for label, ct in checks(day):
-        if start <= ct <= end:
-            x = xi(ct) + 0.5
+        if start <= ct <= times[-1]:  # a day read only to 14:00 (11/04) has no check on its chart
+            x = left(ct) + 1
             ax.axvline(x, color=AXIS, lw=1, zorder=0)
-            ax.text(x, 1.0, f" {label}", transform=ax.get_xaxis_transform(), va="top", ha="left",
-                    fontsize=8.5, color=INK2)
+            fixed.append(ax.text(x, 1.0, f" {label}", transform=ax.get_xaxis_transform(), va="top", ha="left",
+                                 fontsize=8.5, color=INK2))
 
     ticks = [i for i, t in enumerate(times) if t.minute == 0 and t.hour % 2 == 0]
     ax.set_xticks(ticks, [f"{times[i]:%H:%M}" for i in ticks])
@@ -191,8 +233,8 @@ def draw_day(day, bars, trades, pending):
         ax.spines[s].set_color(AXIS)
     ax.tick_params(colors=INK2, labelsize=9)
     if times[-1] < end:
-        ax.text(1.0, 0.02, f"{times[-1] + timedelta(minutes=15):%H:%M} 之後這天只讀了 1 小時 K，沒有畫",
-                transform=ax.transAxes, ha="right", va="bottom", fontsize=9, color=INK2)
+        fixed.append(ax.text(1.0, 0.02, f"{times[-1] + timedelta(minutes=15):%H:%M} 之後這天只讀了 1 小時 K，沒有畫",
+                             transform=ax.transAxes, ha="right", va="bottom", fontsize=9, color=INK2))
 
     filled = [t for t in trades if t["sim"][0] is not None]
     week = "一二三四五六日"[day.weekday()]
@@ -204,9 +246,14 @@ def draw_day(day, bars, trades, pending):
                Patch(facecolor=BAD, alpha=0.3, edgecolor=BAD, label="停損區"),
                Line2D([], [], color=INK, lw=1.2, ls=(0, (4, 3)), label="掛單到成交"),
                Line2D([], [], color=INK2, lw=1.2, ls=(0, (4, 3)), label="沒成交的掛單")]
-    ax.legend(handles=handles, loc="upper right", bbox_to_anchor=(1.0, 1.1), ncol=4, frameon=False,
-              fontsize=9, labelcolor=INK2)
+    fixed.append(ax.legend(handles=handles, loc="upper right", bbox_to_anchor=(1.0, 1.1), ncol=4, frameon=False,
+                           fontsize=9, labelcolor=INK2))
     fig.tight_layout()
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    taken = [a.get_window_extent(renderer).padded(2) for a in fixed]
+    for label in labels:
+        place_label(ax, renderer, taken, *label)
     out = HERE / "charts" / f"{day:%Y-%m-%d}.png"
     out.parent.mkdir(exist_ok=True)
     fig.savefig(out, facecolor="#ffffff")

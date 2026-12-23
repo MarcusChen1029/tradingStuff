@@ -21,6 +21,8 @@ NY = ZoneInfo("America/New_York")
 MIN = 60_000
 POINT = {"EURUSD": 1e5, "XAUUSD": 1e3}
 TICK_MINUTES = 30
+EPS = 1e-9                                                   # a quote exactly at the order price counts as touched
+WIDER = np.array([0, EPS, -EPS, 0])                          # the same for candles: open, high, low, close
 SIZES = (0.5, 1, 2)
 # way of filling: (delay of market and stop orders in ms, None = filled at the level; target may fill better than its price; cost of one leg, share of the price)
 MODES = {"gross": (None, False, 0.0), "spread": (0, False, 0.0), "best": (0, True, 0.0), "real": (250, False, 0.00005)}
@@ -70,7 +72,7 @@ def leg(q, i0, entry, side, s, n, delay, better=False):
     """One position held from tick i0 (i0 = len(ticks): from the first candle). Returns (R, 'stop' | 'target' | 'time')."""
     out = q.bid if side > 0 else q.ask                            # the side of the market where the position is closed
     move = side * (out[i0:] - entry)
-    i, j = (sim.first(m) if len(move) else 0 for m in (move <= -s, move >= n * s))
+    i, j = (sim.first(m) if len(move) else 0 for m in (move <= EPS - s, move >= n * s - EPS))
     if j < i:
         return float(move[j]) / s if better else float(n), "target"          # better: the quote that jumped over the target
     if i < len(move):
@@ -80,7 +82,7 @@ def leg(q, i0, entry, side, s, n, delay, better=False):
     c = q.cbid if side > 0 else q.cask
     if len(c) == 0:
         return float(move[-1]) / s, "time"
-    r, how, _ = sim.leg(*c.T, entry, side, s, n)
+    r, how, _ = sim.leg(*(c + WIDER).T, entry, side, s, n)
     return r, how
 
 
@@ -93,7 +95,7 @@ def hedge(q, s, n, delay, better=False):
 
 def breakout(q, s, n, delay, better=False):
     p = (q.bid[0] + q.ask[0]) / 2
-    up, down = sim.first(q.ask >= p + s), sim.first(q.bid <= p - s)
+    up, down = sim.first(q.ask >= p + s - EPS), sim.first(q.bid <= p - s + EPS)
     k, side = min(up, down), 1 if up <= down else -1
     if k < len(q.t):
         i = k if delay is None else q.at(q.t[k] + delay)
@@ -101,7 +103,7 @@ def breakout(q, s, n, delay, better=False):
         return leg(q, i, entry, side, s, n, delay, better)
     if len(q.cbid) == 0:
         return 0.0, "none"
-    up, down = sim.first(q.cask[:, 1] >= p + s), sim.first(q.cbid[:, 2] <= p - s)
+    up, down = sim.first(q.cask[:, 1] >= p + s - EPS), sim.first(q.cbid[:, 2] <= p - s + EPS)
     k = min(up, down)
     if k == len(q.cbid):
         return 0.0, "none"
@@ -109,7 +111,7 @@ def breakout(q, s, n, delay, better=False):
         return -1.0, "stop"
     side = 1 if up < down else -1
     entry = max(p + s, q.cask[k, 0]) if side > 0 else min(p - s, q.cbid[k, 0])
-    r, how, _ = sim.leg(*(q.cbid if side > 0 else q.cask)[k:].T, entry, side, s, n, skip_stop_on_first=True)
+    r, how, _ = sim.leg(*((q.cbid if side > 0 else q.cask)[k:] + WIDER).T, entry, side, s, n, skip_stop_on_first=True)
     return r, how
 
 

@@ -99,7 +99,7 @@ def fetch():
                     return
                 f = todo.popleft()
             try:
-                con = con or http.client.HTTPSConnection("datafeed.dukascopy.com", timeout=20)
+                con = con or http.client.HTTPSConnection("datafeed.dukascopy.com", timeout=90)      # opening one can take 20 s and more
                 con.request("GET", "/datafeed/" + f, headers={"User-Agent": "Mozilla/5.0"})
                 r = con.getresponse()
                 status, body = r.status, r.read()

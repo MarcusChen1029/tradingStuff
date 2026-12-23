@@ -48,6 +48,16 @@ def test_a_jump_over_the_stop_fills_at_the_quote_and_a_delay_at_the_later_quote(
     assert tk.leg(q, 0, 100.0, -1, 1, 9, None) == (-1.0, "stop")
 
 
+def test_a_quote_exactly_at_the_order_price_counts():
+    for side, at in ((1, 1.1 - 0.3), (-1, 1.1 + 0.3)):
+        q = quotes([1.1, at, 1.1])
+        assert tk.leg(q, 0, 1.1, side, 0.3, 5, 0)[1] == "stop"
+        assert tk.leg(q, 0, 1.1, -side, 0.1, 3, 0) == (3.0, "target")
+        c = np.array([[1.1, max(at, 1.1), min(at, 1.1), 1.1]])
+        assert tk.leg(quotes([1.1], cb=c, ca=c), 0, 1.1, side, 0.3, 5, 0)[1] == "stop"
+        assert tk.leg(quotes([1.1], cb=c, ca=c), 0, 1.1, -side, 0.1, 3, 0) == (3.0, "target")
+
+
 def test_a_jump_over_the_target_fills_better_only_when_asked():
     q = quotes([100, 105])
     assert tk.leg(q, 0, 100.0, 1, 1, 3, 0) == (3.0, "target")

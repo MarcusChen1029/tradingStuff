@@ -29,6 +29,9 @@ files, taker 0.05% a side, funding; average per trade, discovery / sealed):
 | 5-8% | +1.34% / -0.08% | +1.09% / -0.26% | -0.95 to +0.51 |
 | 8% and more | +1.93% / +1.04% | +1.35% / +0.65% | -3.63 to +3.24 (74 falls) |
 
+Selling short after a rise by the same rules does not survive either. Closest is a rise of 8% and more: +1.14% / +2.25%
+a trade, but the discovery error bar runs from -0.53 to +2.55 (313 / 103 rises), and the worst hour lost 167%.
+
 About 78% of the discovery profit of the 5-8% cell came from 28 days on which 20 or more coins fell together.
 All other numbers leave out fees, slippage and funding. Research on past data, not advice.
 

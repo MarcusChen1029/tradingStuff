@@ -32,7 +32,7 @@ for k, z in (("d", m[m.t < SPLIT]), ("s", m[m.t >= SPLIT])): D[k]["already"] = p
 M = J("meta"); D["facts"] = [len(M["syms"]), sum(M["live"].get(s) is None for s in M["syms"])]; D["check"] = CHECK
 m = m[ (m.rank0 > 10) & (m.best_rank < 9999) & (m.day_rank < 9999)]; a = m.day_rank <= 10
 D["fate"] = [len(m), p1(a.mean()), p1((~a & (m.best_rank <= 10)).mean()), p1((~a & (m.best_rank > 10)).mean())]
-K = [J(f"costs_{x}") for x in ("dn", "up") if (DATA / f"costs_{x}.json").exists()]; K = {n: [r for k in K for r in k[n]] for n in ("cells", "crowd", "quarter", "flash")}; q = lambda c: [p2(c[x]) for x in ("paper", "slip", "fund", "net")] + [p2(c["ci"][0]), p2(c["ci"][1]), p2(c["med"]), p1(c["win"]), p2(c["p10"]), p1(c["avg_win"]), p1(c["avg_loss"])]
+K = [J(f"costs_{x}") for x in ("dn", "up") if (DATA / f"costs_{x}.json").exists()]; K = {n: [r for k in K for r in k[n]] for n in ("cells", "crowd", "quarter", "flash")}; q = lambda c: [p2(c[x]) for x in ("paper", "slip", "fund", "net")] + [p2(c["ci"][0]), p2(c["ci"][1]), p2(c["med"]), p1(c["win"]), p2(c["p10"]), p1(c["avg_win"]), p1(c["avg_loss"]), p1(c["worst"])]
 D["cost"] = [[c["kind"], c["from"], c["to"], c["period"][0], c["n"], *q(c)] for c in K["cells"] if c["H"] == 60 and c["usd"] == 1000]
 D["costw"] = [[c["kind"], c["from"], c["to"], c["period"][0], c["with"], c["n"], c["days"], *([p2(c["net"]), p2(c["ci"][0]), p2(c["ci"][1])] if "net" in c else [])] for c in K["crowd"]]
 D["costq"] = [[c["kind"], c["from"], c["q"], c["n"], p2(c["net"]) if "net" in c else None] for c in K["quarter"]]

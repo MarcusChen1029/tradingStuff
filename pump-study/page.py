@@ -32,5 +32,11 @@ for k, z in (("d", m[m.t < SPLIT]), ("s", m[m.t >= SPLIT])): D[k]["already"] = p
 M = J("meta"); D["facts"] = [len(M["syms"]), sum(M["live"].get(s) is None for s in M["syms"])]; D["check"] = CHECK
 m = m[ (m.rank0 > 10) & (m.best_rank < 9999) & (m.day_rank < 9999)]; a = m.day_rank <= 10
 D["fate"] = [len(m), p1(a.mean()), p1((~a & (m.best_rank <= 10)).mean()), p1((~a & (m.best_rank > 10)).mean())]
+K = [J(f"costs_{x}") for x in ("dn", "up") if (DATA / f"costs_{x}.json").exists()]; K = {n: [r for k in K for r in k[n]] for n in ("cells", "crowd", "quarter", "flash")}; q = lambda c: [p2(c[x]) for x in ("paper", "slip", "fund", "net")] + [p2(c["ci"][0]), p2(c["ci"][1]), p2(c["med"]), p1(c["win"]), p2(c["p10"]), p1(c["avg_win"]), p1(c["avg_loss"]), p1(c["worst"])]
+D["cost"] = [[c["kind"], c["from"], c["to"], c["period"][0], c["n"], *q(c)] for c in K["cells"] if c["H"] == 60 and c["usd"] == 1000]
+D["costw"] = [[c["kind"], c["from"], c["to"], c["period"][0], c["with"], c["n"], c["days"], *([p2(c["net"]), p2(c["ci"][0]), p2(c["ci"][1])] if "net" in c else [])] for c in K["crowd"]]
+D["costq"] = [[c["kind"], c["from"], c["q"], c["n"], p2(c["net"]) if "net" in c else None] for c in K["quarter"]]
+F = next(c for c in K["flash"] if (c["kind"], c["from"]) == (-1, 3)); z = next(c for c in K["cells"] if (c["kind"], c["from"], c["period"], c["H"], c["usd"]) == (-1, 3, "disc", 60, 1000)); D["flash"] = [F["n"], p1(F["net"]), p2((F["n"] * F["net"] + z["n"] * z["net"]) / (F["n"] + z["n"])), p2(z["net"])]; print("flash day", D["flash"])
+D["pass"] = {str(k): sum(all(c["ci"][0] > 0 for c in K["cells"] if (c["kind"], c["from"], c["H"], c["usd"]) == (k, a, 60, 1000)) for a in (3, 5, 8)) for k in {c["kind"] for c in K["cells"]}}; print("cells that pass in both periods", D["pass"])
 h = Path(__file__).parent; t = (h / "report.template.html").read_text(encoding="utf-8")
 (h / "report.html").write_text(t.replace("/*DATA*/null", json.dumps(D, ensure_ascii=False, separators=(",", ":"), default=float)), encoding="utf-8", newline="\n"); print("report.html", round((h / "report.html").stat().st_size / 1024), "KB", "fate", D["fate"])

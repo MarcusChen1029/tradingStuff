@@ -47,4 +47,10 @@ z = np.exp(np.cumsum(rng.normal(0, .008, 5000))); a, b = raw(z, 5, .03); r = z[5
 assert list(a) == list(np.flatnonzero(r >= .03) + 5) and list(b) == list(np.flatnonzero(r <= -.03) + 5) and len(a) > 100
 q = up(np.array([.1, 0, -.1, np.nan])); assert q[0] == 1 and np.isnan(q[1]) and q[2] == 0 and np.isnan(q[3])
 c, v = flat(); o = c * (1 + 1e-6); assert outcome(c, o, c, c, T, U, D, H)[1][0, 0] == 0
+# 9. a market order: 3 trades of 400 USDT at 10, 11, 12; 1,000 USDT takes 400 + 400 + 200
+from fills import fill
+ms, px, u = np.array([1000., 2000, 3000]), np.array([10., 11, 12]), np.array([400., 400, 400])
+p, s = fill(ms, px, u, 1000, 1000); assert abs(p - 1000 / (400 / 10 + 400 / 11 + 200 / 12)) < 1e-9 and s == 2
+p, s = fill(ms, px, u, 1500, 400); assert abs(p - 11) < 1e-9 and s == .5
+assert np.isnan(fill(ms, px, u, 1500, 1000)[0])
 print("all checks passed")

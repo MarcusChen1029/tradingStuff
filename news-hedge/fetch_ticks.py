@@ -5,6 +5,7 @@ the tick files of the hours from 1 minute before to 30 minutes after it, and the
 
 python fetch_ticks.py size    ask the server how big a random sample is, download nothing
 python fetch_ticks.py fetch   download what is not on disk yet (can be stopped and started again)
+python fetch_ticks.py rest    only the news times after the end of the public copy (fetch_copy.py), slowly: one file every few seconds
 """
 import http.client
 import json
@@ -132,6 +133,42 @@ def fetch():
               f"{seen['failed']} failed tries, {len(todo)} left", flush=True)
 
 
+def rest(pause=3, give_up=4):
+    """One connection. The server answered 429 to fetch(), so after a 429 this waits for minutes, and stops after a few in a row."""
+    ends = {pair: datetime(2026, m, 1, tzinfo=timezone.utc).timestamp() * 1000 for pair, m in (("EURUSD", 5), ("XAUUSD", 4))}
+    times = news()
+    random.seed(4)
+    random.shuffle(times)
+    todo = [p for p in dict.fromkeys(p for t in times for p in paths(t) if t >= ends[p[:6]]) if not (OUT / p).exists()]
+    print(len(todo), "files to get", flush=True)
+    done = refused = 0
+    while todo and refused < give_up:
+        f = todo[0]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{BASE}/{f}", headers={"User-Agent": "Mozilla/5.0"}), timeout=90) as r:
+                body = r.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                refused += 1
+                wait = max(int(e.headers.get("Retry-After") or 0), 120 * refused)
+                print(f"HTTP {e.code}, {done} files so far, waiting {wait} s", flush=True)
+                time.sleep(wait)
+                continue
+            body = b""
+        except (OSError, http.client.HTTPException):
+            refused += 1
+            time.sleep(60)
+            continue
+        refused = 0
+        (OUT / f).parent.mkdir(parents=True, exist_ok=True)
+        (OUT / f).with_suffix(".part").write_bytes(body)
+        (OUT / f).with_suffix(".part").replace(OUT / f)
+        todo.pop(0)
+        done += 1
+        time.sleep(pause)
+    print(done, "files,", len(todo), "left", flush=True)
+
+
 if __name__ == "__main__":
     all_files = sorted({p for t in news() for p in paths(t)})
-    size(all_files) if sys.argv[1] == "size" else fetch()
+    {"size": lambda: size(all_files), "fetch": fetch, "rest": rest}[sys.argv[1]]()

@@ -29,6 +29,23 @@ def test_candles_from_ticks():
     assert m.tolist() == [60_000, 180_000] and x.tolist() == [[2, 5, 1, 1], [7, 7, 7, 7]]
 
 
+def test_one_version_of_every_hour_is_kept():
+    h = 3_600_000
+    t = np.array([0, 0, 5, 5, h, h + 1, 2 * h, 2 * h + 1])
+    v = np.array([0, 1, 0, 1, 0, 0, 1, 1.0])                     # doubled hour, hour without volumes, normal hour
+    assert tk.one_version(t, v).tolist() == [False, True, False, True, True, True, True, True]
+
+
+def test_a_hole_in_the_quotes_is_found_but_not_the_daily_break():
+    at = lambda h, m=0: 1_709_856_000_000 + (h * 60 + m) * tk.MIN         # 2024-03-08 00:00 UTC; New York is 5 hours behind
+    t = np.arange(at(14), at(20), 60_000)
+    assert not tk.hole(t, at(14), at(20))
+    assert tk.hole(t[(t < at(16)) | (t > at(17))], at(14), at(20))
+    assert tk.hole(t, at(13), at(20)) and tk.hole(t, at(14), at(21))
+    t = np.arange(at(19), at(23, 30), 60_000)
+    assert not tk.hole(t[(t < at(22)) | (t >= at(23))], at(19), at(23, 30))
+
+
 def test_the_copy_gives_the_same_as_the_original_files(tmp_path, monkeypatch):
     t0 = 1_709_906_400_000                                     # 2024-03-08 14:00 UTC
     t = np.arange(t0 - 300 * tk.MIN, t0 + 240 * tk.MIN, 7_000)

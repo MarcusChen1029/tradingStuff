@@ -147,34 +147,56 @@ def original(pair, t):
     return [np.concatenate(z) for z in zip(*parts)], side
 
 
+def one_version(t, volume):
+    """Many gold hours stand in the copy twice, with volumes and with all volumes 0, some only with 0. Mask that keeps one version of each hour."""
+    if len(t) == 0:
+        return np.zeros(0, bool)
+    hour = t // (60 * MIN)
+    first = np.r_[True, hour[1:] != hour[:-1]]
+    at, real = np.flatnonzero(first), volume > 0
+    n, total = np.add.reduceat(real.astype(int), at), np.diff(np.r_[at, len(t)])
+    return real == (2 * n >= total)[np.cumsum(first) - 1]
+
+
+def hole(t, a, b):
+    """Is there a gap of more than 15 minutes in the quotes from a to b that is not the daily break (17:00 in New York)?"""
+    x = np.r_[a, t, b]
+    for i in np.flatnonzero(np.diff(x) > 15 * MIN):
+        lo, hi = (datetime.fromtimestamp(m / 1000, NY) for m in (x[i], x[i + 1]))
+        if not (lo.hour * 60 + lo.minute >= 16 * 60 + 40 and (hi - lo).total_seconds() < 5400 and hi.hour * 60 + hi.minute <= 18 * 60 + 15):
+            return True
+    return False
+
+
 @lru_cache(4)
 def copy_month(pair, name):
-    """ms, bid, ask of the downloaded parts of one month of the copy, and the spans they cover.
-    Many gold hours stand in the copy twice, once with both volumes 0; without those rows they equal the original (verify_copy.py)."""
+    """ms, bid, ask of the downloaded parts of one month of the copy, and the spans they cover."""
     path = COPY / f"{pair}_{name}.npz"
     if not path.exists():
         return None
     with np.load(path) as f:
-        real = (f["bid_volume"] > 0) | (f["ask_volume"] > 0)
-        return f["timestamp"][real], f["bid"][real] / POINT[pair], f["ask"][real] / POINT[pair], f["spans"]
+        k = one_version(f["timestamp"], f["bid_volume"] + f["ask_volume"])
+        return f["timestamp"][k], f["bid"][k] / POINT[pair], f["ask"][k] / POINT[pair], f["spans"]
 
 
 def copied(pair, t):
-    """The same as original(), from the copy; candles are made from its ticks."""
+    """The same as original(), from the copy; candles are made from its ticks. A text if the copy has a hole there."""
     a, b = t - 300 * MIN, t + 240 * MIN
     months = [copy_month(pair, name) for name in sorted({fetch_ticks.utc(m).strftime("%Y-%m") for m in (a, b)})]
     if any(m is None or not ((m[3][:, 0] <= a) & (m[3][:, 1] >= b)).any() for m in months):
         return None
     parts = [[x[slice(*np.searchsorted(m[0], [a, b]))] for x in m[:3]] for m in months]
     tt, bid, ask = (np.concatenate(z) for z in zip(*parts))
+    if hole(tt[tt >= t - 240 * MIN], t - 240 * MIN, b):
+        return "hole in the copy"
     return (tt, bid, ask), {"BID": candles(tt, bid), "ASK": candles(tt, ask)}
 
 
 def load(pair, t, source=None):
     """(Quotes, ATR) of one news time, or the reason why there is none. source: original or copied; None = the first that has it."""
     got = source(pair, t) if source else original(pair, t) or copied(pair, t)
-    if got is None:
-        return "not downloaded"
+    if got is None or isinstance(got, str):
+        return got or "not downloaded"
     (tt, bid, ask), side = got
     a, b = np.searchsorted(tt, [t - MIN, t + TICK_MINUTES * MIN])
     if np.searchsorted(tt, t) == a:

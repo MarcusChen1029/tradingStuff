@@ -6,7 +6,7 @@ import numpy as np
 import fetch_ticks as ft
 import ticks as tk
 
-ok = [(p, t) for p in tk.POINT for t in ft.news() if all((ft.OUT / f).exists() for f in ft.paths(t) if f.startswith(p))]
+ok = [(p, t) for p in tk.POINT for t in ft.news() if tk.load(p, t) != "not downloaded"]
 kinds = {e["ts"]: "+".join(e["kinds"]) for e in json.loads((tk.DATA / "events.json").read_text(encoding="utf-8"))}
 z = np.load(tk.DATA / "XAU.npz")
 oks = dict(zip(z["ts"].tolist(), z["x"][:, 3]))

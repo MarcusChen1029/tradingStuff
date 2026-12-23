@@ -23,6 +23,30 @@ def test_files_are_decoded_in_their_own_field_order():
     assert len(tk.decode_ticks(b"", 0, 1)[0]) == 0
 
 
+def test_candles_from_ticks():
+    t = np.array([60_000, 60_500, 119_999, 180_000])
+    m, x = tk.candles(t, np.array([2.0, 5, 1, 7]))
+    assert m.tolist() == [60_000, 180_000] and x.tolist() == [[2, 5, 1, 1], [7, 7, 7, 7]]
+
+
+def test_the_copy_gives_the_same_as_the_original_files(tmp_path, monkeypatch):
+    t0 = 1_709_906_400_000                                     # 2024-03-08 14:00 UTC
+    t = np.arange(t0 - 300 * tk.MIN, t0 + 240 * tk.MIN, 7_000)
+    bid = 100_000 + np.cumsum(np.random.default_rng(1).integers(-9, 10, len(t)))
+    twice = {"timestamp": np.repeat(t, 2), "bid": np.repeat(bid, 2), "ask": np.repeat(bid + 4, 2), "bid_volume": np.tile([0, 1.0], len(t)), "ask_volume": np.tile([0, 1.0], len(t))}
+    np.savez(tmp_path / "EURUSD_2024-03.npz", spans=np.array([[t0 - 300 * tk.MIN, t0 + 240 * tk.MIN]]), **twice)
+    monkeypatch.setattr(tk, "COPY", tmp_path)
+    monkeypatch.setattr(tk.fetch_ticks, "OUT", tmp_path / "duka")
+    tk.copy_month.cache_clear()
+    (ct, cb, ca), side = tk.copied("EURUSD", t0)
+    assert ct.tolist() == t.tolist() and cb == pytest.approx(bid / 1e5) and ca == pytest.approx((bid + 4) / 1e5)
+    assert side["ASK"][1] == pytest.approx(tk.candles(t, (bid + 4) / 1e5)[1])
+    assert tk.copied("EURUSD", t0 + tk.MIN) is None              # outside what was downloaded
+    q, atr = tk.load("EURUSD", t0)
+    assert len(q.cbid) == 210 and atr > 0
+    tk.copy_month.cache_clear()
+
+
 def test_missing_minutes_are_flat():
     x = np.array([[1, 3, 0, 2], [5, 6, 4, 5.]])
     assert tk.grid(np.array([0, 120_000]), x, 0, 180_000).tolist() == [[1, 3, 0, 2], [2, 2, 2, 2], [5, 6, 4, 5]]

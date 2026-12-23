@@ -1,4 +1,5 @@
 """Versions A and B again, on Dukascopy's real bid and ask quotes. Rules: SPEC.md, second part.
+The original files (fetch_ticks.py) are used where they are all on disk, otherwise the public copy (fetch_copy.py).
 
 python ticks.py    every news time whose files are all on disk -> data/ticks.csv, data/ticks_skipped.json
 """
@@ -7,7 +8,8 @@ import json
 import lzma
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -17,6 +19,7 @@ import fetch_ticks
 import sim
 
 DATA = Path(__file__).resolve().parent / "data"
+COPY = DATA / "hf"
 NY = ZoneInfo("America/New_York")
 MIN = 60_000
 POINT = {"EURUSD": 1e5, "XAUUSD": 1e3}
@@ -39,6 +42,16 @@ def decode_day(raw, day_ms, point):
     """ms and open, high, low, close of one day of 1-minute candles."""
     r = np.frombuffer(lzma.decompress(raw) if raw else b"", dtype=[("t", ">u4"), ("o", ">u4"), ("c", ">u4"), ("l", ">u4"), ("h", ">u4"), ("v", ">f4")])
     return day_ms + r["t"].astype(np.int64) * 1000, np.stack([r["o"], r["h"], r["l"], r["c"]], 1) / point
+
+
+def candles(t, x):
+    """Minute starts and open, high, low, close of the quotes x at the times t; minutes without a quote are left out."""
+    if len(t) == 0:
+        return np.empty(0, np.int64), np.empty((0, 4))
+    m = t // MIN * MIN
+    a = np.flatnonzero(np.r_[True, m[1:] != m[:-1]])
+    b = np.r_[a[1:], len(t)] - 1
+    return m[a], np.stack([x[a], np.maximum.reduceat(x, a), np.minimum.reduceat(x, a), x[b]], 1)
 
 
 def grid(ts, x, a, b):
@@ -119,15 +132,50 @@ def read(path):
     return (fetch_ticks.OUT / path).read_bytes()
 
 
-def load(pair, t):
-    """(Quotes, ATR) of one news time, or the reason why there is none."""
+def original(pair, t):
+    """Ticks (ms, bid, ask) and 1-minute candles {side: (ms, ohlc)} around a news time from the original files, None if one is missing."""
     point = POINT[pair]
-    files = [p for p in fetch_ticks.paths(t) if p.startswith(pair)]
-    if not all((fetch_ticks.OUT / p).exists() for p in files):
-        return "not downloaded"
+    if not all((fetch_ticks.OUT / p).exists() for p in fetch_ticks.paths(t) if p.startswith(pair)):
+        return None
     hours = sorted({m // (60 * MIN) * 60 * MIN for m in (t - MIN, t, t + TICK_MINUTES * MIN - 1)})
     parts = [decode_ticks(read(fetch_ticks.hour_path(pair, fetch_ticks.utc(h))), h, point) for h in hours]
+    days = sorted({fetch_ticks.utc(m).date() for m in (t - 240 * MIN, t, t + 240 * MIN)})
+    side = {}
+    for name in ("BID", "ASK"):
+        got = [decode_day(read(fetch_ticks.day_path(pair, d, name)), int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp() * 1000), point) for d in days]
+        side[name] = [np.concatenate(z) for z in zip(*got)]
+    return [np.concatenate(z) for z in zip(*parts)], side
+
+
+@lru_cache(4)
+def copy_month(pair, name):
+    """ms, bid, ask of the downloaded parts of one month of the copy, and the spans they cover.
+    Many gold hours stand in the copy twice, once with both volumes 0; without those rows they equal the original (verify_copy.py)."""
+    path = COPY / f"{pair}_{name}.npz"
+    if not path.exists():
+        return None
+    with np.load(path) as f:
+        real = (f["bid_volume"] > 0) | (f["ask_volume"] > 0)
+        return f["timestamp"][real], f["bid"][real] / POINT[pair], f["ask"][real] / POINT[pair], f["spans"]
+
+
+def copied(pair, t):
+    """The same as original(), from the copy; candles are made from its ticks."""
+    a, b = t - 300 * MIN, t + 240 * MIN
+    months = [copy_month(pair, name) for name in sorted({fetch_ticks.utc(m).strftime("%Y-%m") for m in (a, b)})]
+    if any(m is None or not ((m[3][:, 0] <= a) & (m[3][:, 1] >= b)).any() for m in months):
+        return None
+    parts = [[x[slice(*np.searchsorted(m[0], [a, b]))] for x in m[:3]] for m in months]
     tt, bid, ask = (np.concatenate(z) for z in zip(*parts))
+    return (tt, bid, ask), {"BID": candles(tt, bid), "ASK": candles(tt, ask)}
+
+
+def load(pair, t, source=None):
+    """(Quotes, ATR) of one news time, or the reason why there is none. source: original or copied; None = the first that has it."""
+    got = source(pair, t) if source else original(pair, t) or copied(pair, t)
+    if got is None:
+        return "not downloaded"
+    (tt, bid, ask), side = got
     a, b = np.searchsorted(tt, [t - MIN, t + TICK_MINUTES * MIN])
     if np.searchsorted(tt, t) == a:
         return "no quotes before the news"
@@ -135,11 +183,6 @@ def load(pair, t):
         a -= 1
     tt, bid, ask = tt[a:b].copy(), bid[a:b], ask[a:b]
     tt[0] = max(tt[0], t - MIN)
-    days = sorted({fetch_ticks.utc(m).date() for m in (t - 240 * MIN, t, t + 240 * MIN)})
-    side = {}
-    for name in ("BID", "ASK"):
-        got = [decode_day(read(fetch_ticks.day_path(pair, d, name)), int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp() * 1000), point) for d in days]
-        side[name] = [np.concatenate(z) for z in zip(*got)]
     cb, ca = (grid(*side[name], t + TICK_MINUTES * MIN, t + 240 * MIN) for name in ("BID", "ASK"))
     before = grid(*side["BID"], t - 240 * MIN, t)
     if cb is None or ca is None or before is None:
@@ -148,9 +191,9 @@ def load(pair, t):
     return (Quotes(tt, bid, ask, cb, ca), atr) if atr else "no ATR"
 
 
-def one(job):
+def one(job, source=None):
     pair, t, kinds = job
-    got = load(pair, t)
+    got = load(pair, t, source)
     if isinstance(got, str):
         return [], (pair, t, got)
     q, atr = got

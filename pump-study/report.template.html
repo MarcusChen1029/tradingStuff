@@ -51,6 +51,8 @@ td.l,th.l{text-align:left}
 #tGrid th{white-space:normal;min-width:4.4em}
 #tGrid th,#tGrid td{padding-left:7px;padding-right:7px}
 #tSize th,#tSize td{padding-left:6px;padding-right:6px}
+#tCost th,#tCost td,#tShort th,#tShort td{padding-left:6px;padding-right:6px}
+#tCost th:first-child,#tCost td:first-child,#tShort th:first-child,#tShort td:first-child{padding-left:0}
 #tSize th:first-child,#tSize td:first-child{padding-left:0}
 #tGrid td:first-child,#tGrid th:first-child{padding-left:0;min-width:6.6em}
 h2+details{margin-top:24px}
@@ -140,8 +142,21 @@ a{color:var(--mark)}
 <p>急漲常常是整個市場一起動，所以更公平的比法是看同一分鐘的其他幣後來怎樣。急漲過的幣，15 分鐘、1 小時、24 小時後都輸給其他幣，兩段時期都成立。急跌的幣短時間內反彈得比別人多一點，但 24 小時後同樣落後。</p>
 <div class="scroll"><table id="tSame"></table></div>
 <h3>起步時衝得越猛，之後呢</h3>
-<p>急漲三級都輸給同時間的其他幣，而且衝得最猛的那級最差：漲 8% 以上的，24 小時後較高的比例比其他幣少 12 到 14 個百分點，只是次數不多。急跌則有另一個規律：5 分鐘內跌 5% 到 8% 的，15 分鐘和 1 小時後反彈的比例都明顯多過其他幣，兩段時期都成立。不過到了 24 小時，這個優勢就不見了。表裡的差距是和同時間其他幣相比的百分點。</p>
+<p>急漲三級都輸給同時間的其他幣，而且衝得最猛的那級最差：漲 8% 以上的，24 小時後較高的比例比其他幣少 12 到 14 個百分點，只是次數不多。急跌則有另一個規律：5 分鐘內跌 5% 到 8% 的，15 分鐘和 1 小時後反彈的比例都明顯多過其他幣，兩段時期都成立。不過到了 24 小時，這個優勢就不見了。漲的次數多，不等於能賺錢，下一段有扣掉成本的結果。表裡的差距是和同時間其他幣相比的百分點。</p>
 <div class="scroll"><table id="tSize"></table></div>
+<h3>急跌後買進，扣掉成本還剩多少</h3>
+<p><b>三種跌幅都沒有通過。</b>跌 5% 到 8% 的，探索期每次平均還賺 <span data-v="cx.d" data-f="2"></span>%，到了驗證期變成賠 <span data-v="cx.s" data-f="2" data-x="-1"></span>%，而且驗證期連扣費前都是負的。驗證期有 <span data-v="cx.w" data-f="0"></span>% 的次數是賺的，但賺的平均賺 <span data-v="cx.aw" data-f="1"></span>%，賠的平均賠 <span data-v="cx.al" data-f="1" data-x="-1"></span>%，賠的那邊比較深。</p>
+<p>每次投入 1,000 USDT，急跌那一分鐘收盤後 2 秒市價買進，一小時後市價賣出，沒有停損。成交價用 OKX 逐筆成交算，吃單手續費每邊 0.05%。扣費後的平均要在兩段時期都明顯大於零才算通過。</p>
+<div class="scroll"><table id="tCost"></table></div>
+<p>2025-10-11 全市場閃崩那天不在表裡。當天跌 3% 到 5% 就買進的有 <span data-v="flash.0" data-f="0"></span> 次，一小時後平均賠 <span data-v="flash.1" data-f="0" data-x="-1"></span>%。<b>只要把這一天算回去，跌 3% 到 5% 那格在探索期的平均就從賺 <span data-v="flash.3" data-f="2"></span>% 變成賠 <span data-v="flash.2" data-f="2" data-x="-1"></span>%。</b></p>
+<h3>探索期的獲利從哪裡來</h3>
+<p>跌 5% 到 8% 的那一格，探索期的獲利約有 <span data-v="cx.share" data-f="0"></span>% 來自 <span data-v="cx.days" data-f="0"></span> 個大盤急跌的日子，也就是 15 分鐘內有 20 個以上的幣一起急跌。那些日子大多整個市場很快彈回來。驗證期也有 <span data-v="cx.sdays" data-f="0"></span> 個這種日子，買進後平均卻是賠的。少於 10 天的格子用淡色顯示，不能當真。</p>
+<div class="scroll"><table id="tCostW"></table></div>
+<h3>每一季的扣費後平均</h3>
+<div class="scroll"><table id="tCostQ"></table></div>
+<div id="short"><h3>換成急漲後放空</h3>
+<p><!--SHORTTEXT--></p>
+<div class="scroll"><table id="tShort"></table></div></div>
 <h3>24 小時內最遠會走到哪</h3>
 <p>起步後波動變大，往上和往下的空間都比平常多。過半數會再漲超過 5%，但也有過半數會跌超過 5%，而且同一次常常兩邊都碰到。</p>
 <div class="scroll"><table id="tMore"></table></div>
@@ -179,7 +194,8 @@ a{color:var(--mark)}
 <section>
 <h2>怎麼做的，哪裡要小心</h2>
 <details open><summary>限制</summary><ul>
-<li>沒有扣手續費、滑價和資金費率。急漲時價差會變大，實際成績會比這裡差。</li>
+<li>除了「扣掉成本還剩多少」那幾段，其他數字都沒有扣手續費、滑價和資金費率，實際成績會更差。</li>
+<li>扣費後的成交價是用當時別人的成交推算的。真的下單會再推動價格一點，所以實際滑價可能更大。</li>
 <li>數字是歷史上的比例，不是對下一次的預測，也不是投資建議。</li>
 <li>全部是合約資料，現貨榜的名次會不一樣。榜單名次是我用價格重算的，和 OKX 畫面可能有小差異。</li>
 <li>驗證期只有半年，24 小時的結果誤差範圍還很寬。</li>
@@ -193,7 +209,7 @@ a{color:var(--mark)}
 <li>2025-10-11 全市場閃崩那天從主要表格拿掉。那一天就占了「5 分鐘漲 10%」案例的四成，會把平均完全帶歪。</li>
 <li>對照組原本是「前後 4 小時都平靜的時刻」，但這等於偷看未來，所以改成隨機時刻。</li>
 <li>獨立檢查抓到、已改正的三個錯誤：一、原本只排除 4 小時內同方向的起步，讓「急漲前先跌、急跌前先漲」看起來像規律，其實是篩選造成的；二、名次原本最多慢 4 分鐘，上榜機率因此偏高；三、價格沒變原本有時被算成上漲。</li>
-<li>依名次比較、和同一時間的其他幣比、依起步幅度分級、剛動過會不會再動、等漲更多再追、上榜才追、從榜單回頭看，都是後來加的分析。情況表裡的「之前 4 小時」那兩格也是。</li>
+<li>依名次比較、和同一時間的其他幣比、依起步幅度分級、剛動過會不會再動、等漲更多再追、上榜才追、從榜單回頭看、扣掉成本的計算，都是後來加的分析。情況表裡的「之前 4 小時」那兩格也是。</li>
 <li>未平倉量那段資料全部落在驗證期，沒有另一段可以對照。</li>
 </ul></details>
 </section>
@@ -205,7 +221,7 @@ const $=s=>document.querySelector(s),C={pump:"var(--pump)",crash:"var(--crash)",
 let P="d";
 const f=(x,n=1)=>x==null||Number.isNaN(x)?"–":(+x.toFixed(n)===0?0:x).toFixed(n).replace("-","−"),pc=(x,n=1)=>x==null?"–":f(x,n)+"%",sg=(x,n=2)=>x==null?"–":(x>0?"+":"")+f(x,n)+"%",th=n=>n==null?"–":n.toLocaleString("en-US");
 const B0=D.d;
-D.d.usual_row_p=[D.fate[1]+D.fate[2],D.fate[1]];D.d.p55=B0.grid["5m_3_up"][8];D.d.p55n=100-D.d.p55;D.ncells=D.cells.length;D.rep={x:D.repeat[0][3]/D.repeat[1][3]};
+D.d.usual_row_p=[D.fate[1]+D.fate[2],D.fate[1]];D.d.p55=B0.grid["5m_3_up"][8];D.d.p55n=100-D.d.p55;D.ncells=D.cells.length;{const c=p=>D.cost.find(r=>r[0]==-1&&r[1]==5&&r[3]==p),w=p=>D.costw.find(r=>r[0]==-1&&r[1]==5&&r[3]==p&&r[4]=="20+");D.cx={d:c("d")[8],s:c("s")[8],w:c("s")[12],aw:c("s")[14],al:c("s")[15],share:100*w("d")[5]*w("d")[7]/(c("d")[4]*c("d")[8]),days:w("d")[6],sdays:w("s")[6]}}D.rep={x:D.repeat[0][3]/D.repeat[1][3]};
 function table(id,head,rows){$(id).innerHTML="<thead><tr>"+head.map(h=>h.t?`<th scope="col" class="${h.c}">${h.t}</th>`:`<th scope="col">${h}</th>`).join("")+"</tr></thead><tbody>"+rows.map(r=>{const c=r.cls?` class="${r.cls}"`:"";return`<tr${c}>`+(r.v||r).map(x=>typeof x=="object"&&x?`<td class="${x.c||""}">${x.t}</td>`:`<td>${x}</td>`).join("")+"</tr>"}).join("")+"</tbody>"}
 function get(p){return p.split(".").reduce((o,k)=>o?.[k],{...D,P:{rate:D[P].n.pump/D[P].days,already:D[P].already}})}
 function fill(){document.querySelectorAll("[data-v]").forEach(e=>{const v=get(e.dataset.v);e.textContent=v==null?"–":(v*(+e.dataset.x||1)).toLocaleString("en-US",{minimumFractionDigits:+e.dataset.f,maximumFractionDigits:+e.dataset.f})})}
@@ -233,6 +249,11 @@ table("#tBefore",["起步前的狀態","急漲前","急跌前","平常","分辨�
 table("#tFair",["起步時名次","次數","24 小時內碰到前 10","平常","日收盤在前 10","平常"],D.fair.filter(r=>r[1]==P).map(r=>[r[0].replace("-","–").replace(">100","100 名以後"),th(r[6]),{t:pc(r[2]),c:"hi"},pc(r[4]),{t:pc(r[3]),c:"hi"},pc(r[5])]));
 const hs={15:"15 分鐘後",60:"1 小時後",1440:"24 小時後"};
 table("#tSize",["起步那 5 分鐘","次數","15 分後較高","差距","誤差範圍","1 小時後較高","差距","誤差範圍","24 小時後較高","差距","誤差範圍"],Q.size.map(r=>[`${r[0]>0?"漲":"跌"} ${r[2]>99?r[1]+"% 以上":r[1]+"–"+r[2]+"%"}`,{t:th(r[3]),c:r[3]<200?"few":""},...[4,8,12].flatMap(i=>[pc(r[i]),{t:(r[i+1]>0?"+":"")+f(r[i+1]),c:"hi"+(r[i+2]>0?" up":r[i+3]<0?" dn":"")},`${f(r[i+2])} 到 ${f(r[i+3])}`])]));
+const bn=(k,a,b)=>`${k>0?"漲":"跌"} ${b>99?a+"% 以上":a+"–"+b+"%"}`,pn=p=>({t:p=="d"?"探索期":"驗證期",c:"l"}),nt=(v,a,b)=>({t:sg(v),c:"hi"+(a>0?" up":b<0?" dn":"")});
+const cost=(id,kd)=>table(id,["起步那 5 分鐘",{t:"時段",c:"l"},"次數","扣費前平均","滑價","手續費","資金費","扣費後平均","誤差範圍","中位數","賺錢比例","最差一成"],D.cost.filter(r=>r[0]==kd).map(r=>[bn(r[0],r[1],r[2]),pn(r[3]),{t:th(r[4]),c:r[4]<200?"few":""},sg(r[5]),sg(-r[6]),"−0.10%",sg(r[7]),nt(r[8],r[9],r[10]),`${sg(r[9])} 到 ${sg(r[10])}`,sg(r[11]),pc(r[12]),sg(r[13])]));
+cost("#tCost",-1);cost("#tShort",1);if(!D.cost.some(r=>r[0]==1))$("#short").remove();
+table("#tCostW",["起步那 5 分鐘",{t:"時段",c:"l"},"只有它自己","扣費後平均","另外 1–19 個","扣費後平均","另外 20 個以上","扣費後平均"],[3,5,8].flatMap(a=>["d","s"].map(p=>{const R=D.costw.filter(r=>r[0]==-1&&r[1]==a&&r[3]==p);return[bn(-1,a,R[0][2]),pn(p),...["alone","1-19","20+"].flatMap(w=>{const r=R.find(r=>r[4]==w);return[{t:`${th(r[5])} 次，${r[6]} 天`,c:"few"},r[7]==null?"次數太少":r[6]<10?{t:sg(r[7]),c:"few"}:nt(r[7],r[8],r[9])]})]})));
+table("#tCostQ",["急跌發生在",...[3,5,8].flatMap(a=>["次數",a==8?"跌 8% 以上":a==3?"跌 3–5%":"跌 5–8%"])],[...new Set(D.costq.map(r=>r[2]))].sort().filter(q=>q!="2024Q4").map(q=>[q.replace("Q"," 年第 ")+" 季",...[3,5,8].flatMap(a=>{const r=D.costq.find(r=>r[0]==-1&&r[1]==a&&r[2]==q);return r?[{t:th(r[3]),c:"few"},r[4]==null?"–":{t:sg(r[4]),c:"hi"}]:["–","–"]})]));
 table("#tSame",["比進場時高的比例","急漲的幣","同時間其他幣","差距（百分點）","誤差範圍","急跌的幣","同時間其他幣","差距（百分點）","誤差範圍"],[15,60,1440].map(h=>[hs[h],...["pump","crash"].flatMap(k=>{const r=Q.same[k][h];return[pc(r[0]),pc(r[1]),{t:(r[2]>0?"+":"")+f(r[2]),c:"hi"+(r[3]>0?" up":r[4]<0?" dn":"")},`${f(r[3])} 到 ${f(r[4])}`]})]));
 const E=Q.enter,er=(n,r)=>[n,th(r[0]),pc(r[1]),{t:pc(r[2]),c:"hi"},`${f(r[3])}–${f(r[4])}%`,sg(r[8]),sg(r[5]),`${sg(r[6])} 到 ${sg(r[7])}`];
 table("#tEnter",["隔至少一天後","次數","1 小時後較高","24 小時後較高","誤差範圍","24 小時中位數","24 小時平均","誤差範圍"],[er("剛進前 10 名",E.enter10_all),er("剛進前 3 名",E.enter3_all)]);

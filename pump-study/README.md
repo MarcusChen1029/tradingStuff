@@ -19,7 +19,18 @@ The clearest pattern: a coin that moved 3% in 5 minutes within the last 4 h star
 will move, not which way.
 Falls of 5-8% in 5 minutes are followed by a rise more often than other coins at the same minute, for about an hour, in
 both periods; the difference is gone after 24 h.
-Fees, slippage and funding are not included. Research on past data, not advice.
+
+**Bought at market after such a fall and sold an hour later, it does not survive** (1,000 USDT, prices from the trade
+files, taker 0.05% a side, funding; average per trade, discovery / sealed):
+
+| fall in 5 minutes | before costs | after costs | 95% error bar, sealed |
+|---|---|---|---|
+| 3-5% | +0.29% / -0.06% | +0.21% / -0.16% | -0.49 to +0.11 |
+| 5-8% | +1.34% / -0.08% | +1.09% / -0.26% | -0.95 to +0.51 |
+| 8% and more | +1.93% / +1.04% | +1.35% / +0.65% | -3.63 to +3.24 (74 falls) |
+
+About 78% of the discovery profit of the 5-8% cell came from 28 days on which 20 or more coins fell together.
+All other numbers leave out fees, slippage and funding. Research on past data, not advice.
 
 ## Run it again
 Data goes to `PUMP_DATA` (about 7 GB, not in git). On a busy machine set `OMP_NUM_THREADS=1` for `models.py`.
@@ -32,4 +43,6 @@ Data goes to `PUMP_DATA` (about 7 GB, not in git). On a busy machine set `OMP_NU
     python conditions.py && python summary.py && python oi.py
     python tape.py 700 && python tape_table.py
     python models.py a:pump60                # also a:crash60 a:rest b:win55 b:win1010 b:up60 b:up1440 b:top10 b:dayend10 b:run20
+    python fills.py -1 && python fills.py 1      # trade files, about 20 minutes each on a 100 Mbit line
+    python costs.py -1 && python costs.py 1
     python models.py merge && python page.py

@@ -73,3 +73,19 @@ No advice, no orders. Results are averages over the past and say nothing certain
    size of the first move, board chances compared at equal starting rank, buying after a further rise (ladder),
    buying on entry to the top 10, looking back from the coins that closed on the board.
 6. Open interest covers 51 days, all inside the sealed period, so it has no second period to compare with.
+
+## After costs: buying a sudden fall (rules written 2026-12-23, before any after-cost number was seen)
+Known when this was written: falls of 5-8% in 5 minutes rise more often than other coins for about an hour, in both
+periods, and the averages before costs in the page's table of definitions. So this is a check of costs, not a new discovery.
+- Trade: a fall as defined above, minute t. Buy at market 2 seconds after minute t has closed, sell at market 60 minutes
+  later (main) or 5, 15, 30 minutes later. No stop, no second entry. One amount per event: 1,000 USDT, and again 10,000.
+- Price paid: from OKX's trade files, the average price of the trades that takers on the same side made from that moment
+  on until the amount is reached (`fills.py`). Not a book simulation: my own order would push the price a little more.
+- Fee: taker 0.05% of each side (regular user). Funding that falls due while the position is open is counted.
+- Cells: size of the fall 3-5%, 5-8%, 8% and more, each period on its own. Of 3-5% the trade files of a random 400 per
+  period are read (a slow line; set before any result); the other 3-5% falls get the average slippage of those 400. All larger falls are read.
+- "Survives" = the average after costs is above zero and its 95% error bar (whole days resampled) leaves out zero, in
+  BOTH periods, for 1,000 USDT and 60 minutes.
+- Shown next to it: median, share of winners, worst tenth, the average without the three best days, falls alone against falls together
+  with many coins, 2025-10-11 on its own.
+- The mirror, selling short after a rise, by the same rules.

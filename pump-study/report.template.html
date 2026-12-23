@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>山寨幣急漲研究</title>
+<meta name="claude:search" content="OKX 山寨幣 暴漲 暴跌 急漲 漲幅榜 續漲機率 永續合約 研究">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d44;--line:#26356b;--ink:#eef2ff;--soft:#b3bfe6;--pump:#2ba58c;--crash:#ec5f45;--usual:#6f8fe8;--never:#2a386d;--mark:#f7e463}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "Red Hat Display","Noto Sans TC","Microsoft JhengHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:0 auto;padding:clamp(28px,6vw,72px) clamp(16px,4vw,40px) 80px}
+h1,h2,h3{line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5.6vw,60px);font-weight:900;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3.2vw,34px);font-weight:900;margin-top:88px}
+h3{font-size:19px;font-weight:700;margin-top:44px}
+p{max-width:44em;margin:14px 0}
+.soft{color:var(--soft)}
+.note{color:var(--soft);font-size:14.5px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(28px,5vw,64px);align-items:center}
+.lede{font-size:19px;color:var(--soft)}
+.waffle{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;max-width:390px}
+.waffle i{aspect-ratio:1;border-radius:4px;background:var(--never)}
+.waffle i.a{background:var(--mark)}
+.waffle i.b{background:var(--pump)}
+.key{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;max-width:390px}
+.key li{display:grid;grid-template-columns:14px 3.4em minmax(0,1fr);gap:10px;align-items:baseline;line-height:1.5}
+.key i{width:14px;height:14px;border-radius:4px;background:var(--never);align-self:center}
+.key b{font-size:20px;text-align:right}
+.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 40px;margin:56px 0 0;padding:0;list-style:none}
+.answers h3{margin:0 0 8px}
+.answers p{margin:0;color:var(--soft)}
+.answers b{color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;margin-top:56px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;background:none;border:0;color:var(--soft);padding:9px 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.fig{margin:22px 0 0}
+.fig svg{display:block;width:100%;height:auto;overflow:visible}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 48px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14.5px;color:var(--soft);margin:12px 0 4px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.scroll{overflow-x:auto;margin:16px 0 0}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--soft);vertical-align:bottom;font-size:14px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td.l,th.l{text-align:left}
+#tGrid th{white-space:normal;min-width:4.4em}
+#tGrid th,#tGrid td{padding-left:7px;padding-right:7px}
+#tSize th,#tSize td{padding-left:6px;padding-right:6px}
+#tSize th:first-child,#tSize td:first-child{padding-left:0}
+#tGrid td:first-child,#tGrid th:first-child{padding-left:0;min-width:6.6em}
+h2+details{margin-top:24px}
+tr.ref td{color:var(--soft)}
+tr.main td{background:var(--panel)}
+tr.main td:first-child{box-shadow:-10px 0 0 var(--panel)}
+.few{color:var(--soft)}
+.hi{font-weight:700}
+.up::after{content:" ▲";color:var(--pump);font-size:11px}
+.dn::after{content:" ▼";color:var(--crash);font-size:11px}
+input[type=search]{font:inherit;width:min(100%,320px);min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+th button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;cursor:pointer;text-align:inherit}
+th button[data-on]{color:var(--ink);font-weight:700}
+details{border-top:1px solid var(--line);padding:6px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:10px 0;font-weight:700}
+details p,details li{color:var(--soft)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.5;padding:7px 11px;border-radius:8px;opacity:0;z-index:9;max-width:260px}
+svg text{font-family:inherit;fill:var(--soft);font-size:13.5px}
+a{color:var(--mark)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}h2{margin-top:64px}table{font-size:14px}th,td{padding:8px 9px}th{font-size:13px}th:first-child,td:first-child{position:sticky;left:0;background:var(--bg)}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero">
+<div>
+<h1>急漲起步後追進去，勝算比平常還低一點</h1>
+<p class="lede">我把 OKX 上 <b data-v="facts.0" data-f="0"></b> 個 USDT 永續合約兩年的一分鐘 K 線全部掃過，找出每一次「5 分鐘內漲 3% 以上」的起步，看它之前長什麼樣、之後去了哪裡。</p>
+<p>起步一小時後，價格比進場時高的只有 <b><span data-v="d.up.pump.3.0" data-f="0"></span>%</b>；同一時間的其他幣是 <span data-v="d.same.pump.60.1" data-f="0"></span>%。拿半年沒看過的新資料再驗一次，結果一樣。</p>
+</div>
+<div>
+<div class="waffle" id="waffle" role="img" aria-label="一百次起步的去向"></div>
+<ul class="key" id="fate"></ul>
+</div>
+</header>
+
+<ul class="answers">
+<li><h3>起步前有規律嗎？</h3><p><b>看得出快要動了，很難看出往哪邊。</b>剛動過的幣，接下來一小時再急漲的機會是沒動過的約 <span data-v="rep.x" data-f="0"></span> 倍，但再急跌的機會也一樣高。成交量和波動也是漲跌前都會變大。</p></li>
+<li><h3>起步後會上漲幅榜嗎？</h3><p>原本不在前 10 名的幣，<b><span data-v="d.usual_row_p.0" data-f="0"></span>% 在 24 小時內碰到過前 10</b>，但到日收盤還留在榜上的只有 <b><span data-v="d.usual_row_p.1" data-f="0"></span>%</b>。</p></li>
+<li><h3>會繼續漲嗎？</h3><p>先再漲 5% 還是先跌 5%，是 <b><span data-v="d.p55" data-f="0"></span> 比 <span data-v="d.p55n" data-f="0"></span></b>，跟丟硬幣差不多。等它漲更多才追，也沒有比較好。</p></li>
+</ul>
+
+<div class="bar"><div class="seg" id="per" role="group" aria-label="選擇資料時段"><button data-p="d" aria-pressed="true">探索期</button><button data-p="s" aria-pressed="false">驗證期</button></div><span class="note" id="pernote"></span></div>
+
+<section>
+<h2>怎樣算一次起步</h2>
+<p>某一分鐘的收盤價比 5 分鐘前高 3% 以上，就算一次急漲起步；低 3% 以上就是急跌。同一個幣 4 小時內只算第一次。當時 24 小時成交額要超過 100 萬 USDT，太冷門的不算。進場價用<b>下一分鐘的開盤價</b>，也就是看到訊號後真的買得到的價格。</p>
+<p>這樣的急漲平均每天 <span data-v="P.rate" data-f="0"></span> 次，急跌也差不多。為了知道數字算不算特別，我另外從同一批幣、同一個月份隨機抽時間點當對照，下面都叫「平常」。</p>
+</section>
+
+<section>
+<h2>起步之前是什麼狀況</h2>
+<h3>最明顯的規律：剛動過的幣會再動</h3>
+<p>隨便挑一分鐘，看這個幣過去 4 小時有沒有在 5 分鐘內漲或跌過 3%，再看接下來一小時會不會又來一次。差距非常大，兩段時期都一樣，但往上和往下的機會幾乎相同。</p>
+<div class="scroll"><table id="tRepeat"></table></div>
+<p>因為剛動過的影響這麼強，下面只看<b>之前 4 小時都沒有動過</b>的起步，才看得出真正的「事前」長什麼樣。</p>
+<div class="two">
+<div class="fig"><h3>成交量在兩小時內慢慢墊高</h3><p class="note">每分鐘成交額是過去 24 小時平均的幾倍，中位數</p><div id="cVol"></div></div>
+<div class="fig"><h3>價格只先偏了一點點</h3><p class="note">相對起步那 5 分鐘開頭的漲跌幅，中位數</p><div id="cPrice"></div></div>
+</div>
+<p>急漲前兩小時，價格的中位數只先漲了 0.6% 左右，急跌前先跌 0.7% 左右，在圖上看得到，在盤面上很難和平常的晃動分開。成交量兩種都會先放大，急跌前放得更大。急跌前還有一個特徵：整個市場常常已經在跌。</p>
+<h3>哪些狀態看得出差別</h3>
+<p>「分辨力」是把一次起步和一個對照放在一起，光看這項數值能猜對哪個是哪個的機會。<b>50 等於亂猜，100 是完全分得開</b>，越遠離 50 越有用。最右邊那欄是能不能分出方向，最好的也只有六成出頭。</p>
+<div class="scroll"><table id="tBefore"></table></div>
+<h3>逐筆成交和未平倉量</h3>
+<p>我另外抽了 <span data-v="tapen.1" data-f="0"></span> 次急漲、<span data-v="tapen.-1" data-f="0"></span> 次急跌、<span data-v="tapen.2" data-f="0"></span> 個平常時刻，讀完整的逐筆成交。起步前 30 分鐘，主動買單占 <span data-v="tape.30 min.buy_share.pump" data-x="100" data-f="1"></span>%，急跌前是 <span data-v="tape.30 min.buy_share.crash" data-x="100" data-f="1"></span>%，平常 <span data-v="tape.30 min.buy_share.usual" data-x="100" data-f="1"></span>%。<b>從主動買賣看不出有人事先偷偷吃貨</b>。最後 5 分鐘的成交筆數，急漲前是先前的 <span data-v="tape.5 min.trades_vs_earlier.pump" data-f="1"></span> 倍，急跌前 <span data-v="tape.5 min.trades_vs_earlier.crash" data-f="1"></span> 倍，平常是 <span data-v="tape.5 min.trades_vs_earlier.usual" data-f="1"></span> 倍。</p>
+<p>未平倉量、主動買賣比、多空人數比只有最近 <span data-v="oi.days" data-f="0"></span> 天的資料。唯一有點用的是未平倉量相對成交額偏低（分辨力 <span data-v="oi.oi_to_turnover.auc_pump" data-x="100" data-f="0"></span>），其他全部落在 45 到 55 之間，等於沒有幫助。</p>
+</section>
+
+<section>
+<h2>起步之後會不會上漲幅榜</h2>
+<p>漲幅榜用全部合約的 24 小時漲跌幅排名。起步當下已經有 <span data-v="P.already" data-f="0"></span>% 在前 10 名，下面只看還沒上榜的。</p>
+<h3>從第幾名起步，差很多</h3>
+<p>急漲的幣比較容易上榜，有一部分只是因為它本來就排在前面。同樣從 11 到 20 名出發，有沒有急漲，碰到前 10 的機率幾乎一樣。名次越後面，急漲帶來的差別越明顯，但收盤留在榜上的仍然不到兩成。</p>
+<div class="scroll"><table id="tFair"></table></div>
+<h3>反過來看：上榜的幣都有急漲嗎</h3>
+<p>日收盤前 10 名的幣，<b><span data-v="back.had3" data-x="100" data-f="0"></span>%</b> 當天有過 5 分鐘 3% 的起步，其他則是慢慢爬上去的。全部幣平均每天只有 <span data-v="back.base_had3" data-x="100" data-f="0"></span>% 會起步。這些上榜的幣在第一次起步時，中位數已經漲了 <span data-v="back.gain_at_first_trigger.1" data-x="100" data-f="1"></span>%，離當天收盤只剩 <span data-v="back.share_left" data-x="100" data-f="1"></span>%。這是事後挑出贏家來看，當下並不知道誰會上榜。</p>
+<h3>等上榜了才追呢</h3>
+<div class="scroll"><table id="tEnter"></table></div>
+</section>
+
+<section>
+<h2>起步之後繼續漲的機率</h2>
+<div class="fig"><h3>進場後，價格比進場時高的比例</h3><div class="leg" id="legUp"></div><div id="cUp"></div><p class="note">直線是 95% 誤差範圍，用「整天一起抽」的方式估，因為同一天的急漲常常一起發生。</p></div>
+<h3>和同一時間的其他幣比</h3>
+<p>急漲常常是整個市場一起動，所以更公平的比法是看同一分鐘的其他幣後來怎樣。急漲過的幣，15 分鐘、1 小時、24 小時後都輸給其他幣，兩段時期都成立。急跌的幣短時間內反彈得比別人多一點，但 24 小時後同樣落後。</p>
+<div class="scroll"><table id="tSame"></table></div>
+<h3>起步時衝得越猛，之後呢</h3>
+<p>急漲三級都輸給同時間的其他幣，而且衝得最猛的那級最差：漲 8% 以上的，24 小時後較高的比例比其他幣少 12 到 14 個百分點，只是次數不多。急跌則有另一個規律：5 分鐘內跌 5% 到 8% 的，15 分鐘和 1 小時後反彈的比例都明顯多過其他幣，兩段時期都成立。不過到了 24 小時，這個優勢就不見了。表裡的差距是和同時間其他幣相比的百分點。</p>
+<div class="scroll"><table id="tSize"></table></div>
+<h3>24 小時內最遠會走到哪</h3>
+<p>起步後波動變大，往上和往下的空間都比平常多。過半數會再漲超過 5%，但也有過半數會跌超過 5%，而且同一次常常兩邊都碰到。</p>
+<div class="scroll"><table id="tMore"></table></div>
+<h3>等它漲更多再確認，有用嗎</h3>
+<p>從起步算起已經漲到各個門檻時才進場。<b>先漲 5% 或先跌 5% 一直在一半上下或更低</b>，24 小時後還在高處的比例也沒有變好。</p>
+<div class="scroll"><table id="tLadder"></table></div>
+<h3>換成別的起步定義</h3>
+<p>1、5、15 分鐘，配上 2% 到 10%，漲跌都算，一共 30 種。</p>
+<div class="scroll"><table id="tGrid"></table></div>
+</section>
+
+<section>
+<h2>有沒有哪種情況特別會續漲</h2>
+<p>把起步拆成 <span data-v="ncells" data-f="0"></span> 種情況，每格都同時列出探索期和驗證期。箭頭代表<b>兩段時期都明顯高於（▲）或低於（▼）比較基準</b>。「先漲 5%」的基準是 50%，其他欄的基準是該時期全部急漲的平均。</p>
+<p>沒有任何一種情況能讓「先漲 5%」在兩段時期都明顯超過一半。能提高上榜機會的倒是不少：獨自起漲、4 小時內已經漲了 5%、價格貼近 7 天高點。全市場一起漲的時候最不容易上榜。</p>
+<div class="scroll"><table id="tCells"></table></div>
+</section>
+
+<section>
+<h2>讓電腦學，能不能事先猜到</h2>
+<p id="modelText"></p>
+<div class="scroll"><table id="tModel"></table></div>
+</section>
+
+<section>
+<h2>每一季、每個幣</h2>
+<div class="scroll"><table id="tQuarter"></table></div>
+<h3>查你在看的幣</h3>
+<p>兩段時期合計。次數少的幣，百分比很不可靠，30 次以下用淡色顯示。前半段續漲率高的幣，後半段並沒有比較高，所以別把某個幣的高數字當成它的個性。</p>
+<p><label for="q">幣種　</label><input id="q" type="search" placeholder="例如 DOGE" autocomplete="off"></p>
+<div class="scroll"><table id="tCoins"></table></div>
+<p class="note" id="coinNote"></p>
+</section>
+
+<section>
+<h2>怎麼做的，哪裡要小心</h2>
+<details open><summary>限制</summary><ul>
+<li>沒有扣手續費、滑價和資金費率。急漲時價差會變大，實際成績會比這裡差。</li>
+<li>數字是歷史上的比例，不是對下一次的預測，也不是投資建議。</li>
+<li>全部是合約資料，現貨榜的名次會不一樣。榜單名次是我用價格重算的，和 OKX 畫面可能有小差異。</li>
+<li>驗證期只有半年，24 小時的結果誤差範圍還很寬。</li>
+</ul></details>
+<details><summary>資料與檢查</summary><ul>
+<li>OKX 官方每日檔案，2024-12-23 到 2026-12-22，共 2.7 億根一分鐘 K 線，包含 <span data-v="facts.1" data-f="0"></span> 個已下架的合約，所以沒有「只看活下來的幣」的偏差。日期以台灣時間換日。</li>
+<li>規則在看結果之前就寫好。先只看 2026 年 6 月底以前的探索期，定案後才打開 7 月之後的驗證期。後來為了改正錯誤，兩段時期都重算過一次，起步的定義和分組沒有因此更動。</li>
+<li id="checkText"></li>
+</ul></details>
+<details><summary>和原本計畫不同的地方</summary><ul>
+<li>2025-10-11 全市場閃崩那天從主要表格拿掉。那一天就占了「5 分鐘漲 10%」案例的四成，會把平均完全帶歪。</li>
+<li>對照組原本是「前後 4 小時都平靜的時刻」，但這等於偷看未來，所以改成隨機時刻。</li>
+<li>獨立檢查抓到、已改正的三個錯誤：一、原本只排除 4 小時內同方向的起步，讓「急漲前先跌、急跌前先漲」看起來像規律，其實是篩選造成的；二、名次原本最多慢 4 分鐘，上榜機率因此偏高；三、價格沒變原本有時被算成上漲。</li>
+<li>依名次比較、和同一時間的其他幣比、依起步幅度分級、剛動過會不會再動、等漲更多再追、上榜才追、從榜單回頭看，都是後來加的分析。情況表裡的「之前 4 小時」那兩格也是。</li>
+<li>未平倉量那段資料全部落在驗證期，沒有另一段可以對照。</li>
+</ul></details>
+</section>
+</main>
+<div id="tip" role="status"></div>
+<script>
+const D=/*DATA*/null;
+const $=s=>document.querySelector(s),C={pump:"var(--pump)",crash:"var(--crash)",usual:"var(--usual)"},NM={pump:"急漲後",crash:"急跌後",usual:"平常"},NB={pump:"急漲前",crash:"急跌前",usual:"平常"};
+let P="d";
+const f=(x,n=1)=>x==null||Number.isNaN(x)?"–":(+x.toFixed(n)===0?0:x).toFixed(n).replace("-","−"),pc=(x,n=1)=>x==null?"–":f(x,n)+"%",sg=(x,n=2)=>x==null?"–":(x>0?"+":"")+f(x,n)+"%",th=n=>n==null?"–":n.toLocaleString("en-US");
+const B0=D.d;
+D.d.usual_row_p=[D.fate[1]+D.fate[2],D.fate[1]];D.d.p55=B0.grid["5m_3_up"][8];D.d.p55n=100-D.d.p55;D.ncells=D.cells.length;D.rep={x:D.repeat[0][3]/D.repeat[1][3]};
+function table(id,head,rows){$(id).innerHTML="<thead><tr>"+head.map(h=>h.t?`<th scope="col" class="${h.c}">${h.t}</th>`:`<th scope="col">${h}</th>`).join("")+"</tr></thead><tbody>"+rows.map(r=>{const c=r.cls?` class="${r.cls}"`:"";return`<tr${c}>`+(r.v||r).map(x=>typeof x=="object"&&x?`<td class="${x.c||""}">${x.t}</td>`:`<td>${x}</td>`).join("")+"</tr>"}).join("")+"</tbody>"}
+function get(p){return p.split(".").reduce((o,k)=>o?.[k],{...D,P:{rate:D[P].n.pump/D[P].days,already:D[P].already}})}
+function fill(){document.querySelectorAll("[data-v]").forEach(e=>{const v=get(e.dataset.v);e.textContent=v==null?"–":(v*(+e.dataset.x||1)).toLocaleString("en-US",{minimumFractionDigits:+e.dataset.f,maximumFractionDigits:+e.dataset.f})})}
+const tip=$("#tip");
+function hover(svg){svg.addEventListener("pointermove",e=>{const t=e.target.closest("[data-t]");if(!t){tip.style.opacity=0;return}tip.innerHTML=t.dataset.t;tip.style.opacity=1;const w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+"px";tip.style.top=(e.clientY-tip.offsetHeight-14)+"px"});svg.addEventListener("pointerleave",()=>tip.style.opacity=0)}
+function lines(id,key,o){const W=520,H=280,L=46,R=70,T=14,B=34,x=i=>L+(W-L-R)*i/(o.n-1),y=v=>T+(H-T-B)*(1-(v-o.lo)/(o.hi-o.lo));let s="";
+for(const v of o.ticks)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${o.fmt(v)}</text>`;
+for(const m of o.xt)s+=`<text x="${x(m+120)}" y="${H-10}" text-anchor="middle">${m?m+" 分":"起步"}</text>`;
+for(const k of ["usual","crash","pump"]){const a=D.paths[k][key].slice(0,o.n);s+=`<polyline fill="none" stroke="${C[k]}" stroke-width="2.2" stroke-linejoin="round" points="${a.map((v,i)=>x(i).toFixed(1)+","+y(v).toFixed(1)).join(" ")}"/><text x="${W-R+8}" y="${y(a[o.n-1])+(o.dy?.[k]||0)+4}" style="fill:var(--ink)">${NB[k]}</text>`}
+for(let i=0;i<o.n;i+=5)s+=`<rect x="${x(i)-(W-L-R)/(o.n-1)*2.5}" y="${T}" width="${(W-L-R)/(o.n-1)*5}" height="${H-T-B}" fill="transparent" data-t="${i-120?`起步前 ${120-i} 分`:"起步那 5 分鐘開頭"}<br>${["pump","crash","usual"].map(k=>NB[k]+" "+o.fmt2(D.paths[k][key][i])).join("<br>")}"/>`;
+$(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria}">${s}</svg>`;hover($(id+" svg"))}
+function upChart(){const nar=innerWidth<700,W=nar?420:1000,H=nar?330:380,L=44,R=10,T=14,B=36,lo=30,hi=70,y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo)),hs=["5 分","15 分","30 分","1 小時","4 小時","12 小時","24 小時"],g=(W-L-R)/7,U=D[P].up;let s="";
+for(const v of [30,40,50,60,70])s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v==50?"var(--soft)":"var(--line)"}" ${v==50?'stroke-dasharray="4 4"':""}/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+hs.forEach((h,i)=>{s+=`<text x="${L+g*(i+.5)}" y="${H-10}" text-anchor="middle">${nar?h.replace(" 小時","時").replace(" 分","分"):h}</text>`;["pump","usual","crash"].forEach((k,j)=>{const [m,a,b]=U[k][i],cx=L+g*(i+.5)+(j-1)*g*.24;s+=`<g data-t="${h}後，${NM[k]}<br><b>${f(m)}%</b>（${f(a)} 到 ${f(b)}）"><rect x="${cx-g*.12}" y="${T}" width="${g*.24}" height="${H-T-B}" fill="transparent"/><line x1="${cx}" x2="${cx}" y1="${y(a)}" y2="${y(b)}" stroke="${C[k]}" stroke-width="2.5"/><circle cx="${cx}" cy="${y(m)}" r="${nar?5:6.5}" fill="${C[k]}" stroke="var(--bg)" stroke-width="2"/>${nar?"":`<text x="${cx}" y="${y(b)-8}" text-anchor="middle" style="fill:var(--ink)">${f(m,0)}</text>`}</g>`})});
+$("#cUp").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="各時間後價格較高的比例">${s}</svg>`;hover($("#cUp svg"))}
+const BN=[["rv5","最近 5 分鐘成交額，24 小時平均的幾倍",1,"x"],["rv60","最近 1 小時成交額，24 小時平均的幾倍",1,"x"],["vol1h_24h","最近 1 小時波動，24 小時平均的幾倍",1,"x"],["vol24h","24 小時波動（標準差）",100,"%"],["range24","24 小時高低差",100,"%"],["breadth1h","前 1 小時有多少幣在漲",100,"%"],["r15","前 15 分鐘漲跌",100,"%2"],["r60","前 1 小時漲跌",100,"%2"],["r240","前 4 小時漲跌",100,"%2"],["r1440","前 24 小時漲跌",100,"%2"],["r10080","前 7 天漲跌",100,"%2"],["pos24","在 24 小時高低之間的位置",100,"%"],["pos7d","在 7 天高低之間的位置",100,"%"],["h_since_pump","離上次急漲幾小時",1,"h"],["pumps7d","7 天內急漲過幾次",1,"h"],["btc1h","比特幣前 1 小時漲跌",100,"%2"],["btc24h","比特幣前 24 小時漲跌",100,"%2"],["fund8h","資金費率",100,"%4"],["tv24","24 小時成交額（百萬 USDT）",1,"m"]];
+const bf=(x,m,u)=>x==null?"–":u=="x"?f(x,2)+" 倍":u=="h"?f(x,0):u=="m"?f(x>1e4?x/1e6:x,1):f(x*m,u=="%4"?4:u=="%2"?2:1)+"%";
+const au=x=>({t:f(100*x,0),c:Math.abs(x-.5)>=.1?"hi":"few"});
+const GN=k=>{const [w,x,d]=k.split("_");return`${w.slice(0,-1)} 分鐘${d=="up"?"漲":"跌"} ${x}%`};
+const KN={move:"起步幅度",crowd:"同時起步的幣",btc_w:"同 5 分鐘比特幣",rank0:"起步時名次",r1440:"24 小時已漲",r240:"4 小時已漲",volume:"起步時放量",shape:"漲法",turnover:"24 小時成交額",session:"台灣時間",since:"離上次急漲",place7d:"7 天高低位置",funding:"資金費率",prior:"之前 4 小時",age:"上市多久"};
+const CN={"crash within 4h":"剛急跌過","nothing for 4h":"沒有急漲急跌","alone":"只有它自己","1-4 others":"另外 1–4 個","5-19 others":"另外 5–19 個",">=20 others":"另外 20 個以上","BTC down":"下跌","BTC flat":"持平","BTC +0.1-0.3%":"漲 0.1–0.3%","BTC >+0.3%":"漲超過 0.3%","steady":"平均地漲","mixed":"介於中間","one minute":"集中在一分鐘","bottom 10%":"最低一成","lower half":"下半部","upper half":"上半部","top 10%":"最高一成","<1 day":"不到 1 天","1-3 days":"1–3 天",">3 days":"超過 3 天","<30 days":"不到 30 天","30-180 days":"30–180 天",">180 days":"超過 180 天",">150":"150 名以後",">=6%":"6% 以上"};
+const nice=c=>CN[c]||c.replace(/(\d)-(-?\d)/g,"$1 到 $2").replace(/^</,"低於 ").replace(/^>/,"高於 ").replace(/-(?=\d)/g,"−").replace(/(\d)M/g,"$1 百萬").replace(/(\d)x$/,"$1 倍");
+function draw(){const Q=D[P];$("#pernote").textContent=P=="d"?`探索期：2024-12 到 2026-06，${Q.days} 天，用來找規律`:`驗證期：2026-07 到 2026-12，${Q.days} 天，找規律時沒看過`;fill();upChart();
+table("#tBefore",["起步前的狀態","急漲前","急跌前","平常","分辨力：<br>急漲 vs 平常","分辨力：<br>急跌 vs 平常","分辨力：<br>急漲 vs 急跌"],BN.filter(b=>Q.before[b[0]]).map(([k,n,m,u])=>{const r=Q.before[k];return[n,bf(r[0],m,u),bf(r[1],m,u),bf(r[2],m,u),au(r[3]),au(r[4]),au(r[5])]}));
+table("#tFair",["起步時名次","次數","24 小時內碰到前 10","平常","日收盤在前 10","平常"],D.fair.filter(r=>r[1]==P).map(r=>[r[0].replace("-","–").replace(">100","100 名以後"),th(r[6]),{t:pc(r[2]),c:"hi"},pc(r[4]),{t:pc(r[3]),c:"hi"},pc(r[5])]));
+const hs={15:"15 分鐘後",60:"1 小時後",1440:"24 小時後"};
+table("#tSize",["起步那 5 分鐘","次數","15 分後較高","差距","誤差範圍","1 小時後較高","差距","誤差範圍","24 小時後較高","差距","誤差範圍"],Q.size.map(r=>[`${r[0]>0?"漲":"跌"} ${r[2]>99?r[1]+"% 以上":r[1]+"–"+r[2]+"%"}`,{t:th(r[3]),c:r[3]<200?"few":""},...[4,8,12].flatMap(i=>[pc(r[i]),{t:(r[i+1]>0?"+":"")+f(r[i+1]),c:"hi"+(r[i+2]>0?" up":r[i+3]<0?" dn":"")},`${f(r[i+2])} 到 ${f(r[i+3])}`])]));
+table("#tSame",["比進場時高的比例","急漲的幣","同時間其他幣","差距（百分點）","誤差範圍","急跌的幣","同時間其他幣","差距（百分點）","誤差範圍"],[15,60,1440].map(h=>[hs[h],...["pump","crash"].flatMap(k=>{const r=Q.same[k][h];return[pc(r[0]),pc(r[1]),{t:(r[2]>0?"+":"")+f(r[2]),c:"hi"+(r[3]>0?" up":r[4]<0?" dn":"")},`${f(r[3])} 到 ${f(r[4])}`]})]));
+const E=Q.enter,er=(n,r)=>[n,th(r[0]),pc(r[1]),{t:pc(r[2]),c:"hi"},`${f(r[3])}–${f(r[4])}%`,sg(r[8]),sg(r[5]),`${sg(r[6])} 到 ${sg(r[7])}`];
+table("#tEnter",["隔至少一天後","次數","1 小時後較高","24 小時後較高","誤差範圍","24 小時中位數","24 小時平均","誤差範圍"],[er("剛進前 10 名",E.enter10_all),er("剛進前 3 名",E.enter3_all)]);
+const mr=(n,k)=>({v:[n,...[1,2,3,4,5].map(i=>pc(Q.more[k][i])),...[1,2,3].map(i=>pc(Q.less[k][i]))],cls:k=="usual"?"ref":""});
+table("#tMore",["24 小時內曾經","再漲 5%","再漲 10%","再漲 20%","再漲 30%","再漲 50%","跌 5%","跌 10%","跌 20%"],[mr("急漲後","pump"),mr("平常","usual")]);
+table("#tLadder",["從起步算起已漲","次數","先漲 5%（比先跌 5%）","誤差範圍","1 小時後較高","24 小時後較高","24 小時中位數","24 小時平均"],Q.ladder.map(r=>["+"+r[0]+"%",{t:th(r[1]),c:r[1]<200?"few":""},{t:pc(r[2]),c:"hi"},`${f(r[3])}–${f(r[4])}%`,pc(r[5]),pc(r[6]),sg(r[7]),sg(r[8])]));
+const ks=Object.keys(Q.grid),go=k=>{const [w,x,d]=k.split("_");return(d=="up"?0:1e4)+parseInt(w)*100+ +x},gr=(n,r,c)=>({cls:c,v:[n,{t:th(r[0]),c:r[0]<200?"few":""},r[1]==null?"–":f(r[1]),pc(r[2]),{t:pc(r[3]),c:"hi"},pc(r[4]),pc(r[8]),sg(r[5]),sg(r[6]),sg(r[7]),sg(r[9],1),sg(-Math.abs(r[10]),1),pc(r[12]),pc(r[13])]});
+table("#tGrid",["起步定義","次數","每天","15 分後較高","1 小時後較高","24 小時後較高","先漲 5%","1 小時平均","24 小時平均","24 小時中位數","最遠漲到","最遠跌到","碰到前 10","收盤前 10"],[gr("平常",Q.usual_row,"ref"),...ks.sort((a,b)=>go(a)-go(b)).map(k=>gr(GN(k),Q.grid[k],k=="5m_3_up"?"main":""))])}
+function cells(){const all=D.cells_all,hold=(a,b,ra,rb)=>!a||!b||a[0]==null||b[0]==null?"":a[1]>ra&&b[1]>rb?"up hi":a[2]<ra&&b[2]<rb?"dn hi":"";let last="";
+const row=(k,n,na,nb,v,ref)=>({cls:ref,v:[k,{t:n,c:"l"},th(na)+" / "+th(nb),...[0,1,2,3,4].map(i=>{const a=v[2*i],b=v[2*i+1];return{t:a[0]==null||b[0]==null?"–":f(a[0],0)+" / "+f(b[0],0),c:ref?"":hold(a,b,i?all[2*i][0]:50,i?all[2*i+1][0]:50)}})]});
+table("#tCells",["依什麼分",{t:"情況",c:"l"},"次數<br>探索 / 驗證","先漲 5%<br>探索 / 驗證","1 小時後較高","24 小時後較高","碰到前 10","收盤前 10"],[row("全部急漲","",D.d.n.pump,D.s.n.pump,all,"ref"),...D.cells.map(c=>{const k=c[0]==last?"":KN[c[0]]||c[0];last=c[0];return row(k,nice(c[1]),c[2],c[3],c.slice(4))})])}
+function model(){const a=D.model.a,b=D.model.b,q=x=>f(100*x,0),t=(k,i)=>a[k].top[i];
+$("#modelText").innerHTML=`我把起步前的所有狀態丟給一個機器學習模型，用探索期訓練，再拿驗證期考它。它能分出「接下來一小時會不會有急漲」（分辨力 ${q(a.pump60.auc_sealed)}），但它認出的是「快要動的幣」，不是「快要漲的幣」：模型最有把握的 1% 時刻，一小時內急漲的有 ${pc(100*t("pump60",1).pump)}，急跌的也有 ${pc(100*t("pump60",1).crash)}。真的要分漲跌時，分辨力只剩 ${q(D.model.dir.auc_sealed)}。起步之後會不會續漲也幾乎猜不出來，比較猜得準的是會不會碰到漲幅榜（分辨力 ${q(b.top10.auc)}），因為從第幾名起步本來就差很多。`;
+const N={win55:"起步後：先漲 5% 還是先跌 5%",win1010:"起步後：先漲 10% 還是先跌 10%",up60:"起步後：1 小時後較高",up1440:"起步後：24 小時後較高",run20:"起步後：24 小時內再漲 20%",top10:"起步後：24 小時內碰到前 10",dayend10:"起步後：日收盤在前 10"},r=(n,m,ci,base,lo,hi)=>[n,{t:q(m),c:Math.abs(m-.5)>=.1?"hi":""},ci?`${q(ci[0])}–${q(ci[1])}`:"–",base,lo,hi];
+table("#tModel",["要猜的事（驗證期成績）","分辨力","誤差範圍","平均發生率","模型最看衰的兩成","模型最看好的兩成"],[r("平常時刻：1 小時內會不會急漲",a.pump60.auc_sealed,null,pc(100*a.pump60.base,2),"–","–"),r("平常時刻：1 小時內會不會急跌",a.crash60.auc_sealed,null,pc(100*a.crash60.base,2),"–","–"),r("有動靜時：是漲還是跌",D.model.dir.auc_sealed,D.model.dir.ci,"–","–","–"),...Object.keys(N).filter(k=>b[k]).map(k=>r(N[k],b[k].auc,b[k].ci,pc(100*b[k].base),pc(100*b[k].parts[0].hit[0]),pc(100*b[k].parts[2].hit[0])))])}
+let sort=2,dir=-1;
+function coins(){const q=$("#q").value.trim().toUpperCase(),all=D.coins.filter(c=>c[0].toUpperCase().includes(q)).sort((a,b)=>sort==0?dir*a[0].localeCompare(b[0]):dir*((a[sort]??-9)-(b[sort]??-9))),show=q?all:all.slice(0,30),p=x=>x==null?"–":f(100*x,0)+"%",s=x=>x==null?"–":sg(100*x,1);
+const H=[["幣種",0],["急漲次數",2],["15 分後較高",3],["1 小時後較高",4],["24 小時後較高",5],["先漲 5%",6],["24 小時中位數",7],["最遠漲到",8],["最遠跌到",9],["碰到前 10",10],["收盤前 10",11]];
+table("#tCoins",H.map(([n,i])=>`<button data-i="${i}"${i==sort?" data-on":""}>${n}${i==sort?(dir<0?" ↓":" ↑"):""}</button>`),show.map(c=>({cls:c[2]<30?"ref":"",v:[c[0]+(c[1]?"（已下架）":""),th(c[2]),p(c[3]),p(c[4]),p(c[5]),p(c[6]),s(c[7]),s(c[8]),s(c[9]),p(c[10]),p(c[11])]})));
+$("#coinNote").textContent=q?`找到 ${all.length} 個`:`共 ${D.coins.length} 個幣，先列 30 個，輸入名稱可以查其他的。`}
+(function(){const [n,a,b,c]=D.fate,ra=Math.round(a),rb=Math.round(b);$("#waffle").innerHTML=Array.from({length:100},(_,i)=>`<i class="${i<ra?"a":i<ra+rb?"b":""}"></i>`).join("");
+$("#fate").innerHTML=[["var(--mark)",ra,"日收盤在漲幅榜前 10"],["var(--pump)",rb,"碰到過前 10，收盤前掉下來"],["var(--never)",100-ra-rb,"24 小時內沒進過前 10"]].map(([k,v,t])=>`<li><i style="background:${k}"></i><b>${v}%</b><span>${t}</span></li>`).join("")+`<li class="note" style="display:block">起步時不在前 10 名的 ${th(n)} 次急漲</li>`;
+$("#legUp").innerHTML=["pump","usual","crash"].map(k=>`<span><i style="background:${C[k]}"></i>${NM[k]}</span>`).join("");
+lines("#cVol","v",{n:121,lo:0,hi:1.5,ticks:[0,.5,1,1.5],xt:[-120,-60,0],fmt:v=>f(v,1)+" 倍",fmt2:v=>f(v,2)+" 倍",aria:"起步前兩小時的成交量"});
+lines("#cPrice","p",{n:121,lo:-1,hi:1,ticks:[-1,-.5,0,.5,1],xt:[-120,-60,0],fmt:v=>(v>0?"+":"")+f(v,1)+"%",fmt2:v=>sg(v),dy:{crash:-16,usual:0,pump:16},aria:"起步前兩小時的價格"});
+table("#tRepeat",["時段",{t:"過去 4 小時",c:"l"},"看了幾個時刻","接下來 1 小時會急漲","誤差範圍","接下來 1 小時會急跌","誤差範圍"],D.repeat.map(r=>[r[0]=="disc"?"探索期":"驗證期",{t:r[1]=="moved"?"漲或跌過 3%":"沒動過",c:"l"},th(r[2]),{t:pc(r[3]),c:"hi"},`${f(r[4])}–${f(r[5])}%`,{t:pc(r[6]),c:"hi"},`${f(r[7])}–${f(r[8])}%`]));
+table("#tQuarter",["急漲發生在","次數","15 分後較高","1 小時後較高","平常","24 小時後較高","平常","先漲 5%","收盤前 10"],D.quarter.map(r=>[r.q.replace("Q"," 年第 ")+" 季",th(r.n),pc(100*r.up15),{t:pc(100*r.up60),c:"hi"},pc(100*r.usual60),{t:pc(100*r.up24),c:"hi"},pc(100*r.usual24),pc(100*r.p55),pc(100*r.dayend10)]));
+$("#checkText").textContent=D.check;cells();model();coins();draw();
+$("#per").onclick=e=>{const b=e.target.closest("button");if(!b)return;P=b.dataset.p;document.querySelectorAll("#per button").forEach(x=>x.setAttribute("aria-pressed",x==b));draw()};
+$("#q").oninput=coins;$("#tCoins").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;dir=i==sort?-dir:i?-1:1;sort=i;coins()};
+let nar=innerWidth<700;addEventListener("resize",()=>{if(nar!=innerWidth<700){nar=!nar;upChart()}})})();
+</script>
+</body>
+</html>

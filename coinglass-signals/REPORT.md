@@ -51,3 +51,7 @@ R = 淨損益 / 止損距離，已扣手續費、滑價、資金費。「每根�
 
 ## 重跑
 `python fetch_data.py`（約 2 分鐘）→ `python backtest.py` → `python sealed.py` → `python check_legend.py`（需要 Node）
+
+## 往後記錄（2026-12-28 起）
+規則凍結，新訊號由 GitHub 每天自動記錄。做法與判定標準見 `FORWARD.md`，
+成績見 `coinglass-forward` 分支的 `STATUS.md`。檢查：`python check_forward.py`。

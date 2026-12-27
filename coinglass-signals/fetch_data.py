@@ -7,6 +7,7 @@ Usage: python fetch_data.py
 import concurrent.futures as cf
 import datetime as dt
 import io
+import json
 import pathlib
 import sys
 import time
@@ -85,6 +86,15 @@ def build(c):
     m = m.drop(columns=["create_time", "symbol"]).apply(lambda s: s if s.name == "t" else pd.to_numeric(s, errors="coerce"))
     m.drop_duplicates("t").sort_values("t").to_parquet(OUT / f"{c}_metrics.parquet")
     f = read(RAW / c / "funding")
+    # the archive has funding by whole months only: the running month comes from the public API
+    first = int(pd.Timestamp(END.year, END.month, 1).timestamp() * 1000)
+    last = int(pd.Timestamp(END).timestamp() * 1000) + 86_400_000 - 1
+    url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={c}&startTime={first}&endTime={last}&limit=1000"
+    with urllib.request.urlopen(url, timeout=40) as r:
+        new = pd.DataFrame(json.load(r))
+    assert len(new) >= 3 * END.day - 3, (c, "funding rows from the API", len(new))
+    new = pd.DataFrame({"calc_time": new.fundingTime, "last_funding_rate": new.fundingRate.astype(float)})
+    f = pd.concat([f, new], ignore_index=True)
     f["t"] = pd.to_datetime(f.calc_time, unit="ms").dt.floor("min")
     f[["t", "last_funding_rate"]].drop_duplicates("t").sort_values("t").to_parquet(OUT / f"{c}_funding.parquet")
     print(c, "k5", len(k), k.t.min(), k.t.max(), "| metrics", len(m), m.t.min(), m.t.max(), "| funding", len(f), flush=True)

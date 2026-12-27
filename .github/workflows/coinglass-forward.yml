@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           code=0
-          git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null || code=$?
+          git ls-remote --exit-code origin "refs/heads/$BRANCH" > /dev/null || code=$?
           if [ "$code" = 0 ]; then
             git fetch --depth 1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
             git worktree add -B "$BRANCH" log "origin/$BRANCH"

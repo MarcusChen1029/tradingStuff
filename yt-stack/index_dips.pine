@@ -1,0 +1,44 @@
+//@version=6
+// SPY / QQQ 日線進出場。規則與回測：yt-stack/SPEC.md、REPORT.md。研究用，不是投資建議。
+// 收盤成立，隔日開盤成交。資金全額、不槓桿、只做多。請用日線圖，並打開「調整股息」（ADJ）。
+strategy("SPY QQQ 日線進出場", "日線進出場", overlay = true, initial_capital = 100000,
+     default_qty_type = strategy.percent_of_equity, default_qty_value = 100,
+     commission_type = strategy.commission.percent, commission_value = 0.02)
+
+rule = input.string("自動", "規則", options = ["自動", "D3 急跌反彈", "D3F 急跌反彈（只在 SMA200 之上）", "D4 週一收低", "T1 SMA225 趨勢"],
+     tooltip = "自動：QQQ 用 D3，其他用 D3F。2016 到 2026 通過考題的只有 QQQ 的 D3，和 SPY 的 D3F、D4、T1。")
+from = input.time(timestamp("2016-01-01"), "從哪天開始")
+
+isQqq = syminfo.ticker == "QQQ"
+pick = rule == "自動" ? (isQqq ? "D3" : "D3F") : str.substring(rule, 0, str.pos(rule, " "))
+
+ibs = high > low ? (close - low) / (high - low) : 0.5
+sma200 = ta.sma(close, 200)
+sma225 = ta.sma(close, 225)
+band = ta.highest(high, 10) - 2.5 * ta.sma(high - low, 25)
+dip = close < band and ibs < 0.3
+crossUp = ta.crossover(close, sma225)
+
+enter = switch pick
+    "D3" => dip
+    "D3F" => dip and close > sma200
+    "D4" => dayofweek == dayofweek.monday and close < close[1]
+    => crossUp
+leave = pick == "T1" ? close < sma225 : close > high[1]
+// D4 最多抱 5 天；到期當天又有新訊號就續抱，重新算 5 天
+var int start = na
+expired = pick == "D4" and bar_index - start >= 4
+
+if not timeframe.isdaily
+    runtime.error("請切到日線圖：這套規則只在日線回測過。")
+if time >= from and strategy.position_size == 0 and enter
+    strategy.entry("多", strategy.long)
+    start := bar_index + 1
+if strategy.position_size > 0 and (leave or expired)
+    if enter and not leave
+        start := bar_index + 1
+    else
+        strategy.close("多", comment = leave ? "出場" : "到期")
+
+plot(pick == "T1" or pick == "D4" ? na : band, "買進線", color = color.new(color.teal, 30))
+plot(pick == "D3F" ? sma200 : pick == "T1" ? sma225 : na, "趨勢均線", color = color.new(color.orange, 20))

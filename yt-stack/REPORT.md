@@ -46,6 +46,8 @@
 ## 重跑
 `python fetch.py` → `python fill.py` → `python crypto.py dev` → `python crypto.py exam`；`python daily.py dev` → `python daily.py exam`；檢查用 `test_*.py`、`check_*.py`。舊 6 幣的資料來自 `../coinglass-signals/fetch_data.py`。
 
-## 往後記錄（2026-12-29 起）
+完整歷史、複利、逐年、逐幣：`BACKTEST.md`（`python full_backtest.py`）。
+
+## 往後記錄（2026-12-28 起暫停，先討論回測）
 規則凍結，5 條規則的新訊號由 GitHub 每天自動記錄。做法與判定標準見 `FORWARD.md`，
 成績和下一個開盤要做的動作見 `yt-forward` 分支的 `STATUS.md`。檢查：`python check_yt_forward.py`。

@@ -20,6 +20,9 @@ def load(s):
         d = d[~d.index.duplicated(keep="last")]
         d.to_parquet(p)
     b = pd.read_parquet(p)
+    if s in FX:  # Yahoo has single wrong days in 2008: a jump above 5% that is undone the next day
+        r = b.close.pct_change()
+        b = b[~((r.abs() > 0.05) & (r.shift(-1).abs() > 0.05) & (r * r.shift(-1) < 0))]
     # bad ticks: the range must contain open and close
     b["high"], b["low"] = b[["open", "high", "close"]].max(axis=1), b[["open", "low", "close"]].min(axis=1)
     return b

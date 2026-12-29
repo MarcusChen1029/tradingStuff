@@ -15,13 +15,13 @@ from backtest import run  # noqa: E402
 from check_video import START, nq1, stats, to5  # noqa: E402
 
 URL = "https://api-gateway.hz.vestmarkets.com/v2/klines/history"
-PATH = os.path.join(HERE, "data", "vest_ndx_{}.csv")
+PATH = os.path.join(HERE, "data", "vest_{}_{}.csv")
 
 
-def fetch(iv, minutes):
+def fetch(iv, minutes, sym="NDX-USD-PERP", name="ndx"):
     rows, end, now = {}, int(time.time() * 1000), int(time.time() * 1000)
     while True:
-        r = requests.get(URL, params={"symbol": "NDX-USD-PERP", "interval": iv, "endTime": end, "limit": 1000}, timeout=30)
+        r = requests.get(URL, params={"symbol": sym, "interval": iv, "endTime": end, "limit": 1000}, timeout=30)
         r.raise_for_status()
         j = [x for x in r.json()["data"] if x[0] not in rows] if isinstance(r.json(), dict) else [x for x in r.json() if x[0] not in rows]
         if not j:
@@ -30,11 +30,11 @@ def fetch(iv, minutes):
         end = min(rows)
         time.sleep(0.4)
     d = pd.DataFrame.from_dict(rows, orient="index", columns=list("ohlcv")).sort_index()
-    d[d.index + minutes * 60_000 <= now].to_csv(PATH.format(iv), index_label="ms")
+    d[d.index + minutes * 60_000 <= now].to_csv(PATH.format(name, iv), index_label="ms")
 
 
-def load(iv):
-    d = pd.read_csv(PATH.format(iv))
+def load(iv, name="ndx"):
+    d = pd.read_csv(PATH.format(name, iv))
     d.index = pd.to_datetime(d.pop("ms"), unit="ms", utc=True)
     return d
 

@@ -7,7 +7,7 @@ import importlib.util
 _s = importlib.util.spec_from_file_location("snr", HERE.parent / "snr-backtest" / "backtest.py")
 snr = importlib.util.module_from_spec(_s); sys.modules["snr"] = snr; _s.loader.exec_module(snr)
 DATA, MARKETS = HERE / "data", dict(XAU="黃金", SPY="SPY", QQQ="QQQ（那斯達克）", CL="WTI 原油")
-MAKER, TAKER, SLIP = 0.0002, 0.0005, 0.0001
+MAKER, TAKER, SLIP, M15 = 0.0002, 0.0005, 0.0001, 900_000
 
 def fetch_all():
     import fetch
@@ -49,8 +49,9 @@ def bias(d, rule):
         out[s] = (side, loc)
     return out
 
-def run(d, htf="4h", k=3.0, entry="snr", seed=0):
-    """All trades. kind: with = along the higher timeframe, against = pullback day, range = not traded by the rules."""
+def run(d, htf="4h", k=3.0, entry="snr", seed=0, stop_at="leg", min_rr=0.0, manage=False):
+    """All trades. kind: with = along the higher timeframe, against = pullback day, range = not traded by the rules.
+    stop_at: leg = the day's low, h1 / m15 = beyond the next SNR level. manage = his hours, break-even and days off (SPEC.md, version 2)."""
     b = group(d, "15min")
     a = np.column_stack([b.index.astype("datetime64[ms]").astype(np.int64), b[["open", "high", "low", "close"]]]).astype(float)
     atr, (price, side, born, touched) = snr.atr(a), snr.levels(a, True)
@@ -60,35 +61,62 @@ def run(d, htf="4h", k=3.0, entry="snr", seed=0):
     o5, h5, l5, c5, t5 = (d[x].to_numpy(float) for x in ("open", "high", "low", "close", "ts"))
     pos5 = d.index.floor("15min")
     beg, fin = pos5.searchsorted(b.index, side="left"), pos5.searchsorted(b.index, side="right")
+    if stop_at == "h1":
+        g = group(d, "1h"); q = np.column_stack([np.zeros(len(g)), g[["open", "high", "low", "close"]]]).astype(float)
+        p2, s2, n2, _ = snr.levels(q, False)
+        n2 = a[:, 0].searchsorted(g.index.astype("datetime64[ms]").astype(np.int64).to_numpy()[n2] + 3_600_000 - M15)   # first 15m bar whose close is at or after the level's
+        age = 460                                                    # 5 trading days of 23 hours
+    else:
+        p2, s2, n2, age = price, side, born, 300
+    uh = b.index.hour.to_numpy()
+    def stop_for(px, sd, i, lo, hi):
+        if stop_at != "leg":
+            near = p2[(s2 == sd) & (n2 <= i) & (n2 > i - age) & (sd * (px - p2) > 0.25 * atr[i])]
+            if len(near): return near.max() - 0.1 * atr[i] if sd > 0 else near.min() + 0.1 * atr[i]
+        pad = 0.1 * atr[i] if manage or stop_at != "leg" else 0
+        return lo - pad if sd > 0 else hi + pad
     out = []
     for s, idx in b.groupby("session").indices.items():
         tr_side, loc = bi[s]
         u, p, stop, target, sd, trade = rng.random(), None, 0, 0, 0, None
-        i0, last5 = idx[0], fin[idx[-1]] - 1
+        i0, last5, count = idx[0], fin[idx[-1]] - 1, 0
+        day = s.date()
+        off = manage and (day in snr.HOLIDAYS or (day.weekday() == 4 and day.day <= 7))
+        ev = set(snr.events(day)) if manage else set()
+        quiet = ev | {e - M15 for e in ev}
         for i in idx:
+            if manage and (a[i, 0] in quiet or 16 <= uh[i] < 22): p = None
             for j in range(beg[i], fin[i]):
                 if trade is None and p is not None and (l5[j] <= p if sd > 0 else h5[j] >= p):
                     px = min(p, o5[j]) if sd > 0 else max(p, o5[j])
                     if sd * (px - stop) > 0:
-                        trade = dict(session=s, side=sd, entry=px, stop=stop, target=target, t=t5[j], kind="range" if not tr_side else "with" if sd == tr_side else "against", loc=loc, new=True)
+                        trade = dict(session=s, side=sd, entry=px, stop=stop, stop0=stop, target=target, t=t5[j], kind="range" if not tr_side else "with" if sd == tr_side else "against", loc=loc, new=True)
+                        count += 1
                     p = None
                 if trade:
                     q = trade["side"]
-                    if (l5[j] <= trade["stop"]) if q > 0 else (h5[j] >= trade["stop"]):
-                        x, how = trade["stop"], "stop"
+                    if manage and 16 <= uh[i] < 22:                  # 00:00 Taiwan
+                        x, how = o5[j], "time"
+                    elif (l5[j] <= trade["stop"]) if q > 0 else (h5[j] >= trade["stop"]):
+                        x, how = trade["stop"], "stop" if trade["stop"] == trade["stop0"] else "be"
                         if not trade["new"]: x = min(x, o5[j]) if q > 0 else max(x, o5[j])
                     elif not trade["new"] and ((h5[j] >= trade["target"]) if q > 0 else (l5[j] <= trade["target"])):
                         x, how = trade["target"], "target"
                     elif j == last5:
                         x, how = c5[j], "time"
+                    elif j == fin[i] - 1 and a[i, 0] + M15 in ev:    # the candle before London, New York, FOMC
+                        if q * (c5[j] - trade["entry"]) > 0:
+                            trade["stop"], trade["new"] = trade["entry"], False; continue
+                        x, how = c5[j], "event"
                     else:
                         trade["new"] = False; continue
-                    risk = q * (trade["entry"] - trade["stop"])
+                    risk = q * (trade["entry"] - trade["stop0"])
                     cost = trade["entry"] * MAKER + x * (MAKER if how == "target" else TAKER + SLIP)
                     trade |= dict(exit=x, how=how, t_out=t5[j], rr=q * (trade["target"] - trade["entry"]) / risk, gross=q * (x - trade["entry"]) / risk, cost=cost / risk)
                     trade["net"] = trade["gross"] - trade["cost"]
                     out.append(trade); trade = None
             p = None
+            if manage and (off or count >= 2 or uh[i] >= 16): continue
             if trade or hr[i] in (15, 16) or (hr[i] == 14 and b.index[i].minute == 45):
                 continue
             hh, ll = H[i0:i + 1], L[i0:i + 1]
@@ -103,13 +131,16 @@ def run(d, htf="4h", k=3.0, entry="snr", seed=0):
             z0, z1 = (lo, min(mid, C[i])) if sd > 0 else (max(mid, C[i]), hi)
             if entry == "random":
                 p = lo + u * (mid - lo) if sd > 0 else hi - u * (hi - mid)
-                p = p if z0 < p < z1 else None
+                cand = [p] if z0 < p < z1 else []
             else:
                 n = np.searchsorted(born, i, side="right"); m = max(0, n - 4000)
                 ok = (side[m:n] == sd) & (touched[m:n] > i) & (price[m:n] > z0) & (price[m:n] < z1)
-                if ok.any():
-                    p = price[m:n][ok].max() if sd > 0 else price[m:n][ok].min()
-            stop, target = (lo, hi) if sd > 0 else (hi, lo)
+                cand = np.unique(price[m:n][ok])[::-sd]              # nearest first
+            p, target = None, hi if sd > 0 else lo
+            for px in cand:
+                stop = stop_for(px, sd, i, lo, hi)
+                if sd * (px - stop) > 0 and sd * (target - px) >= min_rr * sd * (px - stop):
+                    p = px; break
     return pd.DataFrame(out).drop(columns="new") if out else pd.DataFrame()
 
 def stat(t):

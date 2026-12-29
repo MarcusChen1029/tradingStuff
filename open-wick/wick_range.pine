@@ -1,24 +1,36 @@
 //@version=6
-indicator("開盤插針範圍", shorttitle="插針範圍", overlay=true, max_lines_count=500, max_labels_count=50)
+indicator("開盤插針範圍", shorttitle="插針範圍", overlay=true, max_lines_count=500, max_labels_count=100)
 // 美股開盤第一根 K 棒的插針範圍。不是買賣訊號。
 // 插針深度 = 開盤價往上和往下兩段距離裡，比較短的那一段。
-// 線的距離 = 前 10 個交易日「開盤第一根」的平均全長 x 固定倍數。倍數來自 49 個 OKX 股票永續，見 open-wick/REPORT.md。
-// 開盤那一刻就算好，之後不會變；只用今天以前的資料。
+// 線的距離 = 前 10 個交易日「開盤第一根」的平均全長 x 固定倍數。倍數來自 49 個 OKX 股票永續，見 open-wick/ladder.py。
+// 開盤前：距離已經確定，中心先用現價，線（虛線）會跟著現價移動。開盤那一刻：中心鎖在開盤價，線（實線）不再變。
 
 grpA = "設定"
-n        = input.int(5, "開盤第一根的長度（分鐘）", options=[5, 15], group=grpA, tooltip="圖表週期要能整除它：選 5 用 1 或 5 分鐘圖，選 15 用 1、3、5 或 15 分鐘圖。歷史另外用這個長度的 K 棒讀，所以 1 分鐘圖也夠 10 天。")
-extend   = input.int(60, "線畫多長（分鐘）", minval=5, maxval=390, group=grpA)
-showDays = input.int(5, "顯示最近幾天", minval=1, maxval=60, group=grpA)
+n        = input.int(5, "開盤第一根的長度（分鐘）", options=[5, 15], group=grpA, tooltip="圖表週期要能整除它：選 5 用 1 或 5 分鐘圖，選 15 用 1、3、5 或 15 分鐘圖。")
+extend   = input.int(60, "線畫多長（分鐘）", minval=5, maxval=390, group=grpA, tooltip="開盤後過了這段時間，就改畫下一次開盤的預估線。")
+showDays = input.int(5, "顯示最近幾天", minval=1, maxval=30, group=grpA)
+showPre  = input.bool(true, "開盤前畫預估線", group=grpA)
 showTab  = input.bool(true, "顯示表格", group=grpA)
-c80 = input.color(#2e9e6b, "80% 顏色", group=grpA)
-c90 = input.color(#d08a1d, "90% 顏色", group=grpA)
-c95 = input.color(#d2453d, "95% 顏色", group=grpA)
+grpB = "要畫哪些線"
+s50 = input.bool(true, "50%", inline="50", group=grpB)
+k50 = input.color(#5b8def, "", inline="50", group=grpB)
+s60 = input.bool(true, "60%", inline="60", group=grpB)
+k60 = input.color(#2aa5b8, "", inline="60", group=grpB)
+s70 = input.bool(true, "70%", inline="70", group=grpB)
+k70 = input.color(#2e9e6b, "", inline="70", group=grpB)
+s80 = input.bool(true, "80%", inline="80", group=grpB)
+k80 = input.color(#b59a1a, "", inline="80", group=grpB)
+s90 = input.bool(true, "90%", inline="90", group=grpB)
+k90 = input.color(#d9772b, "", inline="90", group=grpB)
+s95 = input.bool(true, "95%", inline="95", group=grpB)
+k95 = input.color(#d2453d, "", inline="95", group=grpB)
 
 DAYS = 10
 TZ   = "America/New_York"
-m80  = n == 5 ? 0.34 : 0.31
-m90  = n == 5 ? 0.42 : 0.41
-m95  = n == 5 ? 0.52 : 0.48
+var array<string> names = array.from("50%", "60%", "70%", "80%", "90%", "95%")
+var array<float>  mult  = n == 5 ? array.from(0.16, 0.21, 0.26, 0.32, 0.42, 0.52) : array.from(0.16, 0.21, 0.26, 0.31, 0.40, 0.48)
+var array<bool>   shown = array.from(s50, s60, s70, s80, s90, s95)
+var array<color>  cols  = array.from(k50, k60, k70, k80, k90, k95)
 
 // 紐約證交所休市日（永續這些天照常有 K 棒，所以要排除）。2028 年起要補。
 var array<int> closed = array.from(20260101, 20260119, 20260216, 20260403, 20260525, 20260619, 20260703, 20260907, 20261126, 20261225, 20270101, 20270118, 20270215, 20270326, 20270531, 20270618, 20270705, 20270906, 20271125, 20271224)
@@ -38,10 +50,8 @@ start = inWin and not inWin[1]
 // 在 5 或 15 分鐘 K 棒上算：前 10 個開盤的平均全長、已有幾個、以及過去實際落在線內的天數
 stats() =>
     var array<float> ranges = array.new<float>()
+    var array<int> hit = array.new<int>(6, 0)
     var int days = 0
-    var int in80 = 0
-    var int in90 = 0
-    var int in95 = 0
     t0 = timestamp(TZ, year(time, TZ), month(time, TZ), dayofmonth(time, TZ), 9, 30, 0)
     w = dayofweek(time, TZ)
     ok = w != dayofweek.saturday and w != dayofweek.sunday and not closed.includes(year(time, TZ) * 10000 + month(time, TZ) * 100 + dayofmonth(time, TZ))
@@ -51,74 +61,93 @@ stats() =>
             wick = math.min(high[1] - open[1], open[1] - low[1])
             avg = ranges.avg()
             days += 1
-            in80 += wick <= avg * m80 ? 1 : 0
-            in90 += wick <= avg * m90 ? 1 : 0
-            in95 += wick <= avg * m95 ? 1 : 0
+            for i = 0 to 5
+                if wick <= avg * mult.get(i)
+                    hit.set(i, hit.get(i) + 1)
         ranges.push(high[1] - low[1])
         if ranges.size() > DAYS
             ranges.shift()
-    [ranges.size() == DAYS ? ranges.avg() : na, ranges.size(), days, in80, in90, in95]
+    [ranges.size() == DAYS ? ranges.avg() : na, ranges.size(), days, hit.get(0), hit.get(1), hit.get(2), hit.get(3), hit.get(4), hit.get(5)]
 
-[past, have, days, in80, in90, in95] = request.security(syminfo.tickerid, str.tostring(n), stats())
+[past, have, days, h50, h60, h70, h80, h90, h95] = request.security(syminfo.tickerid, str.tostring(n), stats())
 
-var array<line>  lines = array.new<line>()
-var array<label> tags  = array.new<label>()
+type Ladder
+    array<line>  ln
+    array<label> lb
+
+var array<Ladder> old = array.new<Ladder>()
+var Ladder pre = Ladder.new(array.new<line>(), array.new<label>())
 var float o = na
 var float base = na
 
-draw(float y, color c, string s, int w) =>
-    lines.push(line.new(openT, y, openT + extend * 60000, y, xloc=xloc.bar_time, color=c, style=s, width=w))
+method wipe(Ladder this) =>
+    while this.ln.size() > 0
+        this.ln.pop().delete()
+    while this.lb.size() > 0
+        this.lb.pop().delete()
 
-tag(float y, color c, string t) =>
-    tags.push(label.new(openT + extend * 60000, y, t, xloc=xloc.bar_time, style=label.style_label_left, color=color.new(c, 100), textcolor=c, size=size.small))
+method draw(Ladder this, float mid, float avg, int t0, bool isPre) =>
+    t1 = t0 + extend * 60000
+    st = isPre ? line.style_dashed : line.style_solid
+    this.ln.push(line.new(t0, mid, t1, mid, xloc=xloc.bar_time, color=color.gray, style=line.style_dotted))
+    for i = 0 to 5
+        if shown.get(i)
+            c = cols.get(i)
+            for sgn = -1 to 1 by 2
+                y = mid + sgn * avg * mult.get(i)
+                this.ln.push(line.new(t0, y, t1, y, xloc=xloc.bar_time, color=c, style=st))
+                this.lb.push(label.new(t1, y, names.get(i) + (isPre ? " 預估" : ""), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(c, 100), textcolor=c, size=size.small))
 
-// 開盤：用前 10 天的平均全長畫線
+// 開盤：中心鎖在開盤價
 if start
     o := open
     base := past
-    while tags.size() > 0
-        tags.pop().delete()
+    if old.size() > 0
+        last = old.last()
+        while last.lb.size() > 0
+            last.lb.pop().delete()
     if not na(base)
-        draw(o, color.gray, line.style_dotted, 1)
-        draw(o + base * m80, c80, line.style_solid, 2)
-        draw(o - base * m80, c80, line.style_solid, 2)
-        draw(o + base * m90, c90, line.style_solid, 1)
-        draw(o - base * m90, c90, line.style_solid, 1)
-        draw(o + base * m95, c95, line.style_dashed, 1)
-        draw(o - base * m95, c95, line.style_dashed, 1)
-        tag(o + base * m80, c80, "80%")
-        tag(o - base * m80, c80, "80%")
-        tag(o + base * m90, c90, "90%")
-        tag(o - base * m90, c90, "90%")
-        tag(o + base * m95, c95, "95%")
-        tag(o - base * m95, c95, "95%")
-        while lines.size() > 7 * showDays
-            lines.shift().delete()
+        now = Ladder.new(array.new<line>(), array.new<label>())
+        now.draw(o, base, openT, false)
+        old.push(now)
+        if old.size() > showDays
+            old.shift().wipe()
 
-var table t = table.new(position.top_right, 5, 5, bgcolor=color.new(chart.bg_color, 10), border_width=1, border_color=color.new(color.gray, 70))
+// 現在是不是在等下一次開盤
+waiting = not isDay or time < openT or time >= openT + extend * 60000
+
+if barstate.islast and tfOk
+    pre.wipe()
+    if showPre and waiting and not na(past)
+        pre.draw(close, past, time, true)
+
+var table t = table.new(position.top_right, 5, 8, bgcolor=color.new(chart.bg_color, 10), border_width=1, border_color=color.new(color.gray, 70))
 cell(int c, int r, string s, color k) =>
     t.cell(c, r, s, text_color=k, text_size=size.small, text_halign=c == 0 ? text.align_left : text.align_right)
-row(int r, string p, float m, int hit, color k) =>
-    cell(0, r, p, k)
-    cell(1, r, str.tostring(base * m / o * 100, "0.00") + "%", k)
-    cell(2, r, str.tostring(o + base * m, format.mintick), k)
-    cell(3, r, str.tostring(o - base * m, format.mintick), k)
-    cell(4, r, days > 0 ? str.tostring(hit) + "/" + str.tostring(days) + " 天" : "-", k)
 
 if barstate.islast and showTab
-    t.clear(0, 0, 4, 4)
+    t.clear(0, 0, 4, 7)
+    mid = waiting ? close : o
+    avg = waiting ? past : base
     if not tfOk
         cell(0, 0, "請改用能整除 " + str.tostring(n) + " 分鐘的分鐘圖", color.red)
-    else if na(o)
-        cell(0, 0, "圖上還沒有美股開盤的 K 棒，往左拉或換大一點的週期", color.orange)
-    else if na(base)
+    else if na(avg) or na(mid)
         cell(0, 0, "資料不足：需要前 10 個開盤，目前 " + str.tostring(have) + " 個", color.orange)
     else
-        cell(0, 0, "插針不超過", chart.fg_color)
-        cell(1, 0, "距離", chart.fg_color)
-        cell(2, 0, "上線", chart.fg_color)
-        cell(3, 0, "下線", chart.fg_color)
-        cell(4, 0, "過去實際", chart.fg_color)
-        row(1, "80%", m80, in80, c80)
-        row(2, "90%", m90, in90, c90)
-        row(3, "95%", m95, in95, c95)
+        cell(0, 0, waiting ? "下次開盤（預估）" : "今天開盤（已鎖定）", chart.fg_color)
+        cell(1, 0, waiting ? "以現價為中心" : "以開盤價為中心", chart.fg_color)
+        cell(2, 0, str.tostring(mid, format.mintick), chart.fg_color)
+        cell(0, 1, "插針不超過", chart.fg_color)
+        cell(1, 1, "距離", chart.fg_color)
+        cell(2, 1, "上線", chart.fg_color)
+        cell(3, 1, "下線", chart.fg_color)
+        cell(4, 1, "過去實際", chart.fg_color)
+        hits = array.from(h50, h60, h70, h80, h90, h95)
+        for i = 0 to 5
+            k = cols.get(i)
+            d = avg * mult.get(i)
+            cell(0, i + 2, names.get(i), k)
+            cell(1, i + 2, str.tostring(d, format.mintick) + "（" + str.tostring(d / mid * 100, "0.00") + "%）", k)
+            cell(2, i + 2, str.tostring(mid + d, format.mintick), k)
+            cell(3, i + 2, str.tostring(mid - d, format.mintick), k)
+            cell(4, i + 2, days > 0 ? str.tostring(hits.get(i)) + "/" + str.tostring(days) + " 天" : "-", k)

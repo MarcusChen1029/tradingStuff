@@ -1,0 +1,35 @@
+# Fibonacci retracement inside big and small trends
+
+Fixed on 2026-12-30, before any result was read.
+
+**Question.** In a trend, when price has pulled back into a Fibonacci zone, how often does the trend
+go on, how often does it break, and how often does it go sideways? Asked for big trends, and for the small
+trends that make up a big trend.
+
+**Swings.** ATR(14, Wilder). A swing high is confirmed once price is 2 x ATR below it, a swing low once price is
+2 x ATR above it.
+
+**Trend.** Up = the last confirmed low A is above the low before it, and a candle has closed above the last confirmed
+high. Down is the mirror image. The trend ends when a candle closes beyond A, a swing beyond A is confirmed, or a
+lower high is confirmed (an inside swing = range).
+
+**Retracement.** 0% = B, the furthest price since A; 100% = A. B moves when price makes a new extreme, and the zones
+start again. Event = the FIRST candle that CLOSES in a zone (23.6-38.2, 38.2-50, 50-61.8, 61.8-78.6, 78.6-100) for
+that A and B. Everything is known at that close. No event while A and B are on the same candle, because
+their order is unknown. (Both this and the restart after a candle beyond both ends were added by the tests, before any
+result was read.)
+
+**Result**, from the next candle on, closes only:
+- continue: a close beyond B
+- break: a close beyond A
+- range: neither within max(10, candles from A to B) candles. For these, the side that breaks later is kept too.
+
+**Big and small.** Three pairs: 1D/1H, 4H/15m, 1H/5m. The small trend uses the same rules on its own candles and is
+labelled by the big trend at the last CLOSED big candle: with it, against it, or no big trend.
+
+**Markets, each on its own.** BTC ETH SOL BNB XRP DOGE (Binance perpetuals, 2021-12 to 2026-12), NQ futures (2015-01 to
+2025-07), SPX CFD and spot gold (Dukascopy, 2021-09 to 2026-11).
+
+**Comparison.** 200 fake histories per market: every 5-minute candle keeps its size and time but its direction is a coin
+flip. All candles are rebuilt from those and go through the same code. z = (real - fake mean) / fake spread.
+A cell counts as different from chance only with |z| >= 3, at least 100 events, and the same sign in both halves.

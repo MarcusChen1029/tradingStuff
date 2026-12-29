@@ -45,8 +45,10 @@ def qqq_perp():
     return d.rename(columns={"open": "o", "high": "h", "low": "l", "close": "c"})[list("ohlc")].sort_index()
 
 
-def run(df, use_ma=True, ema=False, flat=True, retry=False, rr=3.0):
-    c15 = df["c"].resample("15min").last().dropna()
+def run(df, use_ma=True, ema=False, flat=True, retry=False, rr=3.0, c15=None, step=5):
+    """c15 = longer 15-minute closes for the averages; step = candle length in minutes."""
+    if c15 is None:
+        c15 = df["c"].resample("15min").last().dropna()
     ma = (lambda n: c15.ewm(span=n, adjust=False).mean().where(np.arange(len(c15)) >= n)) if ema else (lambda n: c15.rolling(n).mean())
     # Value of the last closed 15-minute candle, as in the Pine script.
     trend = (ma(50) - ma(200)).shift(1).reindex(df.index.floor("15min")).to_numpy()
@@ -66,7 +68,7 @@ def run(df, use_ma=True, ema=False, flat=True, retry=False, rr=3.0):
                 px, kind = (min(o[i], sl) if pos == 1 else max(o[i], sl)), "stop"
             elif (h[i] >= tp) if pos == 1 else (l[i] <= tp):
                 px, kind = tp, "target"
-            elif flat and hm[i] + 5 >= 960:
+            elif flat and hm[i] + step >= 960:
                 px, kind = c[i], "time"
             if px is not None:
                 risk = abs(en - sl)

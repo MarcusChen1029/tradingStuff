@@ -119,8 +119,9 @@ def market(c, real, cost, funding=0.0):
 
 
 def book(sectors, get, cost=0.0003, funding=0.0):
-    """Per-market results, and the portfolio: sectors equal, markets equal inside a sector."""
-    per = {m: market(*get(m), cost, funding) for ms in sectors.values() for m in ms}
+    """Per-market results, and the portfolio: sectors equal, markets equal inside a sector. cost and funding: a number or one per market."""
+    of = lambda x, m: x(m) if callable(x) else x
+    per = {m: market(*get(m), of(cost, m), of(funding, m)) for ms in sectors.values() for m in ms}
     days = sorted(set().union(*(p.index for p in per.values())))
     secs = []
     for ms in sectors.values():

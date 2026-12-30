@@ -164,3 +164,44 @@ in A). So Fibonacci goes, and a second source of return comes in instead of more
   0.52 daily risk units each, the 1,396 others 0.01 from their start and less than 0 from the zone (`trend_why.txt`, before cost).
 - H: Sharpe 0.82 before 2010 (T 0.90), 0.81 in 2010-2024 (L 0.95), 0.17 in 2024-2026. **Not kept**, its first condition failed.
 - All periods used here are now opened. The OANDA files were not touched.
+
+## Index plus trend: a smaller fall than holding the index, Vest costs. Added 2026-12-30 before the exam data was downloaded
+
+The aim changed: not more profit than the index, but a smaller fall for the same swings. No Fibonacci. Nothing is tuned; the parts are those of
+the section above (T = average of S and C, equal risk per sector and market, traded one close late).
+
+- **HOLD:** the index, one unit, never touched. NAS100 and S&P 500 each on its own.
+- **V:** the same index, always long, sized by its volatility. Shows how much of the gain is only sizing.
+- **H20:** half of the risk in V, half in T on the 20 Vest markets. **This is the one that can pass.**
+- **H4:** the same with T on four markets only (NAS100, gold, BTC, WTI), because 20 markets by hand is a lot. Reported.
+- **Costs per market, measured on Vest 2026-12-30 10:45 New York (`vest_cost.csv`):** taker fee plus half the mean spread, per side.
+  Funding by Vest's rule: longs in BTC and ETH pay 10.95% a year, shorts are given nothing; the other 18 have a base rate of 0%. Futures
+  prices already hold the cost of financing, so this is on the careful side.
+- **Stress:** three times the spread, and longs in everything pay 2% a year more.
+- **Comparison:** every line is scaled by one constant to the yearly volatility HOLD had in the same period, then: yearly return, deepest fall,
+  worst calendar year, longest time under water. Interest on the margin is left out for all.
+- **Seen before:** US indices from 1984 on, and T everywhere. Those results describe, they do not prove.
+- **Exam 1, never opened:** S&P 500 1972-1983 (Yahoo ^GSPC, minus T-bill, plus 4% a year assumed dividends), T from the markets that existed.
+  Pass: deepest fall of H20 smaller than HOLD and smaller than V.
+- **Exam 2, never opened:** stock index futures of other countries in the same repository that no test here has used, with 5 years or more after
+  the first 300 days. Pass: deepest fall of H20 smaller than HOLD in at least 80%, smaller than V in more than half, median Sharpe above HOLD's.
+  They share T and fall together, so this is far fewer independent cases than it looks.
+- **Stress must hold:** NAS100 and S&P 500, all years together: H20 mean > 0 and deepest fall still smaller than HOLD.
+
+Fixed before exam 2 was opened: files checked against Yahoo indices. OMX dropped (quarterly correlation 0.83, 2023 off by 27 points; all others
+0.92 or more). Too short: MIB, SPI200, FTSEINDO, FTSETAIWAN. Left: FTSE100, IBEX, MSCISING, TOPIX, FTSECHINAA, BOVESPA, KOSPI, SMI. Foreign
+indices use the S&P 500 cost. 80% of 8 means 7.
+
+### Result (2026-12-30): not reliable
+
+- **Exam 1 passed:** S&P 500 1972-1983, deepest fall H20 25%, HOLD 51%, V 53%. The dividends (4% a year) are assumed.
+- **Exam 2 failed:** H20 fell less than HOLD in 3 of 8 indices (7 needed) and less than V in 3 of 8 (5 needed); median Sharpe gain +0.18.
+  The three are those whose data hold 2008 (FTSE100, IBEX, MSCISING); all five that start in 2011 or later fell more.
+- **Stress held** in the US over all years (NAS100 42% against 64%, S&P 500 37% against 69%).
+- **2010-2026, Vest costs:** NAS100 HOLD +16.3% a year, fall 36%; H20 +13.9%, 31%; H4 +16.2%, 25%. S&P 500 HOLD +11.8%, 35%; H20 +9.7%, 28%;
+  H4 +12.2%, 23%. Since 2024-04 H20 fell more than HOLD on both (26% against 23%, 21% against 19%).
+- **H4** looked best in the US, also without BTC, but fell less than HOLD in only 4 of 8 foreign indices (run after the exam, so it only warns),
+  and its four markets are known winners. A lead for new data, not a result.
+- **Half the index** cuts NAS100's fall 2010-2026 from 36% to 19% and its return from 16.3% to 8.4% a year.
+- **Limits:** spreads from two minutes of one morning; Vest has no public funding history; `index_trend_why.py` was written after the exams.
+- About 590 position changes a year for 20 markets, 104 for four.

@@ -15,6 +15,9 @@ EDGES = np.array([0.236, 0.382, 0.5, 0.618, 0.786, 1.0])
 ZONES = ["23.6-38.2", "38.2-50", "50-61.8", "61.8-78.6", "78.6-100"]
 CRYPTO = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"]
 MARKETS = CRYPTO + ["NQ", "SPX", "GOLD"]
+EARLY = ["BTC_EARLY", "ETH_EARLY", "SOL_EARLY"]                 # before the months in MARKETS
+MORE = ["WTI", "WTI_1H", "NAS_2026", "EURUSD"] + EARLY          # never used in this study before 2026-12-30
+FILES = dict(SPX="USA500", GOLD="XAUUSD", EURUSD="EURUSD", BTC_EARLY="BTCUSDT", ETH_EARLY="ETHUSDT", SOL_EARLY="SOLUSDT")
 TF = {"5m": 5, "15m": 15, "1H": 60, "4H": 240, "1D": 1440}
 PAIRS = [("1D", "1H"), ("4H", "15m"), ("1H", "5m")]
 
@@ -26,25 +29,36 @@ def load(m):
         d.index = pd.DatetimeIndex(d["t"])
         d = d[["open", "high", "low", "close"]].set_axis(list("ohlc"), axis=1)
         return d[~d.index.duplicated()].sort_index()
+    if m in ("WTI", "NAS_2026", "WTI_1H"):
+        f = {"WTI": "coinglass-signals/my-pullback/data/CL_5m.csv", "NAS_2026": "coinglass-signals/my-pullback/data/QQQ_5m.csv",
+             "WTI_1H": "golive/candle-stats/data/CL_1h.csv"}[m]
+        d = pd.read_csv(f"{ROOT}/.claude/worktrees/{f}")
+        d.index = pd.to_datetime(d["ts"], unit="ms")
+        d = d[["open", "high", "low", "close"]].set_axis(list("ohlc"), axis=1)
+        d = d[~d.index.duplicated()].sort_index()
+        ny = d.index.tz_localize("UTC").tz_convert("America/New_York") + pd.Timedelta("6h")     # keep futures hours only
+        return d[(ny.dayofweek < 5) & (ny.hour < 23)]
     if m == "NQ":
         d = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(f"{ROOT}/box-orb/data/nq/*.parquet"))])
         d.index = pd.DatetimeIndex(d["timestamp"])
         d = d[["open", "high", "low", "close"]].set_axis(list("ohlc"), axis=1)
     else:
         parts = []
-        for f in sorted(glob.glob(f"{BS}/{dict(SPX='USA500', GOLD='XAUUSD')[m]}/*.npz")):
+        for f in sorted(glob.glob(f"{BS}/{FILES[m]}/*.npz")):
             z = np.load(f)
             k = z["v"] > 0
             parts.append(pd.DataFrame({x: z[x][k] for x in "ohlc"}, index=pd.to_datetime(z["t"][k], unit="s")))
         d = pd.concat(parts)
     d = d[~d.index.duplicated()].sort_index()
+    if m in EARLY:
+        d = d[d.index < load(m[:3]).index[0]]
     g = d.resample("5min")
     return pd.DataFrame({"o": g["o"].first(), "h": g["h"].max(), "l": g["l"].min(), "c": g["c"].last()}).dropna()
 
 
 def starts(idx, tf, m):
     """First 5m position of every candle, and every candle's close time (int64 ns). Futures days start 18:00 New York."""
-    if m in CRYPTO:
+    if m in CRYPTO + EARLY:
         loc = idx
     else:
         loc = idx.tz_localize("UTC").tz_convert("America/New_York").tz_localize(None) + pd.Timedelta("6h")

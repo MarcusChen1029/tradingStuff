@@ -62,3 +62,23 @@ low of a down trend: to its body, and to the tip of its wick? Up and down trends
 - Per leg, direction, context and half are taken at its first high. A high, or a leg with a high, that is still open at the
   end of the data is left out. A high on the same candle as A is left out, as above.
 - Up and down apart. Comparison and pass rule as above: 200 coin-flip histories, |z| >= 3, n >= 100, same sign in both halves.
+
+## Can the odds be traded? Added 2026-12-30 before any of its results was read
+
+The odds above were already known, so this is not an unseen exam; it asks whether any rule built from them makes money.
+
+- **Entry** at the close of the event candle (first close in a zone), trend and context as above. One position at a time per cell.
+- **Rules, 5 zones each:**
+  - `body`: with the trend, target the body level (limit, price must trade through it), out at the first close beyond A.
+  - `tip`: with the trend, target B (limit, trade through), out at the first close beyond A.
+  - `close`: with the trend, out at the first close beyond B or beyond A.
+  - `fade`: against the trend, target A (limit, trade through), out at the first close beyond B.
+- **One more rule, no zone:** `trend`: enter at the close that starts a trend, out at the first close at which the trend is no longer in force.
+- If a candle trades through the target and closes beyond the stop, the stop counts. Trades open at the end of the data are dropped.
+- **Cells:** 9 markets, big 1D / 4H / 1H, small 1H / 15m / 5m with and against the big trend, up and down apart.
+- **Result** = per cent of the entry price per trade, after cost. Round trip 0.02% (Vest fee, spread not included, so generous) and 0.10%
+  (taker fee on a big exchange). Funding is not included.
+- **Pass:** at 0.02%, first half of the candles n >= 50, mean > 0, t >= 2; and the second half n >= 50, mean > 0, t >= 2.
+  Cells picked in the first half are also reported together, whatever the second half says.
+- **Chance:** the same selection on 50 coin-flip histories per market gives the number of passes that luck alone produces.
+- For passes: the same at 0.10%, and after taking off the market's own drift over the time held.

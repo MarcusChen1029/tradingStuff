@@ -47,3 +47,18 @@ low of a down trend: to its body, and to the tip of its wick? Up and down trends
 - 1 and 2 leave out events whose own close is already the highest body (nothing to return to).
 - Also counted with the time limit max(10, candles from A to B). Events still open at the end of the data are left out.
 - Comparison and pass rule as above: 200 coin-flip histories, |z| >= 3, n >= 100, same sign in both halves.
+
+## How deep each pullback goes, added 2026-12-30 before any of its results was read
+
+**Question.** How often does each zone turn up, and how often is there no pullback at all?
+
+- Same trends, A and B as above. Deepest pullback = the lowest CLOSE between a high B and its end, as a share of A to B.
+  The end is the first candle that trades above B (a wick is enough) or closes beyond A.
+- Seven groups that add up to 100%: none (under 23.6%), the five zones, broken (closed beyond A).
+- Counted in two ways:
+  1. per new high: every time the trend makes a new extreme B. Answers "price has just made a new high, what comes now?"
+  2. per leg: all highs that share one A together, deepest of them. Answers "does this leg ever give a pullback
+     that deep?" The pullback that ends the leg belongs to it.
+- Per leg, direction, context and half are taken at its first high. A high, or a leg with a high, that is still open at the
+  end of the data is left out. A high on the same candle as A is left out, as above.
+- Up and down apart. Comparison and pass rule as above: 200 coin-flip histories, |z| >= 3, n >= 100, same sign in both halves.

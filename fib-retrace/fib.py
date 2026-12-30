@@ -101,11 +101,13 @@ def atr(h, l, c, n=14):
 def scan(h, l, c, at, edges, k=2.0, min_wait=10):
     """Up trends only; pass mirrored prices for down trends.
     Returns the state after each close (True = up trend) and events:
-    bar, zone, ratio, A, B, A bar, B bar, result (1 continue, 2 break, 3 range, 0 unfinished), later side (1, 2, 0), wait."""
+    bar, zone, ratio, A, B, A bar, B bar, result (1 continue, 2 break, 3 range, 0 unfinished), later side (1, 2, 0), wait.
+    Third: every high B the trend made: bar at which it was known, A bar, B bar, A, B."""
     n, nz = len(c), len(edges) - 1
     state = np.zeros(n, np.bool_)
     ev = np.zeros((n, 10))
-    ne = 0
+    highs = np.zeros((n, 5))
+    ne = nh = 0
     live = np.empty(4096, np.int64)
     nl = 0
     d = 0                                   # swing direction being drawn: 1 up, -1 down
@@ -118,6 +120,7 @@ def scan(h, l, c, at, edges, k=2.0, min_wait=10):
     seen = np.zeros(nz, np.bool_)
     sli = 0
     for i in range(n):
+        new = False                         # A or B changed on this candle
         # results of open events
         j = 0
         while j < nl:
@@ -172,13 +175,16 @@ def scan(h, l, c, at, edges, k=2.0, min_wait=10):
             act = False
         # a close above the last confirmed high with a higher low = up trend, drawn from the last confirmed low
         if d == 1 and c[i] > sh and sl > psl and (not act or A != sl):
-            act, A, ai, B, bi = True, sl, sli, hi, hii
+            act, A, ai, B, bi, new = True, sl, sli, hi, hii, True
             seen[:] = False
         if act and h[i] > B:
-            B, bi = h[i], i
+            B, bi, new = h[i], i, True
             seen[:] = False
         state[i] = act
         if act and bi > ai:                 # A and B on one candle: order unknown, no event
+            if new:
+                highs[nh, 0], highs[nh, 1], highs[nh, 2], highs[nh, 3], highs[nh, 4] = i, ai, bi, A, B
+                nh += 1
             r = (B - c[i]) / (B - A)
             for z in range(nz):
                 if edges[z] <= r < edges[z + 1] and not seen[z]:
@@ -188,23 +194,23 @@ def scan(h, l, c, at, edges, k=2.0, min_wait=10):
                     live[nl] = ne
                     nl += 1
                     ne += 1
-    return state, ev[:ne]
+    return state, ev[:ne], highs[:nh]
 
 
-def both(bars, k=2.0):
-    """Events of up (dir 1) and down (dir -1) trends, and the trend after each close."""
+def both(bars, k=2.0, what=1):
+    """The trend after each close, then the events (what=1) or the highs (what=2) of up trends and of down trends."""
     _, h, l, c = bars
     a = atr(h, l, c)
-    su, eu = scan(h, l, c, a, EDGES, k)
-    sd, ed = scan(-l, -h, -c, a, EDGES, k)
-    return su.astype(np.int8) - sd.astype(np.int8), eu, ed
+    u = scan(h, l, c, a, EDGES, k)
+    d = scan(-l, -h, -c, a, EDGES, k)
+    return u[0].astype(np.int8) - d[0].astype(np.int8), u[what], d[what]
 
 
-def events(base, grids, k=2.0):
+def events(base, grids, k=2.0, what=1):
     """Yields scale, direction (0 up, 1 down), candles, events, context, half. Scale 0-2: big trend of pair p, context 0.
     Scale 3-5: small trend, context 0 with, 1 against, 2 no big trend."""
     bars = {tf: resample(*base, grids[tf][0]) for tf in grids}
-    res = {tf: both(bars[tf], k) for tf in grids}
+    res = {tf: both(bars[tf], k, what) for tf in grids}
     for p, (big, small) in enumerate(PAIRS):
         for scale, tf in ((p, big), (p + 3, small)):
             for d, ev in ((0, res[tf][1]), (1, res[tf][2])):

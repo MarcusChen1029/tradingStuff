@@ -142,3 +142,16 @@ Added after the price files were checked for gaps and outliers, before any signa
 - **Fourth pass condition, unseen recent years:** 2024-04-01 to 2026-12, universe A rebuilt from funds and spot prices (Yahoo, dividends
   included, minus the 3-month T-bill rate for funds): QQQ SPY IWM DIA; GLD SLV CPER PPLT; USO BNO UNG; FXA FXC FXF FXE FXB FXY, NZDUSD; BTC ETH.
   Mean after cost > 0. Under three years, too short for a t value.
+
+## Second improvement, written after the 2010-2024 exam was read and before 2024-04 to 2026-12 was opened
+
+The exam failed (F3: t 1.51 in A, 1.46 in B, below 0 with 5% funding). Waiting for the zone was worse than not waiting (F1 against S: t -2.31
+in A). So Fibonacci goes, and a second source of return comes in instead of more tuning:
+
+- `T` = average of S and C on all 20 markets (no choice between the two).
+- `L` = always long the four stock indices, sized by volatility like everything else, cost included.
+- `H` = half of the risk in T, half in L, each scaled with its past volatility only (span 126, two days late).
+- 2010-2024 is known for the parts, so it is no exam for H. The only unseen data is 2024-04 to 2026-12. **H is kept as a candidate if** its
+  Sharpe is above both T and L before 2010 and in 2010-2024, and its mean is > 0 in 2024-04 to 2026-12. This cannot prove it: a later
+  forward period would have to.
+- Read at the same time, once: fourth pass condition for F3, and F1 / F2 against S.

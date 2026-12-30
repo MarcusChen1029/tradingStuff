@@ -84,6 +84,7 @@ def signals(c):
                 out["F2" + nm] += w * (0.5 * st + 0.5 * t) / len(SPEEDS)
     out["C"] = np.nan_to_num(np.mean([np.sign(c.diff(k)) for k in (63, 126, 252)], axis=0))
     out["F3"] = (out["F2"] + out["C"]) / 2
+    out["T"], out["L"] = (out["S"] + out["C"]) / 2, np.ones(n)
     out["F4"] = np.where(np.sign(out["F1"]) == np.sign(out["C"]), out["F1"], 0.0)
     return pd.DataFrame(out, c.index)
 
@@ -145,6 +146,18 @@ def real_life(x, vol=0.10):
     return w.iloc[-1] ** (YEAR / len(r)) - 1, (w / w.cummax() - 1).min(), r
 
 
+def half_half(p, longs):
+    """H: T of all markets and always long the indices, equal risk, past volatility only."""
+    a = pd.DataFrame({"T": p["T"], "L": longs.reindex(p.index)}).dropna()
+    a = (a / a.ewm(span=126, min_periods=63).std().shift(2)).dropna()
+    return a.assign(H=a.mean(axis=1))
+
+
+def combo(sec, get, cost=0.0003, funding=0.0):
+    q, p = book(sec, get, cost, funding)
+    return half_half(p, book({"index": sec["index"]}, get, cost, funding)[1]["L"])
+
+
 FS, BOOKS = ["F1", "F2", "F3", "F4"], ["S", "C", "F1", "F2", "F3", "F4", "HOLD"]
 
 
@@ -183,6 +196,14 @@ if __name__ == "__main__":
         r = pd.DataFrame(rows, columns=BOOKS[:6])
         r.round(4).to_csv(f"{HERE}/trend_chance.csv", index=False)
         print(r.describe().loc[["count", "mean", "std", "max"]].round(3))
+    if what == "combo":
+        for cost, fu in ((0.0003, 0.0), (0.001, 0.0), (0.0003, 0.05)):
+            f, r = combo(A, futures, cost, fu), combo(R, fund, cost, fu)
+            for nm, x in (("before 2010", f[f.index < SPLIT]), ("2010 to 2024-03", f[f.index >= SPLIT]), ("2024-04 on, funds", r[r.index >= "2024-04-01"])):
+                print(f"\n{nm}, cost {100 * cost:.2f}%, funding {100 * fu:.0f}%: {x.index[0].date()} to {x.index[-1].date()}, correlation T and L {x['T'].corr(x['L']):.2f}")
+                show(x, ["T", "L", "H"])
+                if cost == 0.0003 and fu == 0:
+                    print("Sharpe by year of H", {y: round(float(stat(v)[0]), 2) for y, v in x["H"].groupby(x.index.year)})
     if what in ("exam", "recent"):
         best = json.load(open(f"{HERE}/trend_choice.json"))
         first = SPLIT if what == "exam" else pd.Timestamp("2024-04-01")

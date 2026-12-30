@@ -54,3 +54,9 @@ def test_steady_trend_pays_and_cost_costs():
     c = walk(drift=0.4)
     a, b = T.market(c, c, 0.0), T.market(c, c, 0.001)
     assert T.stat(a.C)[1] > 3 and T.stat(a.S)[1] > 3 and (b.sum() <= a.sum() + 1e-9).all()
+
+
+def test_half_half_uses_the_past_only():
+    a, b = walk(900, 5).diff().fillna(0), walk(900, 6).diff().fillna(0)
+    full = T.half_half(pd.DataFrame({"T": a}), b)
+    pd.testing.assert_frame_equal(T.half_half(pd.DataFrame({"T": a[:600]}), b[:600]), full[:full.index.get_loc(a.index[599]) + 1])

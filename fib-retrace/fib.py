@@ -200,27 +200,33 @@ def both(bars, k=2.0):
     return su.astype(np.int8) - sd.astype(np.int8), eu, ed
 
 
-def tables(base, grids, k=2.0):
-    """Counts [scale, direction(up, down), context, zone, half, (n, continue, break, range, later continue, later break, sum(1 - r))].
-    Scale 0-2: big trend of pair p, context 0. Scale 3-5: small trend, context 0 with, 1 against, 2 no big trend."""
-    out = np.zeros((6, 2, 3, 5, 2, 7))
-    res = {tf: both(resample(*base, grids[tf][0]), k) for tf in grids}
+def events(base, grids, k=2.0):
+    """Yields scale, direction (0 up, 1 down), candles, events, context, half. Scale 0-2: big trend of pair p, context 0.
+    Scale 3-5: small trend, context 0 with, 1 against, 2 no big trend."""
+    bars = {tf: resample(*base, grids[tf][0]) for tf in grids}
+    res = {tf: both(bars[tf], k) for tf in grids}
     for p, (big, small) in enumerate(PAIRS):
         for scale, tf in ((p, big), (p + 3, small)):
             for d, ev in ((0, res[tf][1]), (1, res[tf][2])):
-                ev = ev[ev[:, 7] > 0]
-                i, z = ev[:, 0].astype(int), ev[:, 1].astype(int)
-                t = grids[tf][1][i]
+                i = ev[:, 0].astype(int)
                 ctx = np.zeros(len(i), int)
                 if scale >= 3:
-                    j = np.searchsorted(grids[big][1], t, side="right") - 1
+                    j = np.searchsorted(grids[big][1], grids[tf][1][i], side="right") - 1
                     s = np.where(j >= 0, res[big][0][np.maximum(j, 0)], 0)
                     want = 1 if d == 0 else -1
                     ctx = np.where(s == 0, 2, np.where(s == want, 0, 1))
-                half = (i >= len(grids[tf][0]) // 2).astype(int)
-                r, w = ev[:, 7], ev[:, 8]
-                for col, v in enumerate((np.ones(len(i)), r == 1, r == 2, r == 3, (r == 3) & (w == 1), (r == 3) & (w == 2), 1 - ev[:, 2])):
-                    np.add.at(out[scale, d], (ctx, z, half, col), v)
+                yield scale, d, bars[tf], ev, ctx, (i >= len(grids[tf][0]) // 2).astype(int)
+
+
+def tables(base, grids, k=2.0):
+    """Counts [scale, direction(up, down), context, zone, half, (n, continue, break, range, later continue, later break, sum(1 - r))]."""
+    out = np.zeros((6, 2, 3, 5, 2, 7))
+    for scale, d, _, ev, ctx, half in events(base, grids, k):
+        ok = ev[:, 7] > 0
+        ev, ctx, half = ev[ok], ctx[ok], half[ok]
+        z, r, w = ev[:, 1].astype(int), ev[:, 7], ev[:, 8]
+        for col, v in enumerate((np.ones(len(z)), r == 1, r == 2, r == 3, (r == 3) & (w == 1), (r == 3) & (w == 2), 1 - ev[:, 2])):
+            np.add.at(out[scale, d], (ctx, z, half, col), v)
     return out
 
 

@@ -33,3 +33,17 @@ labelled by the big trend at the last CLOSED big candle: with it, against it, or
 **Comparison.** 200 fake histories per market: every 5-minute candle keeps its size and time but its direction is a coin
 flip. All candles are rebuilt from those and go through the same code. z = (real - fake mean) / fake spread.
 A cell counts as different from chance only with |z| >= 3, at least 100 events, and the same sign in both halves.
+
+## Return to the last high (up) or last low (down), added 2026-12-30 before any of its results was read
+
+**Question.** After a pullback into a zone, how often does price come back to the last high of an up trend, or the last
+low of a down trend: to its body, and to the tip of its wick? Up and down trends are counted apart.
+
+- Same trends, zones and events as above. Tip = B. Body = the highest candle body (open or close) from A to the event.
+- Counted from the next candle until a candle CLOSES beyond A (trend broken, not returned) or beyond B:
+  1. price reaches the body level (a wick is enough), 2. a candle closes beyond the body level,
+  3. price reaches the tip (a wick is enough), 4. a candle closes beyond the tip.
+- A touch on the candle that closes beyond A counts, because the close is the last price of a candle.
+- 1 and 2 leave out events whose own close is already the highest body (nothing to return to).
+- Also counted with the time limit max(10, candles from A to B). Events still open at the end of the data are left out.
+- Comparison and pass rule as above: 200 coin-flip histories, |z| >= 3, n >= 100, same sign in both halves.

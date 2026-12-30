@@ -191,3 +191,17 @@ the section above (T = average of S and C, equal risk per sector and market, tra
 Fixed before exam 2 was opened: files checked against Yahoo indices. OMX dropped (quarterly correlation 0.83, 2023 off by 27 points; all others
 0.92 or more). Too short: MIB, SPI200, FTSEINDO, FTSETAIWAN. Left: FTSE100, IBEX, MSCISING, TOPIX, FTSECHINAA, BOVESPA, KOSPI, SMI. Foreign
 indices use the S&P 500 cost. 80% of 8 means 7.
+
+### Result (2026-12-30): not reliable
+
+- **Exam 1 passed:** S&P 500 1972-1983, deepest fall H20 25%, HOLD 51%, V 53%. The dividends (4% a year) are assumed.
+- **Exam 2 failed:** H20 fell less than HOLD in 3 of 8 indices (7 needed) and less than V in 3 of 8 (5 needed); median Sharpe gain +0.18.
+  The three are those whose data hold 2008 (FTSE100, IBEX, MSCISING); all five that start in 2011 or later fell more.
+- **Stress held** in the US over all years (NAS100 42% against 64%, S&P 500 37% against 69%).
+- **2010-2026, Vest costs:** NAS100 HOLD +16.3% a year, fall 36%; H20 +13.9%, 31%; H4 +16.2%, 25%. S&P 500 HOLD +11.8%, 35%; H20 +9.7%, 28%;
+  H4 +12.2%, 23%. Since 2024-04 H20 fell more than HOLD on both (26% against 23%, 21% against 19%).
+- **H4** looked best in the US, also without BTC, but fell less than HOLD in only 4 of 8 foreign indices (run after the exam, so it only warns),
+  and its four markets are known winners. A lead for new data, not a result.
+- **Half the index** cuts NAS100's fall 2010-2026 from 36% to 19% and its return from 16.3% to 8.4% a year.
+- **Limits:** spreads from two minutes of one morning; Vest has no public funding history; `index_trend_why.py` was written after the exams.
+- About 590 position changes a year for 20 markets, 104 for four.

@@ -1,5 +1,6 @@
 """Trades built from the Fibonacci odds. Rules: SPEC.md.
-Run: python strategy.py [n_fake] writes strategy.csv (all cells) and strategy_chance.csv (passes per coin-flip history)."""
+Run: python strategy.py [n_fake] writes strategy.csv (all cells) and strategy_chance.csv (passes per coin-flip history);
+python strategy.py [n_fake] more does the markets and months added later (strategy_more*.csv)."""
 import os
 import sys
 import time
@@ -8,7 +9,7 @@ import numpy as np
 import pandas as pd
 from numba import njit
 
-from fib import HERE, MARKETS, PAIRS, TF, ZONES, both, context, flip, load, resample, starts
+from fib import HERE, MARKETS, MORE, PAIRS, TF, ZONES, both, context, flip, load, resample, starts
 from report import CTX, SCALE
 
 RULES = ["body", "tip", "close", "fade"]
@@ -119,17 +120,21 @@ def picked(s, cost=COSTS[0]):
     return ok[..., 0], ok.all(-1)
 
 
-def main(n):
+def main(n, markets=MARKETS, name="strategy"):
     rows, chance = [], []
-    for m in MARKETS:
+    for m in markets:
         t0 = time.time()
         d = load(m)
         base = tuple(d[x].to_numpy(float) for x in "ohlc")
         grids = {tf: starts(d.index, tf, m) for tf in TF}
         keys, s = cells(base, grids)
+        use = np.array([m != "WTI_1H" or k[0] < 4 for k in keys])         # hourly candles: nothing below 1H
+        s[~use] = np.nan
         first, passed = picked(s)
         net = {k: net_t(s, *k) for k in ((COSTS[0], False), (COSTS[1], False), (COSTS[0], True))}
         for i, (scale, x, dr, z, k) in enumerate(keys):
+            if not use[i]:
+                continue
             row = dict(market=m, scale=SCALE[scale], context=CTX[x] if scale >= 3 else "-", trend=("up", "down")[dr],
                        zone=ZONES[z] if z >= 0 else "-", rule=(RULES + ["trend"])[k], picked=first[i], passed=passed[i])
             for a in (0, 1):
@@ -140,12 +145,13 @@ def main(n):
             rows.append(row)
         for f in range(n):
             q = cells(flip(*base, 1000 + f), grids)[1]
+            q[~use] = np.nan
             a, b = picked(q)
             chance.append(dict(market=m, history=f, picked=int(a.sum()), passed=int(b.sum())))
-        print(f"{m}: {len(keys)} cells, picked {first.sum()}, passed {passed.sum()}, {time.time() - t0:.0f}s", flush=True)
-    pd.DataFrame(rows).round(4).to_csv(os.path.join(HERE, "strategy.csv"), index=False)
-    pd.DataFrame(chance).to_csv(os.path.join(HERE, "strategy_chance.csv"), index=False)
+        print(f"{m}: {d.index[0]} to {d.index[-1]}, {len(d)} candles, {use.sum()} cells, picked {first.sum()}, passed {passed.sum()}, {time.time() - t0:.0f}s", flush=True)
+    pd.DataFrame(rows).round(4).to_csv(os.path.join(HERE, name + ".csv"), index=False)
+    pd.DataFrame(chance).to_csv(os.path.join(HERE, name + "_chance.csv"), index=False)
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 50)
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 50, *((MORE, "strategy_more") if "more" in sys.argv else ()))

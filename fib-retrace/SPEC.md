@@ -82,3 +82,20 @@ The odds above were already known, so this is not an unseen exam; it asks whethe
   Cells picked in the first half are also reported together, whatever the second half says.
 - **Chance:** the same selection on 50 coin-flip histories per market gives the number of passes that luck alone produces.
 - For passes: the same at 0.10%, and after taking off the market's own drift over the time held.
+
+## The same strategies on more markets and unused months. Added 2026-12-30 before any of its results was read
+
+Rules, costs and pass mark unchanged. None of these candles was used in this study before.
+
+| Name | What | Period |
+|---|---|---|
+| WTI | OKX oil perpetual, 5m, futures hours only | 2026-03 to 2026-12 |
+| WTI_1H | front-month oil future, 1H, contract changes not removed; scales of 1H and up only | 2024-07 to 2026-12 |
+| NAS_2026 | OKX QQQ perpetual, 5m, futures hours only, stands in for the Nasdaq 100 | 2026-03 to 2026-12 |
+| EURUSD | 1m quotes | 2021-01 to 2026-11 |
+| BTC_EARLY, ETH_EARLY, SOL_EARLY | Binance perpetuals, the months before the first study | 2020-01 (SOL 2020-09) to 2021-12 |
+
+1. **New search:** every cell, first half picks, second half checks, compared with 50 coin-flip histories.
+2. **Exam for the 15 cells picked in the first study**, where the same market has unused months: BTC on BTC_EARLY, SOL on SOL_EARLY,
+   NQ on NAS_2026. The whole new period counts at once. Pass: n >= 30, mean > 0 at 0.02%, t >= 2. Fewer than 30 trades = no verdict.
+   XRP and gold have no unused months here.

@@ -99,3 +99,46 @@ Rules, costs and pass mark unchanged. None of these candles was used in this stu
 2. **Exam for the 15 cells picked in the first study**, where the same market has unused months: BTC on BTC_EARLY, SOL on SOL_EARLY,
    NQ on NAS_2026. The whole new period counts at once. Pass: n >= 30, mean > 0 at 0.02%, t >= 2. Fewer than 30 trades = no verdict.
    XRP and gold have no unused months here.
+
+## Improved strategy: the trend earns, the retracement only times the entry. Added 2026-12-30 before any of its prices was downloaded
+
+**Why a new design.** In the 3,744 cells above with 30+ trades in both halves the average trade is about 0% or negative before cost,
+and first-half t values rank cells almost unlike the second half (rank correlation 0.06). There is nothing to tune. Published tests also
+find no profit in Fibonacci levels, but do find one in slow trends held across many markets (much weaker after 2008, net Sharpe about
+0.4-0.6). So: daily closes, let winners run to the end of the trend, many markets at equal risk, Fibonacci only as entry timing, and a
+direct test of whether it adds anything. I knew that literature when writing this; the first period is therefore no evidence by itself.
+
+- **Data:** back-adjusted daily futures prices from the public pysystemtrade repository (last price of each date, no weekends).
+  - Universe A, the 20 markets that Vest lists: index NASDAQ SP500 RUSSELL DOW; metals GOLD SILVER COPPER PLAT; energy CRUDE_W BRENT GAS_US;
+    currencies AUD CAD CHF EUR GBP JPY NZD; crypto BITCOIN ETHEREUM.
+  - Universe B, never tradable there, a second opinion on the rules: bonds US5 US10 US20 BUND BOBL OAT BTP GILT CAD10; grains CORN SOYBEAN WHEAT
+    SOYMEAL SOYOIL RICE; softs COFFEE COTTON2 SUGAR11 COCOA OJ; meat LIVECOW LEANHOG FEEDCOW; foreign index AEX CAC DAX EUROSTX NIKKEI HANG;
+    other currencies MXP SEK NOK.
+- **Signals**, known at the close, traded at the next close. The trend is the one of `fib.scan` on closes, swings of 3, 6 and 12 ATR (three
+  speeds, always averaged, never chosen).
+  - `S` control: long in an up trend, short in a down trend, from its first close to its last.
+  - `C` control: mean sign of the price change over 63, 126 and 252 days.
+  - `F1`: as S, but only from the first close in the 38.2-61.8% zone until the trend ends (no target).
+  - `F2`: half of S at once, the other half from that first close in the zone.
+  - `F3`: average of F2 and C.
+  - `F4`: F1, only while C has the same sign.
+- **Size:** position = signal / daily volatility (exponential, span 33). Each sector the same risk, each market the same risk inside it.
+  A position is changed only when it is off by more than 0.25 of a full position or the signal goes to zero.
+- **Cost:** 0.03% of the amount traded per side (Vest index/commodity fee 0.0025%, others 0.01%, rest is spread). Stress: 0.10%; and longs paying
+  5% a year funding.
+- **Choice:** the F with the best Sharpe after cost in universe A before 2010. Only that one can pass.
+- **Exam, opened once, 2010-01 to the end of the data. Pass needs all of:**
+  1. universe A: mean > 0, t >= 2, both halves > 0;
+  2. universe B: mean > 0, t >= 1.65;
+  3. universe A still > 0 with 0.10% cost, and > 0 with 5% funding.
+- **Does Fibonacci help?** F1 and F2 against S, daily difference at equal volatility, exam period, both universes: t >= 2 is yes. The same for two
+  placebo zones (23.6-38.2%, 61.8-100%).
+- **Sanity:** on 200 histories with the sign of every day's change decided by a coin the mean Sharpe must be at or just under 0.
+- **Report** every market on its own as well.
+
+Added after the price files were checked for gaps and outliers, before any signal was computed:
+- The files end 2024-03-28. BRENT is the file BRENT_W. Costs use the real contract price from `multiple_prices_csv`, because back-adjusted prices
+  are shifted. A market joins after 300 days of history.
+- **Fourth pass condition, unseen recent years:** 2024-04-01 to 2026-12, universe A rebuilt from funds and spot prices (Yahoo, dividends
+  included, minus the 3-month T-bill rate for funds): QQQ SPY IWM DIA; GLD SLV CPER PPLT; USO BNO UNG; FXA FXC FXF FXE FXB FXY, NZDUSD; BTC ETH.
+  Mean after cost > 0. Under three years, too short for a t value.

@@ -205,3 +205,12 @@ indices use the S&P 500 cost. 80% of 8 means 7.
 - **Half the index** cuts NAS100's fall 2010-2026 from 36% to 19% and its return from 16.3% to 8.4% a year.
 - **Limits:** spreads from two minutes of one morning; Vest has no public funding history; `index_trend_why.py` was written after the exams.
 - About 590 position changes a year for 20 markets, 104 for four.
+
+## Position size table (2026-12-30), no strategy
+
+`size_table.py`: NAS100 and S&P 500 price index, sizes 25% to 5x of the account, Vest costs, funding 0% or 5% a year. Reset to the size every
+month (`size_monthly.csv`), or opened once and held a year (`size_once.csv`); largest size for a given fall (`size_limit.csv`).
+
+- Deepest fall within 20%: NAS100 50%, S&P 500 54% on 2010-2026; 14% and 27% on 1985-2026; S&P 500 12% on 1928-2026.
+- 3x was wiped out in October 1987 in both, 5x in March 2020 too. 2x survived with falls of 99% (NAS100, 2002) and 86% (S&P 500, 2009).
+- Daily bars hold New York hours only; Vest trades at night, so real lows can be deeper and high leverage can be closed out earlier.

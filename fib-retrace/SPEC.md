@@ -187,3 +187,7 @@ the section above (T = average of S and C, equal risk per sector and market, tra
   the first 300 days. Pass: deepest fall of H20 smaller than HOLD in at least 80%, smaller than V in more than half, median Sharpe above HOLD's.
   They share T and fall together, so this is far fewer independent cases than it looks.
 - **Stress must hold:** NAS100 and S&P 500, all years together: H20 mean > 0 and deepest fall still smaller than HOLD.
+
+Fixed before exam 2 was opened: files checked against Yahoo indices. OMX dropped (quarterly correlation 0.83, 2023 off by 27 points; all others
+0.92 or more). Too short: MIB, SPI200, FTSEINDO, FTSETAIWAN. Left: FTSE100, IBEX, MSCISING, TOPIX, FTSECHINAA, BOVESPA, KOSPI, SMI. Foreign
+indices use the S&P 500 cost. 80% of 8 means 7.

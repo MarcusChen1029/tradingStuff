@@ -1,0 +1,48 @@
+
+before 2010, cost 0.03%, funding 0%: 1984-02-22 to 2009-12-31, correlation T and L 0.26
+T          Sharpe  0.90  t  4.53  halves  0.80  1.00  at 10% vol:   9.2% a year, worst fall -18.0%
+L          Sharpe  0.40  t  2.02  halves  0.68  0.11  at 10% vol:   3.6% a year, worst fall -35.7%
+H          Sharpe  0.82  t  4.11  halves  0.88  0.75  at 10% vol:   8.8% a year, worst fall -24.2%
+Sharpe by year of H {1984: 2.47, 1985: 1.55, 1986: 0.23, 1987: 1.38, 1988: -0.4, 1989: 1.27, 1990: 0.35, 1991: 0.79, 1992: -0.55, 1993: 0.69, 1994: -0.72, 1995: 2.41, 1996: 1.63, 1997: 1.09, 1998: 1.44, 1999: 0.26, 2000: -0.34, 2001: -1.47, 2002: 0.27, 2003: 3.33, 2004: 1.03, 2005: -0.24, 2006: 1.41, 2007: 0.16, 2008: 0.41, 2009: 1.83}
+
+2010 to 2024-03, cost 0.03%, funding 0%: 2010-01-04 to 2024-03-28, correlation T and L 0.38
+T          Sharpe  0.39  t  1.47  halves  0.54  0.25  at 10% vol:   3.1% a year, worst fall -26.4%
+L          Sharpe  0.95  t  3.56  halves  0.91  0.99  at 10% vol:   9.7% a year, worst fall -15.5%
+H          Sharpe  0.81  t  3.04  halves  0.85  0.77  at 10% vol:   7.4% a year, worst fall -22.0%
+Sharpe by year of H {2010: 1.22, 2011: 0.29, 2012: 0.47, 2013: 3.1, 2014: 0.73, 2015: 0.18, 2016: -0.41, 2017: 2.68, 2018: -0.11, 2019: 0.57, 2020: 1.13, 2021: 0.86, 2022: -0.61, 2023: -0.53, 2024: 2.55}
+
+2024-04 on, funds, cost 0.03%, funding 0%: 2024-04-01 to 2026-12-30, correlation T and L 0.34
+T          Sharpe  0.05  t  0.08  halves -0.67  0.72  at 10% vol:  -0.8% a year, worst fall -14.4%
+L          Sharpe  0.23  t  0.37  halves  0.19  0.27  at 10% vol:   1.7% a year, worst fall -12.4%
+H          Sharpe  0.17  t  0.28  halves -0.27  0.63  at 10% vol:   1.6% a year, worst fall -12.6%
+Sharpe by year of H {2024: -0.08, 2025: 0.37, 2026: 0.19}
+
+before 2010, cost 0.10%, funding 0%: 1984-02-22 to 2009-12-31, correlation T and L 0.26
+T          Sharpe  0.72  t  3.63  halves  0.60  0.85  at 10% vol:   7.2% a year, worst fall -26.8%
+L          Sharpe  0.39  t  1.97  halves  0.67  0.10  at 10% vol:   3.5% a year, worst fall -35.9%
+H          Sharpe  0.70  t  3.52  halves  0.75  0.65  at 10% vol:   7.4% a year, worst fall -27.9%
+
+2010 to 2024-03, cost 0.10%, funding 0%: 2010-01-04 to 2024-03-28, correlation T and L 0.38
+T          Sharpe  0.17  t  0.65  halves  0.32  0.03  at 10% vol:   0.6% a year, worst fall -32.7%
+L          Sharpe  0.93  t  3.50  halves  0.89  0.97  at 10% vol:   9.5% a year, worst fall -15.5%
+H          Sharpe  0.67  t  2.51  halves  0.71  0.63  at 10% vol:   5.8% a year, worst fall -24.4%
+
+2024-04 on, funds, cost 0.10%, funding 0%: 2024-04-01 to 2026-12-30, correlation T and L 0.34
+T          Sharpe -0.14  t -0.23  halves -0.87  0.54  at 10% vol:  -2.8% a year, worst fall -16.2%
+L          Sharpe  0.21  t  0.35  halves  0.17  0.26  at 10% vol:   1.5% a year, worst fall -12.4%
+H          Sharpe  0.05  t  0.08  halves -0.39  0.50  at 10% vol:   0.4% a year, worst fall -13.5%
+
+before 2010, cost 0.03%, funding 5%: 1984-02-22 to 2009-12-31, correlation T and L 0.26
+T          Sharpe  0.45  t  2.27  halves  0.29  0.62  at 10% vol:   4.2% a year, worst fall -36.2%
+L          Sharpe  0.07  t  0.33  halves  0.31 -0.19  at 10% vol:   0.1% a year, worst fall -49.8%
+H          Sharpe  0.32  t  1.63  halves  0.36  0.29  at 10% vol:   3.1% a year, worst fall -31.8%
+
+2010 to 2024-03, cost 0.03%, funding 5%: 2010-01-04 to 2024-03-28, correlation T and L 0.38
+T          Sharpe -0.09  t -0.33  halves  0.01 -0.18  at 10% vol:  -2.0% a year, worst fall -43.3%
+L          Sharpe  0.51  t  1.89  halves  0.43  0.58  at 10% vol:   4.8% a year, worst fall -22.9%
+H          Sharpe  0.25  t  0.95  halves  0.26  0.24  at 10% vol:   1.3% a year, worst fall -28.7%
+
+2024-04 on, funds, cost 0.03%, funding 5%: 2024-04-01 to 2026-12-30, correlation T and L 0.34
+T          Sharpe -0.29  t -0.47  halves -1.04  0.42  at 10% vol:  -4.2% a year, worst fall -19.1%
+L          Sharpe -0.10  t -0.17  halves -0.14 -0.07  at 10% vol:  -1.7% a year, worst fall -13.5%
+H          Sharpe -0.24  t -0.39  halves -0.68  0.22  at 10% vol:  -2.4% a year, worst fall -15.7%

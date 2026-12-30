@@ -1,0 +1,55 @@
+
+universe R, cost 0.03%, funding 0%, 2024-04-01 to 2026-12-30
+S          Sharpe -0.07  t -0.11  halves -0.86  0.67  at 10% vol:  -0.9% a year, worst fall -14.7%
+C          Sharpe  0.06  t  0.10  halves -0.74  0.87  at 10% vol:  -0.1% a year, worst fall -15.6%
+F1         Sharpe -0.40  t -0.67  halves -0.93  0.07  at 10% vol:  -3.7% a year, worst fall -16.1%
+F2         Sharpe -0.43  t -0.71  halves -1.14  0.22  at 10% vol:  -4.6% a year, worst fall -18.3%
+F3         Sharpe -0.03  t -0.04  halves -0.81  0.73  at 10% vol:  -1.1% a year, worst fall -15.7%
+F4         Sharpe -0.29  t -0.48  halves -0.87  0.25  at 10% vol:  -2.9% a year, worst fall -13.6%
+HOLD       Sharpe  0.22  t  0.36  halves  0.64 -0.19  at 10% vol:   0.6% a year, worst fall -14.3%
+F1shallow  Sharpe -0.21  t -0.36  halves -0.85  0.40  at 10% vol:  -2.1% a year, worst fall -14.7%
+F1deep     Sharpe -0.33  t -0.55  halves -1.05  0.30  at 10% vol:  -0.6% a year, worst fall -16.5%
+F2shallow  Sharpe -0.16  t -0.27  halves -0.92  0.57  at 10% vol:  -1.3% a year, worst fall -15.6%
+F2deep     Sharpe -0.24  t -0.40  halves -0.97  0.44  at 10% vol:  -1.0% a year, worst fall -15.1%
+against S at equal volatility, t: {'F1': np.float64(-1.09), 'F2': np.float64(-2.08), 'F1shallow': np.float64(-0.65), 'F2shallow': np.float64(-0.62), 'F1deep': np.float64(-0.53), 'F2deep': np.float64(-0.86)} | F3 against C: -0.64
+Sharpe by year of F3 {2024: -0.65, 2025: 0.28, 2026: 0.21}
+
+universe R, cost 0.10%, funding 0%, 2024-04-01 to 2026-12-30
+S          Sharpe -0.16  t -0.27  halves -0.95  0.58  at 10% vol:  -1.8% a year, worst fall -15.5%
+C          Sharpe -0.21  t -0.35  halves -1.02  0.60  at 10% vol:  -2.8% a year, worst fall -17.9%
+F1         Sharpe -0.52  t -0.86  halves -1.05 -0.05  at 10% vol:  -4.9% a year, worst fall -16.9%
+F2         Sharpe -0.52  t -0.86  halves -1.23  0.13  at 10% vol:  -5.6% a year, worst fall -20.2%
+F3         Sharpe -0.21  t -0.35  halves -1.01  0.56  at 10% vol:  -2.9% a year, worst fall -17.4%
+F4         Sharpe -0.46  t -0.76  halves -1.03  0.08  at 10% vol:  -4.6% a year, worst fall -17.0%
+HOLD       Sharpe  0.22  t  0.36  halves  0.64 -0.19  at 10% vol:   0.6% a year, worst fall -14.3%
+
+universe R, cost 0.03%, funding 5%, 2024-04-01 to 2026-12-30
+S          Sharpe -0.40  t -0.66  halves -1.22  0.37  at 10% vol:  -4.1% a year, worst fall -18.8%
+C          Sharpe -0.29  t -0.48  halves -1.11  0.54  at 10% vol:  -3.5% a year, worst fall -18.8%
+F1         Sharpe -0.73  t -1.22  halves -1.28 -0.25  at 10% vol:  -7.0% a year, worst fall -21.0%
+F2         Sharpe -0.76  t -1.26  halves -1.49 -0.09  at 10% vol:  -7.8% a year, worst fall -24.6%
+F3         Sharpe -0.36  t -0.60  halves -1.18  0.43  at 10% vol:  -4.3% a year, worst fall -19.2%
+F4         Sharpe -0.58  t -0.97  halves -1.17 -0.03  at 10% vol:  -5.8% a year, worst fall -19.4%
+HOLD       Sharpe  0.22  t  0.36  halves  0.64 -0.19  at 10% vol:   0.6% a year, worst fall -14.3%
+
+ universe   market      start  S_sharpe  C_sharpe  F1_sharpe  F3_sharpe  HOLD_sharpe   F3_t
+       R      QQQ 2024-04-01    -0.156     0.169     -0.413      0.032        0.476  0.052
+       R      SPY 2024-04-01    -0.167     0.148      0.234      0.239        0.308  0.388
+       R      IWM 2024-04-01     0.113    -0.031      0.025     -0.075        0.151 -0.122
+       R      DIA 2024-04-01    -0.539    -0.162     -0.270     -0.319        0.277 -0.520
+       R      GLD 2024-04-01     1.390     1.488      1.586      1.452        1.176  2.363
+       R      SLV 2024-04-01     1.255     1.054      0.811      1.143        0.925  1.860
+       R     CPER 2024-04-01    -0.256    -0.169     -0.454     -0.163        0.407 -0.265
+       R     PPLT 2024-04-01    -0.386     0.093     -0.171      0.104        0.757  0.169
+       R      USO 2024-04-01    -0.432    -0.818     -1.025     -0.926        0.346 -1.506
+       R      BNO 2024-04-01    -0.103    -0.772     -0.412     -0.677        0.423 -1.102
+       R      UNG 2024-04-01    -0.694    -0.541     -0.478     -0.509       -0.222 -0.828
+       R      FXA 2024-04-01    -0.410    -0.456     -0.321     -0.338       -0.429 -0.550
+       R      FXC 2024-04-01     1.130     0.745      0.953      0.858       -1.308  1.396
+       R      FXF 2024-04-01     0.182    -0.113      0.570      0.080       -0.373  0.130
+       R      FXE 2024-04-01     0.592     0.058      0.165      0.036       -0.708  0.059
+       R      FXB 2024-04-01    -0.499    -1.017     -0.723     -0.895       -0.363 -1.456
+       R      FXY 2024-04-01     0.272     0.170      0.459      0.204       -0.676  0.332
+       R NZDUSD=X 2024-04-01    -1.275    -0.198     -1.476     -0.863       -0.576 -1.333
+       R  BTC-USD 2024-04-01    -0.214     0.668     -0.438      0.328       -0.180  0.544
+       R  ETH-USD 2024-04-01    -0.588    -0.441     -0.624     -0.640       -0.130 -1.061

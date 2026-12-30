@@ -1,0 +1,10 @@
+before 2010 trends 2134
+       trends   days  sum_from_start  mean_from_start  sum_from_zone   won
+zone                                                                      
+False     210  38.32          328.47             1.56           0.00  0.44
+True     1924  97.15         5907.90             3.07        4165.25  0.42
+2010 on trends 1529
+       trends   days  sum_from_start  mean_from_start  sum_from_zone   won
+zone                                                                      
+False     133  34.20           69.53             0.52           0.00  0.35
+True     1396  75.36            8.11             0.01        -326.38  0.34

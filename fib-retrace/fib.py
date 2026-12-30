@@ -206,6 +206,13 @@ def both(bars, k=2.0, what=1):
     return u[0].astype(np.int8) - d[0].astype(np.int8), u[what], d[what]
 
 
+def context(state, closes, t, d):
+    """Big trend at the last closed big candle, seen from a small trend of direction d: 0 with, 1 against, 2 none."""
+    j = np.searchsorted(closes, t, side="right") - 1
+    s = np.where(j >= 0, state[np.maximum(j, 0)], 0)
+    return np.where(s == 0, 2, np.where(s == (1 if d == 0 else -1), 0, 1))
+
+
 def events(base, grids, k=2.0, what=1):
     """Yields scale, direction (0 up, 1 down), candles, events, context, half. Scale 0-2: big trend of pair p, context 0.
     Scale 3-5: small trend, context 0 with, 1 against, 2 no big trend."""
@@ -215,12 +222,7 @@ def events(base, grids, k=2.0, what=1):
         for scale, tf in ((p, big), (p + 3, small)):
             for d, ev in ((0, res[tf][1]), (1, res[tf][2])):
                 i = ev[:, 0].astype(int)
-                ctx = np.zeros(len(i), int)
-                if scale >= 3:
-                    j = np.searchsorted(grids[big][1], grids[tf][1][i], side="right") - 1
-                    s = np.where(j >= 0, res[big][0][np.maximum(j, 0)], 0)
-                    want = 1 if d == 0 else -1
-                    ctx = np.where(s == 0, 2, np.where(s == want, 0, 1))
+                ctx = context(res[big][0], grids[big][1], grids[tf][1][i], d) if scale >= 3 else np.zeros(len(i), int)
                 yield scale, d, bars[tf], ev, ctx, (i >= len(grids[tf][0]) // 2).astype(int)
 
 

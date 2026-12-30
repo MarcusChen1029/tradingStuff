@@ -155,3 +155,12 @@ in A). So Fibonacci goes, and a second source of return comes in instead of more
   Sharpe is above both T and L before 2010 and in 2010-2024, and its mean is > 0 in 2024-04 to 2026-12. This cannot prove it: a later
   forward period would have to.
 - Read at the same time, once: fourth pass condition for F3, and F1 / F2 against S.
+
+## Results of the improvements (2026-12-30)
+
+- Coin-flip histories: mean Sharpe -0.08 to -0.24, so the code makes no profit by itself.
+- Chosen before 2010: F3. Exam 2010-2024: A Sharpe 0.40, t 1.51; B t 1.46; 5% funding below 0; 2024-04 to 2026-12 t -0.04. **Failed.**
+- F1 against S: t -2.31 (A), -0.83 (B), -1.09 (2024-2026). Since 2010, 133 of 1,529 trends (three speeds together) never gave the zone; they paid
+  0.52 daily risk units each, the 1,396 others 0.01 from their start and less than 0 from the zone (`trend_why.txt`, before cost).
+- H: Sharpe 0.82 before 2010 (T 0.90), 0.81 in 2010-2024 (L 0.95), 0.17 in 2024-2026. **Not kept**, its first condition failed.
+- All periods used here are now opened. The OANDA files were not touched.

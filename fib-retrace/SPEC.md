@@ -214,3 +214,5 @@ month (`size_monthly.csv`), or opened once and held a year (`size_once.csv`); la
 - Deepest fall within 20%: NAS100 50%, S&P 500 54% on 2010-2026; 14% and 27% on 1985-2026; S&P 500 12% on 1928-2026.
 - 3x was wiped out in October 1987 in both, 5x in March 2020 too. 2x survived with falls of 99% (NAS100, 2002) and 86% (S&P 500, 2009).
 - Daily bars hold New York hours only; Vest trades at night, so real lows can be deeper and high leverage can be closed out earlier.
+- Since 2020 only (asked 2026-12-31): same falls and same largest sizes as 2010-2026, because March 2020 and 2022 hold the deepest falls.
+  At 100%: NAS100 +17.7% a year, fall 37%; S&P 500 +12.4%, 35%. 5x wiped out in March 2020.

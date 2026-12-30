@@ -96,7 +96,7 @@ if __name__ == "__main__":
     for name, (s, key) in IDX.items():
         d, cost = bars(s), (v.loc[key].fee + v.loc[key].half_mean) / 100
         print(name, d.index[0].date(), d.index[-1].date(), len(d), "largest gap days", d.index.to_series().diff().dt.days.max(), "low==close %", round(100 * (d.low == d.close).mean(), 1))
-        for start in ("1985-10-01", "2010-01-01") + (("1928-01-01",) if name == "SP500" else ()):
+        for start in ("1985-10-01", "2010-01-01", "2020-01-01") + (("1928-01-01",) if name == "SP500" else ()):
             e = d[d.index >= start]
             for fund in (0.0, 0.05):
                 for x in SIZES:

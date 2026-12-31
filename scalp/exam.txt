@@ -1,0 +1,48 @@
+
+FAIL  BTC L k6 back0.5 30m nostop | Midday
+  exam n 37 net +0.1169% t +1.86 win 68% | cost x1.5 +0.1142% | one minute late n 36 +0.1157% t +1.81 | sum +4.3%, without 5 best days +1.3% | worst trade -1.09%
+  by year 2020: +0.097 (51), 2021: -0.048 (32), 2022: +0.258 (78), 2023: +0.148 (99), 2024: +0.414 (28), 2025: +0.330 (12), 2026: +0.015 (25)
+
+FAIL  BTC L k6 back1.0 30m nostop | Midday
+  exam n 36 net +0.1153% t +1.37 win 64% | cost x1.5 +0.1093% | one minute late n 35 +0.1019% t +1.22 | sum +4.2%, without 5 best days -0.5% | worst trade -1.09%
+  by year 2020: +0.196 (51), 2021: +0.078 (32), 2022: +0.298 (76), 2023: +0.216 (98), 2024: +0.458 (28), 2025: +0.427 (12), 2026: -0.040 (24)
+
+FAIL  ETH L k5 back0.5 30m nostop | Midday
+  exam n 139 net -0.0377% t -0.51 win 67% | cost x1.5 -0.0407% | one minute late n 135 -0.0180% t -0.25 | sum -5.2%, without 5 best days -12.4% | worst trade -3.42%
+  by year 2020: +0.150 (91), 2021: +0.159 (41), 2022: +0.204 (103), 2023: +0.084 (151), 2024: +0.182 (63), 2025: -0.017 (64), 2026: -0.056 (75)
+
+FAIL  ETH L k5 back0.5 60m nostop | Midday
+  exam n 138 net -0.0597% t -0.65 win 72% | cost x1.5 -0.0620% | one minute late n 134 -0.0426% t -0.46 | sum -8.2%, without 5 best days -15.7% | worst trade -6.63%
+  by year 2020: +0.106 (90), 2021: +0.198 (41), 2022: +0.186 (102), 2023: +0.051 (148), 2024: +0.160 (63), 2025: -0.122 (63), 2026: -0.007 (75)
+
+FAIL  ETH trees 5m x2 London (check again n 184 +0.1198)
+  exam n 204 net +0.0342% t +1.10 win 58% | cost x1.5 +0.0184% | one minute late n 204 -0.0164% t -0.59 | sum +7.0%, without 5 best days -0.2% | worst trade -2.03%
+  by year 2020: +0.131 (574), 2021: +0.074 (993), 2022: -0.001 (432), 2023: +0.197 (37), 2024: +0.100 (147), 2025: +0.064 (139), 2026: -0.029 (65)
+
+FAIL  BTC trees 30m x2 London (check again n 548 +0.0938)
+  exam n 386 net -0.0295% t -1.06 win 49% | cost x1.5 -0.0439% | one minute late n 386 -0.0280% t -0.96 | sum -11.4%, without 5 best days -23.1% | worst trade -2.27%
+  by year 2020: +0.087 (823), 2021: +0.123 (1682), 2022: +0.070 (634), 2023: +0.078 (183), 2024: +0.102 (365), 2025: -0.012 (207), 2026: -0.050 (179)
+
+FAIL  BTC ridge 15m x2 Midday (check again n 169 +0.1538)
+  exam n 146 net -0.0137% t -0.21 win 47% | cost x1.5 -0.0281% | one minute late n 146 -0.0224% t -0.34 | sum -2.0%, without 5 best days -14.8% | worst trade -1.42%
+  by year 2020: +0.089 (228), 2021: +0.142 (451), 2022: +0.053 (197), 2023: +0.130 (63), 2024: +0.168 (106), 2025: -0.048 (82), 2026: +0.030 (64)
+
+FAIL  ETH trees 15m x2 London (check again n 318 +0.0869)
+  exam n 435 net +0.0398% t +1.35 win 52% | cost x1.5 +0.0240% | one minute late n 435 +0.0409% t +1.58 | sum +17.3%, without 5 best days +1.9% | worst trade -3.00%
+  by year 2020: +0.117 (856), 2021: +0.129 (1514), 2022: +0.042 (668), 2023: +0.048 (84), 2024: +0.101 (234), 2025: +0.062 (316), 2026: -0.020 (119)
+
+FAIL  SOL trees 15m x2 London (check again n 163 +0.3278)
+  exam n 48 net +0.0969% t +0.57 win 56% | cost x1.5 +0.0607% | one minute late n 48 +0.0079% t +0.05 | sum +4.7%, without 5 best days -6.4% | worst trade -2.14%
+  by year 2020: +0.295 (188), 2021: +0.296 (637), 2022: +0.277 (205), 2023: +0.123 (93), 2024: +0.599 (70), 2025: +0.075 (41), 2026: +0.223 (7)
+
+FAIL  SOL trees 5m x2 London (check again n 62 +0.2769)
+  exam n 12 net +0.1006% t +0.00 win 0% | cost x1.5 +0.0644% | one minute late n 12 +0.0483% t +0.00 | sum +1.2%, without 5 best days +0.0% | worst trade -2.03%
+  by year 2020: +0.314 (64), 2021: +0.184 (381), 2022: +0.064 (167), 2023: +0.231 (36), 2024: +0.340 (26), 2025: +0.101 (12)
+
+FAIL  NQ trees 15m x2 All day (check again n 2187 +0.0215)
+  exam n 1721 net +0.0004% t +0.05 win 51% | cost x1.5 -0.0048% | one minute late n 1721 +0.0016% t +0.18 | sum +0.8%, without 5 best days -17.3% | worst trade -3.78%
+  by year 2015: +0.041 (472), 2016: +0.042 (405), 2017: +0.014 (102), 2018: +0.038 (800), 2019: +0.034 (389), 2020: +0.073 (1748), 2021: +0.026 (551), 2022: +0.020 (1636), 2023: -0.011 (580), 2024: -0.010 (491), 2025: +0.018 (650)
+
+FAIL  NQ trees 15m x2 Open (check again n 1020 +0.0299)
+  exam n 728 net +0.0033% t +0.27 win 53% | cost x1.5 -0.0019% | one minute late n 728 +0.0038% t +0.30 | sum +2.4%, without 5 best days -8.2% | worst trade -3.78%
+  by year 2015: +0.043 (223), 2016: +0.045 (182), 2017: +0.018 (67), 2018: +0.045 (365), 2019: +0.041 (179), 2020: +0.087 (498), 2021: +0.037 (294), 2022: +0.027 (726), 2023: -0.003 (298), 2024: -0.005 (219), 2025: +0.022 (211)

@@ -1,0 +1,78 @@
+{
+ "M": [
+  [
+   "ETH",
+   "trees",
+   5,
+   2,
+   "London"
+  ],
+  [
+   "BTC",
+   "trees",
+   30,
+   2,
+   "London"
+  ],
+  [
+   "BTC",
+   "ridge",
+   15,
+   2,
+   "Midday"
+  ],
+  [
+   "ETH",
+   "trees",
+   15,
+   2,
+   "London"
+  ],
+  [
+   "SOL",
+   "trees",
+   15,
+   2,
+   "London"
+  ],
+  [
+   "SOL",
+   "trees",
+   5,
+   2,
+   "London"
+  ],
+  [
+   "NQ",
+   "trees",
+   15,
+   2,
+   "All day"
+  ],
+  [
+   "NQ",
+   "trees",
+   15,
+   2,
+   "Open"
+  ]
+ ],
+ "L": [
+  [
+   "BTC",
+   "L k6 back0.5 30m nostop | Midday"
+  ],
+  [
+   "BTC",
+   "L k6 back1.0 30m nostop | Midday"
+  ],
+  [
+   "ETH",
+   "L k5 back0.5 30m nostop | Midday"
+  ],
+  [
+   "ETH",
+   "L k5 back0.5 60m nostop | Midday"
+  ]
+ ]
+}

@@ -11,7 +11,7 @@ from numba import njit
 
 
 @njit(cache=True)
-def run(o, h, l, c, t, s, ok, k, back, wait, stop, half):
+def run(o, h, l, c, t, s, ok, k, back, wait, stop, half, late=0):
     """One position at a time. Returns entry candle, signal candle, net % return, exit kind (0 target, 1 time, 2 stop)."""
     ent = [0 for _ in range(0)]; src = [0 for _ in range(0)]; net = [0. for _ in range(0)]; kind = [0 for _ in range(0)]
     i, n = 0, len(c)
@@ -19,9 +19,10 @@ def run(o, h, l, c, t, s, ok, k, back, wait, stop, half):
         if (t[i] + 60) % 300 or not ok[i] or t[i + 5] - t[i] != 300:
             i += 1
             continue
+        dn = up = False
         w = k * s[i] * 5 ** .5
         b, a, f = c[i] * (1 - w), c[i] * (1 + w), -1
-        for j in range(i + 1, i + 6):
+        for j in range(i + 1 + late, i + 6):
             dn, up = l[j] < b * (1 - 2e-5), h[j] > a * (1 + 2e-5)
             if dn or up:
                 f = j

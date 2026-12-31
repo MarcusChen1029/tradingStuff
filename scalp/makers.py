@@ -11,7 +11,7 @@ from numba import njit
 
 
 @njit(cache=True)
-def run(o, h, l, c, t, s, ok, k, back, wait, stop, half, late=0):
+def run(o, h, l, c, t, s, ok, k, back, wait, stop, half, late=0, thru=2e-5):
     """One position at a time. Returns entry candle, signal candle, net % return, exit kind (0 target, 1 time, 2 stop)."""
     ent = [0 for _ in range(0)]; src = [0 for _ in range(0)]; net = [0. for _ in range(0)]; kind = [0 for _ in range(0)]
     i, n = 0, len(c)
@@ -23,7 +23,7 @@ def run(o, h, l, c, t, s, ok, k, back, wait, stop, half, late=0):
         w = k * s[i] * 5 ** .5
         b, a, f = c[i] * (1 - w), c[i] * (1 + w), -1
         for j in range(i + 1 + late, i + 6):
-            dn, up = l[j] < b * (1 - 2e-5), h[j] > a * (1 + 2e-5)
+            dn, up = l[j] < b * (1 - thru), h[j] > a * (1 + thru)
             if dn or up:
                 f = j
                 break
@@ -44,7 +44,7 @@ def run(o, h, l, c, t, s, ok, k, back, wait, stop, half, late=0):
                 p = st if x == f else (min(st, o[x]) if d > 0 else max(st, o[x]))
                 r, q = d * (p / px - 1) * 100 - half, 2
                 break
-            if x > f and ((d > 0 and h[x] > tg * (1 + 2e-5)) or (d < 0 and l[x] < tg * (1 - 2e-5))):
+            if x > f and ((d > 0 and h[x] > tg * (1 + thru)) or (d < 0 and l[x] < tg * (1 - thru))):
                 r, q = d * (tg / px - 1) * 100, 0
                 break
             if x + 1 >= n or t[x + 1] - t[f] > wait * 60 or t[x + 1] - t[x] > 300:

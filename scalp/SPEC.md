@@ -43,3 +43,19 @@ Sessions, New York time, each its own cell: Asia 18:00-03:00, London 03:00-09:30
 If nothing gets through 1 and 2, the exam stays closed and the best near misses are reported as such.
 
 **Sanity.** The same code on prices whose 1-minute moves get random signs must find about nothing; a planted edge must be found.
+
+## Amendment, 2026-12-31, after reading search and check years, before loading any exam candle
+
+**Read so far:** 4,412 fixed-rule cells: 7 pass search, 0 also pass check. Pattern: sharp crypto moves partly snap back (0.03-0.07% before cost), weaker in 2023-2024.
+**Deviation:** `models.py` also reads "All day" and "forecast above 2 x cost" (x2), which family M above does not list. The search t of a model
+is measured on its own training data and proves nothing, so for models only the check years count.
+
+**Family L, limit in, limit out** (Vest charges makers nothing). Every 5 minutes, flat: buy limit k x s x sqrt(5) under and sell limit over the
+last close, k = 3, 4, 5, 6, valid 5 minutes. Target: limit order half way or all the way back to that close. If not reached after 15, 30 or
+60 minutes: market out. Stop: none, or a market stop as far beyond the entry as the entry is from the close. Limit orders fill only if price
+trades through them by 0.002%; no target fill in the entry minute, a stop there counts; stop before target inside one minute. Cost: 0 on
+limit fills, half a round trip on market exits. Sessions as above plus All day. Same pass marks, the at most 2 per market and family too.
+
+**Exam, once, for L and M together:** the best by check t among those that pass both marks, at most 2 per market and family, at most 10 for M
+and 10 for L. Models stay as fitted on the search years. Pass as above. Also reported: cost x 1.5, the 5 best days left out, each year.
+With about 15 finalists, luck alone gives about 0.3 passes at t >= 2.

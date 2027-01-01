@@ -1,0 +1,35 @@
+Each rule alone against its own market, by week (excess = part not explained by holding)
+A7 NQ 2015-2023: net   3.1 bp t  1.75 | market share 0.313, excess a week 0.071% t 1.01
+A7 NQ 2024-2026: net   6.9 bp t  1.48 | market share 0.576, excess a week 0.089% t 0.44
+A9 BTC 2015-2023: net   4.5 bp t  1.84 | market share 0.054, excess a week 0.248% t 1.68
+A9 BTC 2024-2026: net   3.6 bp t  1.72 | market share 0.037, excess a week 0.226% t 1.59
+A9 ETH 2015-2023: net   4.3 bp t  1.33 | market share 0.066, excess a week 0.160% t 0.86
+A9 ETH 2024-2026: net   7.2 bp t  2.35 | market share 0.085, excess a week 0.464% t 2.39
+
+BTC and ETH, every 2-hour window of the UTC day, before costs (bp); the rule is 21
+                0    1     2    3    4    5    6    7    8    9    10   11    12   13   14    15   16   17   18   19    20    21   22   23
+BTC 2020-21    5.9 -2.2  -6.7 -6.6 -2.7  6.4  6.6  4.7  1.8  0.1  1.5  3.6  13.4  3.5 -2.5   5.8  2.6  0.9  3.8  5.4  13.3  13.8 -2.3 -1.4
+BTC 2020-21 t  1.2 -0.6  -1.2 -1.8 -0.7  1.8  1.7  1.0  0.4  0.0  0.3  0.8   2.8  0.8 -0.5   1.3  0.6  0.3  1.0  1.3   3.2   3.6 -0.5 -0.2
+BTC 2022-23   -1.9 -4.4  -1.8  0.3  2.1  0.2  0.1  1.8  0.3  2.1  2.8  0.5  -2.5 -0.5  2.4  -0.5 -4.2 -2.4 -0.3  3.8   3.0   1.4  2.9  0.3
+BTC 2024-26   -1.8 -0.3   2.2  1.6  0.9  0.3 -0.4  2.6  4.3  0.6  1.0  1.3  -2.9 -1.9  2.0   0.2  1.7  1.6 -2.8 -0.9   4.1   6.6  0.4 -2.9
+BTC 2024-26 t -0.8 -0.2   1.1  0.9  0.6  0.1 -0.2  1.3  2.4  0.4  0.6  0.7  -1.3 -0.6  0.6   0.1  0.7  0.6 -1.2 -0.4   2.0   3.2  0.2 -1.5
+ETH 2020-21    9.1 -4.4 -14.5 -9.3  3.0  9.8  7.8  5.9 -0.3 -0.7  2.2  2.5  15.9  8.2  4.6  16.9  8.6  2.5  6.2  8.8  15.9  16.6  1.3  3.3
+ETH 2020-21 t  1.5 -0.8  -2.2 -2.0  0.6  2.0  1.5  1.0 -0.1 -0.1  0.4  0.4   2.9  1.3  0.7   2.7  1.6  0.5  1.2  1.6   3.1   3.3  0.2  0.5
+ETH 2022-23   -1.2 -7.3  -2.9  0.1  1.5 -0.1  0.3 -0.2 -2.7  1.7  4.4  3.1  -1.9 -2.0  1.4   0.0 -2.7  0.1  1.5  3.1  -0.6  -1.1  3.0  2.4
+ETH 2024-26   -3.0 -1.8   4.1  5.2  2.6 -0.4 -1.4  2.6  4.9  0.1  0.3  1.4  -6.0 -7.1 -2.6  -1.3  2.1 -0.9 -3.0  0.9   7.1  10.6  0.5 -3.8
+ETH 2024-26 t -0.9 -0.5   1.5  2.2  1.1 -0.2 -0.6  1.0  1.9  0.0  0.1  0.6  -1.9 -1.8 -0.6  -0.3  0.6 -0.3 -0.9  0.3   2.3   3.5  0.2 -1.4
+
+By year, after costs (bp)
+        2015  2016  2017  2018  2019  2020  2021  2022  2023  2024  2025  2026
+A7 NQ    3.2  -0.5   6.4   3.6   6.3   9.5   4.4  -8.4   3.3  11.2  -1.1   NaN
+A9 BTC   NaN   NaN   NaN   NaN   NaN  12.2   9.3  -6.6   3.3   7.6   5.2  -3.3
+A9 ETH   NaN   NaN   NaN   NaN   NaN  10.5  15.8 -11.4   2.3  10.8  10.2  -1.0
+
+By weekday, after costs (bp), Monday = 0
+           0    1    2    3    4    5     6
+A7 NQ   10.9  8.3  1.0 -0.5 -1.1  NaN   NaN
+A9 BTC   8.3  2.7  1.9  4.3  4.1  0.3   7.4
+A9 ETH  10.5  3.0  6.1  1.5  3.6  1.2  12.7
+A7 NQ: average without the best 10 days 2.1 bp, median 6.8 bp, worst day -7.0%, trimmed 1% both ends 4.3 bp
+A9 BTC: average without the best 10 days 2.2 bp, median 0.8 bp, worst day -5.9%, trimmed 1% both ends 3.5 bp
+A9 ETH: average without the best 10 days 2.9 bp, median 0.6 bp, worst day -7.3%, trimmed 1% both ends 4.7 bp

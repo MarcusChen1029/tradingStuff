@@ -1,0 +1,338 @@
+[
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1577836800000,
+"run": "1399bbd0-936c-4cc6-b7f1-da6271d96164",
+"stats": {
+"A3": "259|1.2044|1.3457",
+"A4": "258|-0.0848|0.2563",
+"A3_0": ".ijik..gviviljti6..j6i4imhgir..hyglgmi8iz..hxioidg3he..k6hkh7iahw..h5hrheg9ic..ihh1i5irh4..ithijcipi9..jiifi0hch3..hohqi7khk0..jel2nihegs..kmf8i0dghy..i4hkifhkkj..h0g9hjh0hk..hlhxkjhui2..ilkggki6hu..i5ghjoh8ir..hqicj4i3i7..k6h3gvi0iy..gvhchzh3ix..hpf",
+"A3_1": "5j3hmho..hvh2ichxhb..j6iyhlibhr..geibhxjujc..h7h2ijhsj3..j3ichnhkia..hphfi4hmhu..jfidgmhzi4..ftheiej6hj..gyhlgxh0h9..jfj0gvhjj2..iihdiihkhf..ibh7isguks..hah8hqicgv..iegwimiwif..j5khj7jki0..gwgxg4j4i8..jthzi0grie..fdhxi4hsgj..hiioihidia..igisg9k3hn..g",
+"A3_2": "iicg8iwhp..hzhtkijjgn..h9gmh4emi3..iagyipj3hl..ivgxhni1i8..gji7ibiuit..i7irjlgyhz..kfj2gmiylt..gthag8haix..jkhbi0hl...j3hrgt",
+"A4_0": ".gvi2..i7hyhxidi2..i8i6ici8hk..i9hohyi5i3..i0ixibhtik..hqi5ici0gs..hqi8hmhqio..hxh8hdi0hw..i3hohnibj2..i3hxj3ipic..ibhegpinfe..hiizexeiem..ithnl5jakl..hxiagxijia..hcisi3hphf..i1iwiqi4i1..h2iii2h2in..ighoithigv..ihhkhijrh1..hjgci8iqhg..i1hyh9i8hf..huh",
+"A4_1": "gj6i2hm..i4hvhfhkgq..ili6hth0i6..ivi3iai4hr..ighxh9i9ie..iqj0iei2ic..hlh8ifhqh3..giijh9gzir..iahgi4hri5..hmhoikj6h3..j2ikhii0i1..hnh7hghehm..i5ikg7jnid..huioidi8ih..hmgqj2i4jh..hsh2i6gwic..h6ish7ijh6..ijiah5imiu..htibhviei5..i7ftifi4j4..i1gyhehzhk..g",
+"A4_2": "yhshrhsi3..i2hnhoiuie..i7hyi1iui5..i5ikijhtiu..ihhshciui3..ini4i6ihhb..hejcivh0h7..jbhvi5igib..i7jbi8hria..l2j2hi....i3i6ic"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1609459200000,
+"run": "81be856d-e685-4649-ad26-432a77fbdb3f",
+"stats": {
+"A3": "260|-1.0994|-0.9233",
+"A4": "258|-0.0718|0.2291",
+"A3_0": "...izigidhkhn..iph5i2i3iv..ihhthuhsiu..imgzisinho..iui6iggfhx..ishshoi8i2..hpiiiafrgw..huhxjgi9if..jdhhhzi8j2..hgh5hohcj0..i2hpi9jbj6..iej2i6hfhh..geiahchiid..h2jki6i1hq..gnifi8hjh4..gdiri7jbhl..i2hni4i1il..gwiihqhyib..gjhlhviahg..hzh3iqhxhv..ihi7hxh",
+"A3_1": "0ij..i3j6i2higy..hbi1hqi3ii..i8jch9izio..glhvh0j7ii..hziwhxhzif..heiqhhj0h1..irioh3hthv..j6j6hhh3i4..hei9i0hjhh..ichehxhai3..hthphuichp..hjiohnirih..heifi8ikhi..i2ibhlhui4..i9j7hygeh7..hphnhnhsi5..iyhxibgriv..hokljdhlg5..gpheichjhe..idhhhuh3gi..hqgvj",
+"A3_2": "1i1i8..imh4ici2i3..hkhwhok1il..gri7j1ilho..hwhihlicje..hziaipiqh9..i3hnichhi4..hailj1iaid..hnh9hrfpim..hthggrgehq..hphshoh8ik",
+"A4_0": "...hpinj6i8hf..ikizhzi3hz..i8idiji7i9..i4hvhri4hf..i1ishyiai9..i2ighshyi4..huhji9ikhs..i6i7iqfkh0..hti8hig1i9..i5hwiniiig..iri2jlhyhu..i9h5h6i8i0..htimhriai1..i8hegzi4hg..i1ighyhoih..hzhrhyhxiw..i9huiqi0hd..hmi2hxi3i5..hkhwh5i3i6..ifhkhfiohs..hyiahvi",
+"A4_1": "8i7..hvhii4huhv..i7i0hrioht..hthzfnhjht..ilinhxilhd..hqi7idhmj1..i2htihimjc..hthfhvhahi..i3iditi8hx..hvhyiphoi0..hrifhnhwi5..hzhshyhfic..hnhzhzhgi6..i4hyiphpi8..hxhuhni0hq..i4i0irhwhi..huh5i8ihhm..huichghji0..hxi1i0hpi2..i2i1iehuhm..hchsikhshi..i5hui",
+"A4_2": "6hhht..hzhhiihxhq..hpi2iki6i4..i3i7gjhgie..hmi4ilihhp..hvi6hyi2hv..ifjgh6hti8..imi6hji9ir..hnhvizhuhg..hqiqi8i3...iki5i1i2"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1640995200000,
+"run": "1fc5a8a0-fe2a-4ae4-aa12-532c21b12186",
+"stats": {
+"A3": "259|3.4469|3.5703",
+"A4": "259|0.1946|0.5301",
+"A3_0": "..i7hhhqhki0..i9i3hthuig..ikj5h8i9if..j8ifhtivic..i7h5gvhpis..i5i5hnh5gh..ihhqi3hbi7..ibipi0kmig..haigh4ipjg..ioi8h8iai5..h5h1hdjaiz..hhffjti8ie..ikhbh4i4hz..i7hthgi3iv..hyi8i8i9hv..hwhghjidky..j8jjimk0h2..hphbhdlbi7..flishhhzik..htevjggri4..hojkizhl",
+"A3_1": "i5..i1iki2gfi9..goh3iehjjl..khkog6hmie..hghwhjisi6..i9ivimj0kb..gll6j7hnhu..isifh5ihhk..gggxj6jjhq..fqjshwjjj6..gyijhjjci2..h2hmh5hcj2..ikijj5h7jv..iahgiji2he..hehsjkight..h5i2jbh7ig..g9h4gzifjj..ichzinftmk..cbi9k9g7kl..ivimk2kbh5..i3gih1dnl2..htj1k3",
+"A3_2": "hcks..iwh1f6jdhv..k8hnhsn2gf..ehj5k9hugf..hcfihgkohv..i4gjghh7iq..hoh7h7g5h6..iohhgei5hf..gthji3jqiv..ihiqiijlhe...jwgui0if",
+"A4_0": "..inhhhsi6ie..ieimichhhy..hvichqgthz..ikifh2huhm..ikiei5hthz..i3hwhsgvh5..ifigi2hwi7..hvhwhok2hv..i1hfjyi7ic..hbhrijgzgy..h1hej3hui5..hbi2hwi2hu..i8h4h8hli3..i1grhki8il..hrh8jpiphv..hui8ifhwhw..imh0iziiih..hfhnkyhlho..iii4fwhdiw..jlihgfhoik..iei9iuis",
+"A4_1": "ib..i5i4hrirh6..hdi9hpgzha..i4hwkcjrit..hthvgzhnhn..h6hni2isk4..hnj0iaiji7..i5hzgoizi8..gdhchjj2h6..i2hkkwj7ih..hdgqivj4i9..h4hogzhgif..hfi2i7gdij..hghjhki7gr..iaiihmiigc..iahrjoi9i4..hjguh2hfht..ijh8gihsgp..fhgtlojvho..j0jqjzh5gx..ibf9imkdg4..gbi0h0",
+"A4_2": "ftl6..h7ieiohnik..gxiig4hgkd..j5hkhjitjc..ijhbilk3gx..ivi3hohehz..g5gvlfhpjp..hig0ibihh8..i9hfikh5hy..iej3hdibhs...i8hmi0jh"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1672531200000,
+"run": "1bd95e15-fc49-465c-bc3e-6db4a8f10916",
+"stats": {
+"A3": "259|0.8997|1.0743",
+"A4": "259|3.1038|3.2729",
+"A3_0": ".ifk0gxifix..hziqizi0ik..jdghfyhri7..jdkmi2iai6..i0j2hxjqh9..hvjjh1gei5..gsgkk5hxhq..i2fpi5iiix..gtgkhrixhu..icj4huhdgh..hthdjgi7ii..gqi9h5isj4..hahqhphgia..fug7idhjie..ijhlivhiit..hrgti2iiit..hsj2h7i0i1..ieihhji2hz..hyiei4ili3..h7hwi1iih1..hlixitheg",
+"A3_1": "y..ibfiimh6ia..j2izgxhghq..i5h1gwhwgx..i9iiixhlhg..iihujph5h9..ifh8i7gjhj..ihh4j0gdi8..ibhrkijbj6..iki6huhrgb..i2j9i6j6ii..hejcitgzh2..i2hdh8haiv..hji7kwjoh3..iaiygwilhs..hpjbiniqih..htivigijig..i9h1iejbid..i8i9i8gmh8..ijhqgsi6h8..ishhhviein..htighnh",
+"A3_2": "shm..hqj9j2htii..hthziqh2fo..hxigi6ioi8..huhnigi3he..i5hjhtheh9..hnicigj0hy..i5i5i5hzi2..hdhxiqgxi8..iqgajfhlh7...i6hmj3j9",
+"A4_0": ".i1h1icimj4..hvi1ijjaih..hsi7gwirio..i7ilj0jbiw..hdicj2gggs..i6iwhtgthl..i2ihiqhgj0..iahahihthy..iug1ifhvjk..hzgui5i9gg..iki9iki2iu..ijihith7i4..icibi5i5ha..ihhpi9i2hv..ijhwifibhd..idhzhshpj2..ihi9i1ipi2..hfi7ipi1ib..hqi5i6hrhi..iehqigi1i8..ifhwhzhpi",
+"A4_1": "f..i3i2j4i5hb..ilichiiki0..i3i5h9iwi7..hsiniti1i4..i2i2iihuhl..i2hqhqiyia..iziqhuighf..huh0j4ibi8..i2j1igguhm..hgicijibhv..iailhpgohn..iih3hihsi5..imi1iugyij..ijj8hvhzha..i8iaidhxhg..hkiphyhuhs..i4htgsi6hd..ibhoi5i5hx..h9hziiiqj1..imioi0h4hx..ini1hvh",
+"A4_2": "yic..iwhkh7i0hh..ibibilini7..gyi0hzgjim..imixhehfin..iai0iuhyht..ijichyhbjm..ihhmh9iei2..i3i3k0i4hh..i2huhbithm...igi8h5hq"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1704067200000,
+"run": "855b3466-e2ae-4fc4-ada7-1145f735a692",
+"stats": {
+"A3": "259|-0.6523|-0.5585",
+"A4": "259|0.9400|1.1528",
+"A3_0": ".jwiehpi1..i7i1gzigiv..iwiygligib..hvipgyhth0..ibimhlhwhm..j8hnhciqic..icgmiwiki0..ibhchyhqhb..hgi0ibilhw..hththohqhc..inj1hvi2hp..i1i7ihjfi9..h5i6i7hsho..ighhhxhyhn..ibhfhghzjl..hphkh7i4h5..jfgrifh5hw..hvhuhtijht..h7hvi9i6hu..hkhwhmiji7..iahwhwhohc.",
+"A3_1": ".hwhohzhli4..i7ithriihn..hzhwhribj4..i9iehhijif..hoi6iphuhp..hxhjhhhthj..hdi7hnhjgz..i1hqguijih..hqi7hiihhx..ixi7i7j5hr..hejthihyia..i2htiahkhc..i9hdhohihp..i5hmieiuho..i1hui0hni4..ikhnigi9ih..h2hrgzgqhm..i8hhikhchw..hrj2hjjohe..ijhni7i8hn..ifh8itheh",
+"A3_2": "l..ibidizgyhm..hchviuhpgs..i9hni5h3ih..iti4i2ici1..i9iniei9j6..iegqgshtiq..iphzinhmhh..hci8ikiwi1..hihehwhohk..iyhk.i8h9..hy",
+"A4_0": ".hwishnh8..hzi5i4j2hq..hxhcihiqii..hqihhei8hl..iqirgzjdhi..icihhxibhx..iahticidid..i8h4iiiwhu..i1i3i6hgi2..huhehqighi..i6i8i0i4hx..hwi8jnhrhz..hti0i9hsho..hri9iqhgii..i6i3hgiric..hvhmi4hugl..ihieipiiip..iaheitj5i1..hoh0i3iaid..hxi2iti1i2..hyhohuhphy.",
+"A4_1": ".hthnhohvi9..irhsinifhz..ibikh1hxif..ijifhrhdic..hzibhzhsi0..i4i7hlhxid..hehtiehqhy..hoilhvh9hv..ifhzhrhgia..ibi7i7gthz..idhohbiqhw..hlivhei0j5..i2i3inhsim..hmilhiiahq..hvighqijhe..hvihimj0hd..idhei0iqiv..hyijgwieh9..h8hwieibi6..i2i9hzi8ht..i1hkhliai",
+"A4_2": "a..hmi8hhiahc..hsi7gyixh5..hhiuhthshl..i0hohoh4hp..iuiei0hci3..ibi4i2i4il..ili9hti3hy..h2iqi5hmi6..hwi2fcgwil..iei1.ichy..iu"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1735689600000,
+"run": "84f3bfcb-ac13-42bd-ba19-df6760344ea5",
+"stats": {
+"A3": "259|0.0457|0.1895",
+"A4": "259|0.1198|0.5712",
+"A3_0": ".kqhx..fui1lchtgz..iij4hiijim..ifibgzhzhq..gnibizi4i1..gahqgmkfhh..idhbi0idha..i1i9ijhkic..imhdhwhphe..g9h1hqieho..hfh5hbini1..h1icibisi5..i7h5ithmhs..i4ihhdgajz..khhzjbgnfs..h3h8iehjhw..i0j3i0h9h6..hgifixhdig..hhg7i7hqh9..k5hnhlhtiw..gfikili4hf..ili",
+"A3_1": "4i7h5hw..haimhyhhij..iaithwi6i2..hui0hnh7i4..ivh8iei3hy..inhyjyhnin..i3j2i2ioj7..hkhxi2hwgx..guhrhsijj2..hyi8hliriu..hrhwhxgrhv..ixh7gnhvht..ifhii2hzhi..i2hiiehtj0..i0l0gvhnhl..haigi5i2id..gwhmi2hljb..hihxivishy..i1hshkhwhq..i8jbhiirig..i9jkhzhrit..i",
+"A3_2": "ki0iyi7i6..hjjqi9jnim..i9jbhsh5hu..h3i3ilgshk..hbi7ili0i7..hqh4hwi4i3..gzi5gmhzi4..i3i6i2hlic..higkirh9ic..h1hiia.hp..i7ifht",
+"A4_0": ".i4ie..i9hkigi5hh..j4ibhni3hb..ipj8hyini0..ili7idgwh8..iqi5hniihf..hhixi5j0ha..ifhwhxinhu..i4i9hkhdho..i0jpimhthz..hbi3hui9ii..i4ieishvif..i8hxi2hqi1..i8i2irgigt..h9i8jhi8ic..hzhqhmioi8..hsgxhlini4..j1idhehpgw..hrhzgggrhv..hiizh3ijid..hwiihohvis..i0h",
+"A4_1": "rhyi9hh..hwhthihmhz..i3hoi6ifhv..hog8hcivhn..ishvithxi2..ikiliti4i1..h9iyhzijhq..hjhpili5hb..hyimifh8i0..gsiggxhgie..hwi6ijiui5..iki6i6hhhx..hqhrhohqi1..gzhzishzhv..hzhyi5i6hp..i7hqhjiei1..i6hshbhxhq..ifhzhvhyi1..i9hlhbifi5..i4hvhnhfj2..i3ihiri2iq..h",
+"A4_2": "shvi3i4i7..i7hygzi6i4..hwhfi8iri6..ikhjhzhtiq..hji1hjhjid..i6hsibhqho..h7iaigh2ho..i9i2jbh4i9..hji7hkhqia..i4ithv.ht..i6hvih"
+}
+},
+{
+"ticker": "GBPUSD",
+"provider": "icmarkets",
+"start": 1767225600000,
+"run": "82e00996-b71b-4a3f-93e1-e0f8e38d976c",
+"stats": {
+"A3": "259|-1.1369|-0.9613",
+"A4": "259|-1.3276|-0.7884",
+"A3_0": ".if..huiuikifi2..h7i9i5ilhq..hphtibi4h0..i7gvifijhq..i1i4hwiyhl..h6hxhshohw..i7jehsithb..irhzhxi3hz..hsj1h0haii..gshxishyix..h8gtj7hdir..fiirhsigj7..j1hbgmi4hz..hjhqh5hehd..hnguicilho..hohxiihohd..h8iyhxgzh5..iwhjhghfha..hmj0iwhyhr..gri1hlichx..hmi4i",
+"A3_1": "chpi7..i0hsi1hfh5..hdh5i6idhw..iphliijdh6..h3ikisidhq..hji1i0hri4..hrhyi7i8hz..hvhmi1ifij..i6ixi8ioho..ixi1iah3ig..i7hkhli0i4..hxichki2ha..hwi6hqhfhz..i6hsi1i7i4..i3ibiehwi4..hshzhtishz..iahyirhzid..hmidiui9hc..hjhph5i9i5..hogoizhuih..i4hli2hwh6..i1h",
+"A3_2": "ihfinih..imi1hshuhx..hphvh7isik..hdimimi0i4..hyhziihrhu..j7gmiahzi7..iohxhrhrhu..i2i2h0ikh4..ivi7j3hti6..hyh4i3hs...hrhuijhu",
+"A4_0": ".h8..ishwhki1hl..huhohohwhy..i3hoi2ijjm..hek2ifizh9..irhxhpi1hw..ifhbhvhdis..hwjbgziaho..hzhkiiheip..ipj5i6iqit..izh6iai0hm..iei9gkjiiv..iwilhshihj..hoishehmhs..hxj1gwiei5..iyhlhwi3gw..i9hxi2h1ir..hkighfiggz..hjhihqggi7..heiai7gahe..iui4i1igi0..i4hyi",
+"A4_1": "7i8hk..iehwhmhlgy..hwhnhajths..hdhyfygyhx..hqi1iehthv..ibhqhxhghu..iphjibichp..hahpj8hti7..hti4i1hwhv..hohwjliviq..hui3hrhqi1..hphzhphkhp..hthrhyhzie..hxici5i8h7..hvhjhni6i0..hwhrhohlhy..iihqghi3ip..hvhxhhi0hz..i2idhkhnhr..i1hwhti4i8..hqi5iniihg..hqh",
+"A4_2": "ui7iqho..hxhuiki3hx..huhzi0hfhr..iti8hthyhs..hyi2i0hchk..ibhyj6hyhs..i7hshphshq..i1i4i1hihr..hri1idiyhu..hwi2iehw...hwh1hbhb"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1577836800000,
+"run": "56f0da70-05da-47f4-a571-c2c4e0dc93eb",
+"stats": {
+"A1": "258|-0.8274|1.8250",
+"A2": "205|7.2400|8.9183",
+"A1_0": "hpkq..hjivk6gahl..gqh1j3hnij..ifhqhah6hj..hghahtj2i8..fvgtjcioi4..ighbhkjjhw..hrisimhakb..k4f4j0j5fj..ksiqgwi2i2..dffzjzhtjr..ghe1ebjjng..ezkeeaftfv..feh4kehzgj..jchihjjj...ixh8fjiqgh..hfhuhvi7hu..gmg3i6iyg7..iyhshxhria..iniei0i7iu..kah9ihg2ja..gwijg",
+"A1_1": "wjdi7..izhth1i3gy..jyh3i7h9ic..gli2idhxj1..ijh8hzj3h7..hzhyi6hdhs..iehkhxilh2..j2hqhkhdi5..ibirkqi1hr..mchchcfpkw..gchbjojfgo..ige8hpjxgn..isktfdjgi1..hlhygcgik4..hekrhkg6ie..hni7h9hmhq..itiqiyfvjd..i4grf5gcik..hgidgqjdj4..gfhvkeiyjy..hugwilhghj..jah",
+"A1_2": "pj2gzi6..hfiyhriri5..ithbffj4i5..hwlki4i9i8..iihni3ggin..ijgaiciwhv..gpk6idjxhr..i4ibgkhthh..hdk4i0jnhf..jmgfirif...h8iki6",
+"A2_0": ".lt...gtkdd8hl...guizj2ia...h9j1hahq...i0h2jgig...h2h0jsiy...hah5jui4...jalbj1kt...eih9jxd5...hnobi5mr...gcirdyg5...kbhkchmu...sfj4hjfl...exfjj3ik...jeiij8....nhe4hhcv...gtmikqi1...h9j5jwdb...gninhblr...hwgwj9iq...i1jqfchx...hsg1ldik...j7dvi0i2...kuh",
+"A2_1": "zjmhm...l8h4jjiv...hgjrhahu...hqkiini8...gok9ifh1...gnjci7hf...j7jum0jw...gtl2htku...jrq8iih0...b8gth9iz...n3gcaei6...gbh7ixk6...krg8fyhb...hckdhqfg...j1jfedk1...gqfce1ji...klhaj6ik...ihe0j4ky...hri4f0jv...hwk8gmja...h7h7ili8...j5gik3kh...jehej2hv...",
+"A2_2": "i3fufgj8...eeihhoi7...ksl3kjj5...j7g7grg7...jwjll0g3...gxgxhi....fvhz"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1609459200000,
+"run": "5b18b888-d8c2-44af-a84a-3b624ad99db5",
+"stats": {
+"A1": "258|1.6185|2.5901",
+"A2": "206|0.3420|0.9253",
+"A1_0": "..k8hqhnhxgc..gojribh6in..ixhukahdgo..hbhchugzib..iugbhygmii..hljsj2hugn..gsi4hkishk..j6hthvgkfx..kih4h8j3hs..gtk4hyjmg6..h5hviqibip..fvhrilhsi1..h1gfi9ja...hji7hoiwgx..hngki8jihr..inhvjihni3..i2htgohfhw..k0h0hmj1ih..ibhlhlj1j5..jfijiki4hc..i1ilj0iqg",
+"A1_1": "t..i5j5hogei7..h5hlhyh7ie..fsi1i6i8j9..jihuighpii..i6hmhnj7hw..ihk0j1h1ha..gvinioijh3..gsidiahni2..irhgijjqhw..h1haikhnha..fij7idi8ik..h2ikiuh5j4..inhoglgzjn..hfiqi9i5ij..hqh8i2htjf..i6hthggoji..hshdinh9jg..j7gfizibhz..hig6grhzif..hnj6iai4hb..hkk6j2i",
+"A1_2": "4ji..ijhihoivh1..hui5gui6iu..i2hcgvj5h6..h3i3iwibhq..i9hxirisko..iqizjdh0i4..i3ikirighi..iehrhfiwjl..hnibhnid...ieichnh3i8",
+"A2_0": "...ihjkf2f8...kxjtf7jc...jfkhk3gn...hkggiohn...fhi1e8l9...jyisi2ea...iwh1i5hk...ifigizf4...gki0hsep...kmhjkuen...hlibjgl8...ini6icg2...fyhikp....ikhfifgu...hahajujw...gxipgpho...iqf4idjr...gyfejuj6...hcinf5ju...k4hcf4i1...ifkyhki3...imgxgoi9...ili0g9",
+"A2_1": "ig...i4gxa6je...ipj3fshx...gni7k4i8...klh0inh7...kdi0jchk...i1fagqij...hahzm1i8...i3hsfaha...gljukgjk...j1hqijhn...hzg3hcji...i9i9ibhx...gag5iujn...h0j3ftju...j0iehhil...fuj8h5jz...ithbhzhs...idhukkfy...jri0iwjy...h9haingr...idgmjehr...ihhshzgg...juh",
+"A2_2": "xh9i4...efhvjckt...j5f3fsj1...i9jni4h1...h5gskqk9...ikhokc....j2foifjy"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1640995200000,
+"run": "6d7ff402-1aa8-4b0b-849e-cb5e9cfef527",
+"stats": {
+"A1": "258|-2.6088|-1.7600",
+"A2": "206|-2.8449|-2.3022",
+"A1_0": ".gzihhxglhr..hrjbhji3ir..iohnhkhshs..irhmheglhr..hxizhbhmid..iohdi5iahs..hqipi7iwgz..gahihdn4iw..eehwi9icht..jjkkhffmh4..hhegh7ivgm..hthrhdhkhj..eti7ihgzh8..ihhyhfi1hq..h9iti6hg...k8hggrhgia..ftihgvhgkd..g6hahrk8hh..g6ixiri1hv..gwirh8hlj0..inhogvh3ie",
+"A1_1": "..jahqhgiphi..ihi2hjhmhh..fjk9jzhjgo..j0hfh0hnhv..iainhphsgm..i1i6ibiiic..hpi4hvfkgt..j7hthcgsi2..hxiyi8j3jt..hnieiwizhz..i6hih6h0ih..gei5i4hthj..hfi0hxjfhk..g6h4hthbiu..i0jihhi6k8..idhphygeh7..glhkj2fxht..h1k0glg2jd..hvj4hwithk..g7hmixgzim..ilirg4i2",
+"A1_2": "gs..h5i0k4hdh5..hzkgiti0l2..gshbhzhzj7..hrjyhth0it..gninininhh..hjk1iyivhw..iqikibhzig..h8j2hqf7i6..i5j1hsigiq...iqhgi8ib",
+"A2_0": "..iijeduhz...jrjpi3ik...gkhwjpg9...iiheewfl...joi0hvlg...iwitikh6...ghiwlmhf...iagwr4e3...jchnijkd...kqekiohd...dxhgl6g7...h8ikimii...edjggvhm...ikg8hfi4...i2jygr....fmfphehq...ixgli3lq...hqhcmpg5...hph3hkfj...l2gqk8j1...ingoh9je...h1epj8hy...hnhjhhh",
+"A2_1": "f...guj2jalh...hkg4g6fb...hnh9hlel...h9exfagb...gwhvgti4...h0hxe1kn...i3iin1je...hyftjoig...iwhgh0go...hlhohng3...iwirkuhs...gyetg7j1...i4hckmki...i6hefidr...ikjehzfx...fwehhukx...ojigj8hl...fwiyiwj1...ftg0hrgm...gkjvhlgk...jmivcond...gimcgwl8...ixjt",
+"A2_2": "ggik...ixguk9hl...j2j9lkhu...gdhsi5i7...hog0cshj...k9i9hhhe....hji5i6"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1672531200000,
+"run": "bf1106a8-ff82-4f33-8d00-b3858947a410",
+"stats": {
+"A1": "250|1.9088|2.5072",
+"A2": "205|4.2243|4.6679",
+"A1_0": ".kvkzh6iz..jai8inisij..hsh3hyj6i4..hfjcgrhhh5..hngthmici2..jqj9jzitil..hzirfbipg9...gviqinhw..hsgyjbh3iz..idici1i1id..gkhlhfhm...ifh8idjh...h0hmgbio...gdhgiggz...hsj3jqiti5..jfipg1iofi..hjiei6jphr..glifi9eyhq..isighphnh8..j2gpi1hbiu..hqgohci2jh..iih3",
+"A1_1": "i7hqi6..hchph7inhx..i3ipidgeig..hdhzhrh8hv..hyiihhhihp....heilic..hqjkidiphf..hqizhoiai1..hwizioifio..hagvhthqhr..h9hiiridij..hqhoijigid..hximiqiohg..i1iehthyi1...hphyi5iu..j5hlhihpj5..imhjhqhpis..hph6hlhriq..hjh8h9i1hs..hfhbicj4j4..fehnjui2iv..igili",
+"A1_2": "5ikig..gxhthhigi8..gugqhshshl..hmhxj2iuiw..i5jxipivi1..jchzi6hyi9..giiek0ihi9..g7ishwj0i6..ihhlibicid...ithrj0io",
+"A2_0": "..jzgsi1...hriwjqla...ghhtg3jn...kxiniuhc...f5i6lxga...i1jgj9fp...iketimhc...fzhpgghb...guk6ggjc...gtf7hkij...iyg1gxj7...giglmwir...iaibi9js...iym4he....k6j5kogj...ikeyihfl...jqjvh7i3...fqm4kvh9...i6hwg3h4...gfexhpiq...g9iugjiy...i3isg9is...k3itethh.",
+"A2_1": "..jlhneyjl...i7ihhwhk...hxfxheik...iii2h5ik...jvibikhq...jmizimga...ijk3j9il...fxi7gui7...i0i7hkh8...hyigghhe...jjk0ibi8...inkihii2...gzhcgpiq...h2ich0ka...jkh9ffjf...g5gcg0hq...gzgxi8i0...k4jrj7ju...ipjugqm7...gyiqiwj5...hqf2ieip...fdi1fzha...k4irj7",
+"A2_2": "jt...kmhcgti8...ifjmh6j3...eeirj4ih...hzhypai3...i9hbhijx....iwj2ft"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1704067200000,
+"run": "d3396a4a-e91c-4c81-bc0b-01ea54c6eba6",
+"stats": {
+"A1": "258|3.8034|4.1804",
+"A2": "204|9.8281|10.1259",
+"A1_0": "j2ijipi0..g8j1i1j7j4..iuh8hqioii..h1jci1i0i4..j1ipi1ici2..g3i5hxhlht..huiqhmi3i2..j6imiminhn..i9imhriai7..ili2i5j0ib..hyh6i4h8iv..hbhkhvkfgg..hwhyhvin...kkiqi2hhgg..j0itiei7kh..hfgvhpjsj8..eoemikimj0..hggehuh7h7..jghehyihko..gli3i6hxix..jjg3hjg1j4..i",
+"A1_1": "ngrh9hcia..h9h6ijjchw..i0gyhsgyih..gdhzi6jnhv..iah7hniai1..iehvj6hyiu..gjiliwj5gy..h0jchujgf6..hth6j1f0im..ifixj7hok3..gjgwijjxha..izh8i4iwhw..hhhvi2hhiu..ichpg6j6ho..hfhuh2j0ib..h7htj4ifiy..imi6hwjsk1..idi4hlidhc..hlj8gqhpig..h5hfh1igj5..jihyjkioji.",
+"A1_2": ".irjmicjxhm..iojhjdhaio..iahxg9i4ga..gkfkivg6hp..jniwgujekt..dlgljmhyka..g0ilhwhyit..iriehihvia..iii6hrl4jb..itid.izhy..hi",
+"A2_0": ".fojjhs...jkiaimje...gcgbhykb...ikiyh3hv...jkgsg2ja...i3idhfin...jmhbjai9...j9i2ihh9...j5gpi3id...lfhxjjjv...hihvieis...hdiko1f2...j0hlid....k1imk8i1...mghchso3...k9l7gbif...cwg0ijlk...fqfkhvj7...ghgshznm...ick5l3it...hmglc9fu...gsgkgzhc...hgizjtfe..",
+"A2_1": ".hmi0gdir...gyibiljr...iih0jwii...i8j2i7in...gfihhyhu...kbl9g5cj...jcj6c6iz...hnkwiriv...k8hphjj4...iohxhvk0...lcfoi8jh...hjhqj5it...iehbldid...i9jqirks...grhjk2li...hmk2ighx...j7ghgdj1...hgfmirj3...hrl6i8kf...hdjmhxgg...jgk0i0hs...hefuikhb...erhybzj",
+"A2_2": "1...kui3kkm9...gmkphdk8...hshhhyhp...hfj2ipg5...goj8g9jg...i5..hp"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1735689600000,
+"run": "9c6be27f-27f2-4418-a18a-bec805148a49",
+"stats": {
+"A1": "256|7.6827|7.9894",
+"A2": "204|17.6319|17.8917",
+"A1_0": "j5hm..gnihifi1il..hjiiihi5hm...k9iihrjw..gchrhlj2ie..grhwk8guis..lai5hiiyic..ivj7hwjgh3..iffzhyfpga..h2ipi1h6if..i7j9hoi7i5..i7jciri1gn..i5ikigiwkl..kfisi7hsgt..hxkwn8lrji..isj3n9gd...n2m6fzjked..eefth1dsj6..k1kmg1ehj9..gwk3g0fafp..ioggkbilkt..gtevic",
+"A1_1": "gigo..lhfvhxhbie..iji3j8jfko..g6hrgxgufy..fvf1iqigfg..jokahgi7jh..fehlh4isik..imj9j3gpi1..jmguhigsh6..iwi9hzjui2..huh7hij9h6..f5i4ilieib..j8i8ikgth4..i0isgxhshe..kpiri6g4ik..igivj9h6j4..hej1grgcib..k1iiigi4hq..lvjphyhzi5..lahml6hahc..lvhzlxiojg..g5gj",
+"A1_2": "k8i6fp..hoesjjlwhh..k2h9khklk0..mriwh3j4i9..ipfgjcg3f5..hhhsjkhpj1..jbgti8h4j1..iihdhnh6ia..kagqixhih6..mpkbhp....dwk1hd",
+"A2_0": ".iv...j6hkiiiw...hek3kmgq...jakehbks...hciljvin...gkl7h0ke...hohbk1k9...iojjjhhh...i2gbgzgx...lnjbgqid...ioi6kwm6...l8hjj1ht...hvh6jrl1...jphpicio...g6l3l5qq...k2pzj1....kxb8mxh1...jvfzazl1...mvgkdfff...j0icfsjl...iim8i9lr...exkdfrgm...h0jkkxg5...ith",
+"A2_1": "mklkh...hehagegv...d2jqk6f5...mxgyj3ii...ipfqk7js...ijhei9kr...hrjkdxge...jxj6idhf...ghh7ifj6...h5jeh9i0...i4hbhjh2...idikjsi4...idlvgvi4...jkghfej8...kwfzhfj3...mugth8j4...gkmii6gv...iylxi1gk...l4mgk2nt...g2bhl6cz...9wnihhih...fwiikaiw...lzhqomfz...",
+"A2_2": "ffl6djdx...ldkjiqj3...ehgyh2ji...ijh5jnnp...f1hph2hx...m7kz.....jef1"
+}
+},
+{
+"ticker": "Gold",
+"provider": "icmarkets",
+"start": 1767225600000,
+"run": "5b07427c-5363-43be-b563-0f6b6d329bee",
+"stats": {
+"A1": "258|1.2473|1.4696",
+"A2": "205|-6.4051|-6.1934",
+"A1_0": "lj..m5ibfpg2hk..m2h1kggqhc..iyktnfixhk..m5kunrni5s..41usp4dklq..j1grj7gamt..hkdilek3i9..j1emkmikho..kph3l2ihjl..eckiibhdi8..hthxigegil..26jem3e0mm..j7kflc8m...jnhimgh4gh..lbk2fujlhe..j9fbkhgbgm..ixeth5l2fy..fsjpp4kvjv..hifggwied1..i3gnhdgmgw..iofkgod",
+"A1_1": "gjm..gtl9gbk7gp..gni9enk5ge..igioi0l5e7..kqctgdfwi6..h3isf3kbl7..g0fpj9kch3..fljkgkfwjg..iimvklhuh3..iffsj0fgga..h8itoriglz..j5gijygggw..jwgwihgbkj..kegygdhtin..hkgghejuh6..g5hfkrj9jz..gyhlkflbl8..gcg4fzgxi3..ayjaihjhid..iwh7flimmb..huj6h3k6ig..j3hig",
+"A1_2": "zevgy..ikgyfxfwf9..ilf7odm4ft..jpggjog6jb..fyj7c7igd3..l9gqf6gjp7..hvjoilidai..grhpiydriu..fzlfg3jfg0..h4g1iikp...eujhj7l7",
+"A2_0": "....iugbgpk9...gyiahohs...lnozgine...hkubts00...thp5b1ij...ijjri3eb...enlbhqj6...h4kihdig...f1q9iih7...o6h0i6et...hcgn8dm8...f2t8b5gu...keorb5....ier8f7h3...kui7h3i2...fygoeyfl...deh3odfh...hapbjzgc...fvilioai...fvg6lcia...fogjg2o6...mse4j3fz...i07kb",
+"A2_1": "crd...h0i0dabv...c9djeyl6...gzehgikd...gpb6kkgp...g4eng2im...lymidrio...fpitm6dx...j9n0n3kk...lhjif0go...gsfljwo8...fqi0fzjs...f5egl6hr...hei6gmgl...hnk9fyjc...fzgyg6ji...gvjwgujf...jffvjslt...irg6mtjv...frhoeyfx...iajhgdfq...dop3nvey...f2isd7k2...gh",
+"A2_2": "bjf48i...ekayp7p0...i2gbmh9a...i2heghep...jfewkcgf...f2hqn0....iyfxhj"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1577836800000,
+"run": "f5ddcb9d-dcf4-436b-957d-aed1b28d8122",
+"stats": {
+"A5": "251|-1.2543|0.3310",
+"A6": "259|3.6752|3.7117",
+"A5_0": "hvhs..ihi6g8i9hz..i5iihti3ia..i3i3i1hmi4..iahwhshui7..ichshui5hp..hsi3i2hgi2..i0hzi4hpi0..i5iii9hshm..hshpiihtia..hekpg5ibii..i9jlh2k4iy..hqgigxglg7..hvjzhwiyii..j9hmhtici2..hdhlhwiihv..iqidi5i3i7..i3i0hbiii5...hdh3ici3..ithkhyhgid...hyikiei7..i6hzhu",
+"A5_1": "ieho..i0hti2hvhu..hoh5i2hnhj...hqhzhdhw...i4i3hzhr..i4idifi0hx...hqi7hyhn..huhwi1i2hs...hyi3hxh4..hghrhyidhd..ixi6hqhti2..hoiji4hki1..hkhfhchvho..i0i0i6hti9..hshvi5i2hy..i9hzi2i2hz..i3hwhsi7i2..hqhuiei5ib..hbhli8i6i1..ilhqi6i6hs..hj.htiaht..hziahqi4h",
+"A5_2": "k..hwhui0i6hw..i8hxi2hcif..i7hkhlhvhm..i0hphni4i9..hwi9hzhohl..hchui0i3hu..hrhyhvi0hd..ici4i2i0ic..hyi0hyi6...i2.hq",
+"A6_0": "hziu..i3hzgkhthx..hxi1hyhwi4..i0ishlidi2..hxhihyi7hz..hzh6i2hvhs..hjhrhxi6i5..hti5hoh8i8..hyi5hvihj7..geithsigiv..luecj7kcgr..j6hrisiplg..jqikhfifix..huj8igigif..hrimhgicid..iqhqiahjig..i0ivili3i4..iti7i7izil..hthshrhuhu..i1i7hzi4ig..i2hwiji4io..hwhq",
+"A6_1": "hzi4j1..iihnibhkhi..hwi3ishlgi..i8hhi7hni7..hqhlhyhoi6..iahzjbi1i2..huhfi8i1ik..hui2i2i3i5..ijhqi5i1ib..ijhfi5hgik..isi3hui5i3..i0i3hni3ia..hwihh0hzi7..hxhyi5hoiz..hgiohwhthy..i7i3i2i8hw..i8i4i0i7i2..ici9i0iaii..i9hhiri2j7..i0hxhui8i5..ifhwi0hyi9..hx",
+"A6_2": "i4i8hwi1..hdi1iji4iq..hzieh1hoie..hji9hjihhy..ibhri9hxi9..i3idhyi4i8..hrhqhli3hu..hyhvhvhihx..i4i4ikijhq..huhoigi3...ieiaif"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1609459200000,
+"run": "4f39f8f5-8470-4ddf-831e-62f6b3159c11",
+"stats": {
+"A5": "254|1.1348|2.7224",
+"A6": "260|-0.1258|-0.0696",
+"A5_0": "..hhi0hshqhy..idhwhni3hy..hyi0hzi4hy..hyhyi5iiik..hqhti2i0hx..ibhrhyhyhz..i9i8i8hkhz..hyhmieidhu..hsi8i9hyhr..hviji1i6i6...i6iai6ie..ikhyi0i9ib..hui2isi8i0..hwi9i3hvi1..i2idhfhrhs..hki1hu.hv..hui0ihhli1..i3hxi0i6i3..i8i8ibhsif...hyi6i0i9..i2i3hxi1ia.",
+"A5_1": ".huhiidi1hu...ifhshyi9..iei1i4i8i3..hshvi6i6i8..hmhrhzhyi8..ichphihqib..hvhyi0hqi3..hii2i8hphx..hxhmi5hkhy..hs.hxiei8..i0hzi7huhy..hfhuhwifi6..i2i5ibi3hq..hlhwidhthy..i1hqhyhti1..i5i1hti3i4..i3i9hzi5i7..i0i1iahvia..i2hxichwi7..i1ichpiaih..hyhqinhuhz.",
+"A5_2": ".iciahxi2i4..hxi6htici0..ici0hwi3id..hxi4i3i2i6..i8hpi6hrgu..ivigibidhp..i9hxhwi6hx..idi6i1idib..hqhzi5i9i6...i2i2i1hw",
+"A6_0": "..i8ikhuhehs..hxi3hyhoi4..iah4ieimhp..ici2i0i1hy..i2hrhyhki3..i0iui3i5hw..hyhxijhki3..hihmhtibi6..hsi2hthngy..hshxhdhbhb..hhi5i1i8ir..icidi8hsi3..ighohji5i9..hwiai5ichr..ihhnhthwho..ichyi5hzi0..i8hti3hkib..hahhhyhwi1..hsi9hthpib..i9i6i3i7ic..igi5hyi7",
+"A6_1": "i3..i3huhrhkhy..i2hvhxi6i1..i5i5i5ibio..iwhfhxiiic..i3hyi4hxi2..i1i4hniphp..hyi0idi5hq..hui3i5i2hn..iii4i2i3hu..hwibhyhzi5..i7hyhyhyi4..i6hphuhlif..hrhtibi5i0..hxi6hwi1ht..i4huhoi8hn..huhwi3ighs..iai2h9i1hs..i9hiici5ik..hrhahmhqhi..gwifi1hmhb..hui8i8",
+"A6_2": "imi0..i9hoi4iphx..hej2i5hsia..i0iuhsi1i0..i2i0hzhzi3..hrh8inhuis..j2jfhahghd..huhgi4idhr..hzi3i9i3iq..iehsi0hxi8..hui2huhjhv"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1640995200000,
+"run": "117a05a8-6a53-4f2f-82ff-af81bcf6a5b8",
+"stats": {
+"A5": "254|2.1410|3.5536",
+"A6": "259|1.3526|1.4412",
+"A5_0": "..i6i4hvib..i2iai2hxhp..ibhsi8huh8..idi0hthwia..i8hzhzhzi0..htifhyi3i2..hwhni4hzhw..i2i5hshthz..hrini6i6hs..i8ififiaie..ihi0i6ihi4..i4j9ishvhc..idioh6j5j1..hkhgilhkhl..iwiaifhpiy..ieiqizinii..ihgritiqhg..ibhehwi1ik..ihh7hphij1..ifiahvi9hy..hshwi7iehq",
+"A5_1": "..hvj8ighrhu..hwinigiehm..jahbh3j0jy..ifi8hki2ih..gri2hyi2ie..hb.hmhthz..inhii9j0ht..hchzhuiehu..ithji2haig..h6gaj2hghw..ikhpi4hrik..gshni3hgir..iihliahjif..j9hmhkiuhn..i9hbigjaha..ishghni5h3...i0hvilhp..iqhihtidie..i7i7hhhwhi..i8i0ilhyi9..hwhphxi1hz",
+"A5_2": "..jwhxicheil..ixhwglhchx..i2hri2hpj7..hiiuiehzhy..hqhuhph9iu..hjhwi8fvid..ijhfiihwia...i8huhshp..hxizhuhhil...iiiu.h1",
+"A6_0": ".hsh2iiidi4..hmi9hyi2io..hjh7j2hlhx..i4iahmhyhx..hzi9hzhri0..hqhii2hsi1..i4i9i4iehe..i8i9hwj8iq..hziihmhshq..i2hzi7hxh0..hghqicidhk..hvgyi3gvim..fpjaj6iphh..hgi4hthyhn..h4i3i0ibhs..i1g7jii3jj..imh5hsfdii..h8hghxhlhk..hjh8hvi8hy..jbhuidhji6..hxiihwibi",
+"A6_1": "a..hzimhbi0hw..ieglh9j8iy..i4guiahyg2..idi9i9j8j4..hfi4i4iijz..h9hpixhviq..grhihxh1hu..hzifi4ihgs..ijhhi3jtl3..ioieizh0ha..i8hpidh9i6..hihoi9h9i3..hqi1iiigho..gyi4ibi9hd..hxggfwj9jj..h3ibj2hbh0..hghwhgh0i6..i9i5i7hcig..i4hqhji3ht..i5hwhuhyhr..hqhxhrh",
+"A6_2": "xho..i1i4i2jkic..iqjqi6hwij..hihlhzi6ik..iki5hnhwiq..gwi5hliriw..joihigjoit..i1gch8hljp..hpibi7hgiq..i5q6h1imhz...ishnili8"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1672531200000,
+"run": "9ba4b2a3-c075-4ef9-9aba-58199086c224",
+"stats": {
+"A5": "254|-3.3296|-1.8901",
+"A6": "259|-1.9452|-1.8944",
+"A5_0": "hzhlhugyid..hohsi9gqhp..iahrjfgyie..h8heibh4gk..ichwhjgrhw..j7hrhjibi3..iehoh8hyio..i5hwhnhvgr..hji2ibhthp..hqiaichghh..hwhuikhmhh...hni2grhf..i0g3iohfji..hkiahhhhhx..ishpi2iahu..hzhvhwiahx..hy.i2hyi5...i2hrhnhs..igidhuhli1..ilhsi2hyh9..hchrhzi4hl..i",
+"A5_1": "bhlhshki2..iai1hlhli9..hxi2hmiehv..i7ifidi3hw..hmi5hkhpi6..iahnhzhfhy...i3gwi8hp..h5i8ibhwhu..i2i3i7i3hv..hqi6hti2ih..hwj0hzi7i7..i7hzi5i8hk..hri0hmhwii...hwi8hqi8..i1i3i5ieh9..i2i4iahei1..hxi4hui6hz..i4i2hyhvi9..ici2ibhgi9..i1i2hri1i0..hzi0i0hsi3..h",
+"A5_2": "zi2i4i1hv..ibinhgh6hy..idi0ifi2hx..iai1idhvi0..i7hkhrhmhy..hxh1gxhph8..h6hui6hlg0..ikhdi7hniw..i1hni9hrhv...hqihi1ig",
+"A6_0": "hxjpigh6h5..ibhsi1ibjd..hugvdyiygt..gaiohvhogn..iziah6hfi8..j4iwhciki2..gxipgri7h2..ijhgi0hzgv..hohui3gpig..ifiahcirg9..hih0hqivj9..l5gridi4ib..hdhxgni2iw..h6hbhvhohu..hxichvhti3..hsi4h7i8iv..hdi7i8hyg2..hihsizhzia..ipithlhlho..hmi6hai1i4..hehqikhqi9",
+"A6_1": "..ith4ilguhz..i4i4iji5hh..hpiahtg5h0..iji9hri5hc..i5hxhrhiid..hrhqhpj7j0..hhj2imhhi4..hoiqh9ihhk..iei8i6i5ik..gah9ijhoil..gyheiihoi5..igi5igi6ig..hriai1h7i0..i7i5hji9i8..i2hdjfighj..jbhohvhxi5..i7hshsi0h0..i4hvhwiaih..i3hwhzibhl..hwhlhei2i7..i6hvi9hy",
+"A6_2": "hz..hsi3i4hfie..ingli6i6ia..i4hdhui7hw..hti1hyhti1..jditgnihi9..iwhjhgi1h9..h8ici2jgg1..hriuhfjoiu..hqg1iiijhr...hvi3j0is"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1704067200000,
+"run": "1b3c65ac-c78c-4b28-9924-258b3f879328",
+"stats": {
+"A5": "257|-0.0269|1.9371",
+"A6": "259|0.5249|0.5247",
+"A5_0": "ihhxi4ih..i3heibhphq..i3i5ici1ht..hui6hjifhu..i6hmhrhoht..ifhvhthui4..hohyhohpid..hniai3i6hw..hohthwhvic..hvhphuh6hk...hp.hria..i9i2ikh1hr..hthshwi8hr..i1i2hzhxh7..i8i6hyhnhl..iii8i3i0i0..i7hwhzi7i0..ieixi4jhgr..iui6idi3i3..i8i6i3g9i5..i9idi5i3i5..hn",
+"A5_1": "hzidhphs..hnilioh9i5..i8iei2ibib..i0hwi3i1i5..hzhsi4hvib..iei7i7hjhm..hwi6ichxi9..hpihiah8hy..hyhjiggvi4..hohzh7hbi3..fsjgisgtih..hti5ici2hg..i7hiiki9hp..goigiehuhe..i2iahoi4hg..iuikhbish7..h8i2gmkkhy..i9i4i4hsj5..ijitijj8hh..h7h9hwi3i0..i2hhhzhuhp..",
+"A5_2": "hkhvihhyic..imh9hri5ht..h3iek3hyi7..idi3igicit..hqhkichfhq..hlhuhgj0ge..iqijiahphr..hiichphqii..iai4ibi1in..i8ib.i3i0..ib",
+"A6_0": "hehrhlhb..ixhph5i7i6..hohjheirh1..i4juigi1ho..imhuh9hqht..iqichngoi4..hvhri9iihx..hzhvhyicht..hti8hljjhq..hdhsiajdht..hogwhihgih..i2fuhehhic..i3hzhni4hp..hzhxhxhzhg..hxi2hwhvhm..h8i0i7i4ik..i0i1hvhih5..kghzhtiji6..gzh3hihvhx..i4huifhfhf..i9i3hxi4hy..",
+"A6_1": "i4i2i9iuhq..hiidhahkic..hshyhuhigc..hzhqi8hxi3..i6i3huigi0..i8hvhghuin..i1i1hyhui0..i8hej3hih9..isiok6ivin..inguh1hmiv..n4g9dyi6iy..hbhahyiai7..mpgbhri4iv..gxi1hohnhp..i6jhiailj4..hlimjlhuj5..ijhzi8jvio..hzh7i1hpgf..jshliaivj3..i1hrh8i1hr..hxhxhri2ia",
+"A6_2": "..i1hpgiijil..hyhui0kgh5..hsi1fqj3ij..hgi0hrhjj4..hghuh3ikh4..hsi7jei8j8..hphmhjj0i6..hdihi2hoid..idi5idfrjj..i1ij.hxib..i6"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1735689600000,
+"run": "0bc5d537-9700-4506-9cbe-099f2f830b5c",
+"stats": {
+"A5": "257|-4.0923|-1.2441",
+"A6": "258|1.1767|1.2166",
+"A5_0": "i6hl..iriwhyi2hu..i2i6hxhwhx..hjirhvhvib..hmiwi3gzi3..izivhahwhg..iohkjbi2hv..h8i6i1h7ia..hciqhli4hi..hjhchziji2..grgvihhyiu..hwihihh4ic..inibidhxi1..hihqicfzht..i7hhfug5fx..gjj1h6j9ht..gni2iah2im..hvi3idhsis..hmi9j0hohq..hhgwhmh5gr..h7ishchehh..i8gz",
+"A5_1": "h9k8h7..h6i5huhti5..i1i0hygygw..i3idhxhmhl..hfh2i4gzi7..ifh4iahnh8..hmhwiigyil..hjhqi4iyhv..idi9hkhqie..hzhuhe.hu..imhlhyi6hz..hyiehvgihj..ihi0hzi3i5..ixgni3hyht..ibi4iohnhj..ighfi2i0hy..hpi5hxhthy..ihhsi8hohr..h7i7iei4i3..ipiailhxhs..htidhmh1hd..imh",
+"A5_2": "lhjiehx..i4hch1i0hp..i6i5hkhoi3..i8ibi4i8i7..i4i3i0i3hq..ifhvijgxic..hdi9hvhzi0..hui4huhni4..i5hnhrhsib..hyhehv....hdifhx",
+"A6_0": "j9i5..i1iqhziahl..ili1j7igh3..hqj2hahnjk..h6gqiqighc..iii5jhhygt..hyhqhbinih..iahfiujtgm..gzipgphth4..i3hdi8iriy..hagvhdiuh6..hphhhui0gw..i5imhgi7it..iqhxhtjfi5..hzi7ifihho..itizjfhfi1..j1k0hzibgt..i6hei0fvj7..iwi8hwhcin..hwi4ihihhn..hkjrj9hwir..icg7",
+"A6_1": "hii2hw..ifhohih1hn..iui6huilgy..iminikhjhn..griqhxi8i7..jli3hphfig..gshuhph6hg..hbi4ichuho..i0hdgmisir..hriiibizif..hnhki8ijhi..ibi4hqibit..i5ieifi0hl..i7gvhgidhp..imgti9hhi2..iiiui2hrhr..i4ixhzh5iv..hxhrhuhri2..ioizj4hzh3..h1hwhqi1ia..hxjeish8io..ig",
+"A6_2": "g6hohohe..hyixh0guhl..hzjahlhyhd..hqi6hci3i3..hyi8i2h1ie..i2i9i8hiia..ightichuiw..hxhyiahpi0..jliegqhdhk..ihj2ir....i7ihhl"
+}
+},
+{
+"ticker": "USDJPY",
+"provider": "icmarkets",
+"start": 1767225600000,
+"run": "5c21466f-bcab-4fed-8f74-bb14795cb44b",
+"stats": {
+"A5": "255|-2.4686|0.3831",
+"A6": "259|-0.8466|-0.7883",
+"A5_0": "hk..irifhwi1ic..h5i5i4i0i3..hai1i1hri8..hfi4idhcim..hrhviehuhe..haichchzi3..inhlhshti6..gfiahthnhe..i9hyi0h4hr..j0hxi3i4hp..hpici4hxi3..i4i0i0i0hk..hhi9hyhvi0..iai5g7ihib..i9hnhyhii9..i8i6hkhni3..hui0hqhriq..ichxhdhwi3..igi7i6i1i7..i8i8hthxi6..hyi2hx",
+"A5_1": "i5i4..i3i3i1hqhv..hzi5hzi0i8..i5hshwi7hf..ifi0i3hwi0..hxioi3hzi3..ibhzi8hthd..iihohrhwi0..hshyhxhui3..hwi0hqi1ju..eqiahlhwi3..ibhki3hshq..hfhzhmigi0..hri6hrhphu..hshyi3huhh..hngrhghzi9..i7iiichtif...hvi4hgho..ishzhwixi0..hshuifhlic..hjhoi1h9i6..hki1i",
+"A5_2": "ai3hc...i2hri6hj..iehwhphihy..hri6i3hmhz..i5hx.i0hk..ighrhzhoi1..hthxht.i0..i0htiai2ht..hvi7hvhnhh..hui0hui0...hxhshyhs",
+"A6_0": "hb..icijihibhe..hah2i4hsij..hhhji4gzhf..j0hjhpi2hc..j6i9hfhlhx..inj9johvh1..huimhlhdht..hfhqi4i7hs..hbieidh5hf..i3i8idi7hk..i6hyini7h3..i0hqhbi9hn..ifiei9gmhy..iai2imi0hx..iai4huhuhr..i1i3hzhmi0..i6ihhphchl..i9huk9hwi9..hqi4i5hwhs..i0i0i1hshy..hwhxhw",
+"A6_1": "i2hz..hzhzi1i2i0..i4i7i4hzhn..i4hwi3i6hl..hrhvi0hvii..hvi3hyifi3..h3iei2i6iu..hoi2hvhzi1..hyi0i5hxi6..i3i2ibhui2..gthghuhyie..hahshwi3i7..hzhni9hmif..hqhri6hnho..iahtirk7gr..i6iniqi4iz..hbhpicisgb..hjhqhshmir..i4i5iqh6ih..huhqi5hehv..hmifi7i2ii..hnip",
+"A6_2": "icjjh7..ichmhti8ho..hti3ioigh6..ici6i0hji4..ihi9imhoif..huh9i1hohy..hmhdhwhri4..i2hshgiai4..hni3hmhsia..hpi6hzhv...gvhyighr"
+}
+}
+]

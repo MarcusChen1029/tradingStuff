@@ -1,0 +1,92 @@
+market level       way  trend    n    net      R    win      t  first  second  pass
+EURUSD    AS     break   True  919  0.135  1.058 49.728 11.623  0.135   0.137  True
+EURUSD    AS     break  False 1507  0.066  0.505 38.885  8.835  0.065   0.067  True
+EURUSD    PD     break   True  795  0.107  0.817 43.396  8.527  0.112   0.100  True
+EURUSD    PW     break   True  199  0.674  3.086 52.261  8.300  0.637   0.742  True
+EURUSD    PW     break  False  220  0.624  2.846 50.455  8.133  0.581   0.704  True
+EURUSD    PD     break  False 1061  0.072  0.531 39.114  7.334  0.073   0.072  True
+EURUSD    AS     sweep   True  383  0.040  0.398 57.180  6.156  0.039   0.042  True
+   SPX    AS     break  False 1271  0.073  0.382 32.887  5.977  0.077   0.065  True
+   SPX    AS     break   True  716  0.118  0.696 37.570  5.689  0.131   0.101  True
+    NQ    AS     break   True 1423  0.077  0.440 35.699  4.985  0.078   0.076  True
+   SPX    PD     break   True  552  0.130  0.678 34.964  4.696  0.156   0.095  True
+    NQ    AS     break  False 2597  0.033  0.163 30.728  4.344  0.030   0.044  True
+EURUSD    AS sweep+FVG   True   83  0.086  0.544 59.036  4.066  0.104   0.049 False
+   SPX    PD     break  False  856  0.096  0.382 30.841  3.997  0.094   0.098  True
+   SPX    PW     break   True  149  0.512  1.304 39.597  3.986  0.495   0.535  True
+   XAU    PW     break   True  152  0.422  0.821 44.079  3.891  0.423   0.420  True
+   XAU    AS     break   True  650  0.063  0.273 38.000  3.428  0.066   0.059  True
+   SPX    AS     sweep   True  297  0.040  0.201 49.495  3.340  0.049   0.028  True
+   XAU    PW     break  False  185  0.308  0.621 40.541  3.247  0.313   0.299  True
+   SPX    PW     break  False  185  0.337  0.989 36.216  3.230  0.328   0.351  True
+    NQ    PW     break  False  388  0.282  0.536 32.990  2.862  0.295   0.244  True
+   XAU    PD     break   True  543  0.062  0.236 37.017  2.836  0.078   0.040  True
+    NQ    PW     break   True  317  0.280  0.588 34.069  2.774  0.278   0.285  True
+    NQ    AS     sweep   True  693  0.025  0.202 46.465  2.611  0.024   0.026  True
+   XAU    AS sweep+FVG   True   73  0.087  0.474 56.164  2.399  0.065   0.117 False
+   XAU    PD     break  False  850  0.025  0.083 33.294  2.021  0.033   0.013  True
+   XAU    AS     break  False 1184  0.009  0.037 32.095  2.019  0.013   0.004  True
+    NQ    PD     break   True 1147  0.040  0.238 29.991  1.988  0.042   0.032 False
+EURUSD    PD sweep+FVG   True   20  0.101  0.351 65.000  1.751  0.071   0.137 False
+EURUSD    PD     sweep   True  102  0.027 -0.025 41.176  1.541  0.033   0.013 False
+    NQ    AS sweep+FVG   True  159  0.038  0.368 50.314  1.525  0.043   0.027 False
+EURUSD    AS sweep+FVG  False  194  0.013 -0.234 38.144  1.156  0.011   0.015 False
+   BTC    PD sweep+FVG   True   76  0.161 -0.008 38.158  1.143  0.340  -0.113 False
+   SPX    AS sweep+FVG   True   79  0.032  0.290 50.633  1.073  0.062  -0.031 False
+   SPX    PD sweep+FVG   True   25  0.058  0.046 44.000  0.967  0.100  -0.032 False
+   SPX    PW sweep+FVG   True    5  0.287  0.754 60.000  0.938  0.444  -0.343 False
+    NQ    PD     break  False 1794  0.006  0.077 27.871  0.865  0.002   0.019 False
+   SPX    AS     sweep  False  656  0.011 -0.156 38.262  0.847  0.012   0.009 False
+   BTC    AS sweep+FVG   True  152  0.061 -0.020 41.447  0.825  0.192  -0.120 False
+   SPX    AS sweep+FVG  False  156  0.006  0.006 41.026  0.759  0.023  -0.029 False
+    NQ    AS sweep+FVG  False  336  0.015  0.072 41.071  0.584  0.008   0.030 False
+EURUSD    AS     sweep  False  831  0.005 -0.100 41.276  0.554  0.004   0.007 False
+    NQ    PW     sweep   True   37  0.052  0.126 40.541  0.543  0.129  -0.108 False
+EURUSD    PW sweep+FVG   True    2  0.116  0.411 50.000  0.499  0.347  -0.116 False
+   XAU    PD     sweep   True  112  0.010 -0.288 33.036  0.402  0.015  -0.001 False
+   BTC    AS sweep+FVG  False  274  0.022 -0.035 40.146  0.300  0.092  -0.081 False
+   BTC    PD     sweep  False  522  0.017 -0.064 36.973  0.214  0.028  -0.000 False
+    NQ    PD sweep+FVG   True   64  0.011 -0.134 34.375  0.189 -0.008   0.053 False
+   SPX    PD     sweep   True  111  0.004 -0.047 37.838  0.160 -0.010   0.033 False
+   XAU    AS     sweep   True  301  0.002  0.055 43.522  0.145 -0.002   0.007 False
+    NQ    AS     sweep  False 1434  0.004 -0.040 38.354  0.106  0.003   0.007 False
+   BTC    PD     sweep   True  255  0.005 -0.076 36.078  0.079  0.062  -0.090 False
+   XAU    PD sweep+FVG   True   33 -0.005 -0.244 33.333 -0.103  0.014  -0.055 False
+    NQ    PW sweep+FVG   True   12 -0.076 -0.277 25.000 -0.279 -0.031  -0.167 False
+   BTC    PW     break  False  227 -0.088  0.089 26.432 -0.286 -0.049  -0.142 False
+   SPX    PD sweep+FVG  False   75 -0.010 -0.164 37.333 -0.307  0.001  -0.025 False
+   XAU    AS sweep+FVG  False  175 -0.005 -0.043 38.286 -0.329 -0.006  -0.003 False
+   SPX    PW sweep+FVG  False   28 -0.062  0.026 35.714 -0.474  0.043  -0.225 False
+   BTC    PW     sweep  False  122 -0.138 -0.017 34.426 -0.515 -0.436   0.292 False
+   BTC    PD     break  False 1436 -0.051 -0.105 26.184 -0.551 -0.014  -0.104 False
+    NQ    PW sweep+FVG  False   62 -0.058 -0.142 30.645 -0.594 -0.022  -0.154 False
+    NQ    PW     sweep  False  191 -0.030 -0.092 32.984 -0.712 -0.010  -0.079 False
+   BTC    PW sweep+FVG  False   33 -0.517  0.287 48.485 -0.761 -0.612  -0.371 False
+EURUSD    PW     sweep   True   11 -0.043 -0.283 27.273 -0.766 -0.014  -0.171 False
+   BTC    PD sweep+FVG  False  173 -0.046 -0.196 33.526 -0.800 -0.052  -0.037 False
+   XAU    PW sweep+FVG  False   20 -0.092 -0.279 30.000 -0.814 -0.018  -0.183 False
+   BTC    PW     sweep   True   27 -0.642  0.181 40.741 -0.885 -0.997   0.068 False
+   BTC    AS     sweep   True  517 -0.028 -0.086 37.718 -0.926 -0.012  -0.051 False
+    NQ    PD sweep+FVG  False  182 -0.031 -0.251 30.220 -0.941 -0.018  -0.066 False
+   XAU    PD     sweep  False  323 -0.013 -0.336 31.269 -0.956  0.007  -0.045 False
+   BTC    PD     break   True  798 -0.058 -0.112 25.940 -0.958 -0.026  -0.103 False
+   XAU    PW sweep+FVG   True    5 -0.109 -0.281 40.000 -0.959 -0.285   0.154 False
+    NQ    PD     sweep   True  269 -0.027 -0.159 32.714 -1.100 -0.034  -0.009 False
+   BTC    PW sweep+FVG   True    9 -2.525  0.143 44.444 -1.217 -2.404  -2.951 False
+   XAU    PD sweep+FVG  False   83 -0.035 -0.443 26.506 -1.219 -0.016  -0.073 False
+   XAU    AS     sweep  False  665 -0.008 -0.149 37.444 -1.232 -0.009  -0.006 False
+   SPX    PD     sweep  False  332 -0.011 -0.262 32.530 -1.251 -0.018   0.000 False
+   BTC    AS     sweep  False  991 -0.023 -0.098 37.235 -1.307 -0.022  -0.025 False
+   SPX    PW     sweep  False   79 -0.072 -0.184 30.380 -1.597 -0.031  -0.136 False
+   XAU    PW     sweep  False   92 -0.055 -0.261 29.348 -1.614 -0.046  -0.069 False
+   XAU    PW     sweep   True   17 -0.137 -0.699 11.765 -1.622 -0.147  -0.117 False
+   BTC    PW     break   True  175 -0.420 -0.135 23.429 -1.652 -0.376  -0.472 False
+   SPX    PW     sweep   True   16 -0.127 -0.516 18.750 -2.150 -0.085  -0.219 False
+EURUSD    PW     sweep  False   94 -0.042 -0.308 29.787 -2.173 -0.029  -0.074 False
+   BTC    AS     break   True  848 -0.104 -0.134 30.660 -2.174 -0.097  -0.114 False
+    NQ    PD     sweep  False  717 -0.029 -0.181 32.218 -2.215 -0.028  -0.033 False
+   BTC    AS     break  False 1706 -0.122 -0.133 29.484 -2.238 -0.137  -0.099 False
+EURUSD    PD sweep+FVG  False   85 -0.034 -0.433 30.588 -2.254 -0.052  -0.004 False
+EURUSD    PD     sweep  False  384 -0.014 -0.419 30.208 -2.673 -0.019  -0.005 False
+EURUSD    PW sweep+FVG  False   30 -0.130 -0.696 16.667 -2.940 -0.146  -0.066 False
+90 cells, above zero 52, t >= 2: 27, t <= -2: 8, pass 25, average R 0.145

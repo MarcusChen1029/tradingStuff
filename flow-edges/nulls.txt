@@ -1,0 +1,19 @@
+gross % per trade over 10 scrambles
+                     mean     std       t
+market way                              
+BTC    break     -0.0084  0.0423 -0.6284
+       sweep     -0.0082  0.0218 -1.1803
+       sweep+FVG -0.0439  0.0640 -2.1694
+EURUSD break      0.0042  0.0082  1.6455
+       sweep      0.0002  0.0043  0.1324
+       sweep+FVG -0.0044  0.0130 -1.0807
+NQ     break      0.0007  0.0127  0.1621
+       sweep     -0.0035  0.0089 -1.2529
+       sweep+FVG -0.0091  0.0101 -2.8501
+SPX    break      0.0129  0.0193  2.1156
+       sweep      0.0051  0.0097  1.6757
+       sweep+FVG -0.0100  0.0186 -1.6974
+XAU    break      0.0074  0.0163  1.4372
+       sweep     -0.0007  0.0068 -0.3116
+       sweep+FVG -0.0018  0.0148 -0.3859
+cells passing by chance, per scramble: [np.int64(2), np.int64(2), np.int64(0), np.int64(1), np.int64(1), np.int64(0), np.int64(1), np.int64(1), np.int64(0), np.int64(0)] average 0.8

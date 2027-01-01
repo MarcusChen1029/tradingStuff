@@ -1,0 +1,20 @@
+platform engine without a trade: 74 | widest spread over 1 stop in 72 | smallest widest 0.0119
+with a trade: 706 | widest spread over 1 stop in 69
+
+EURUSD, share of the stop, median: 20 s before, at the news, widest in the minute; share of news with the widest over half a stop and over 1 stop; quotes in the window
+Dukascopy   0.054 0.112 0.314 | 30% 7% | 726
+icmarkets   0.024 0.071 0.330 | 36% 14% | 275
+    broker's widest spread up to half a stop 100 news: broker +0.30 Dukascopy +0.30 difference in total R +0.5
+    over half a stop 57 news: broker -0.06 Dukascopy +0.61 difference in total R -38.3
+pepperstone 0.033 0.120 0.399 | 42% 14% | 303
+    broker's widest spread up to half a stop 92 news: broker +0.04 Dukascopy +0.10 difference in total R -5.7
+    over half a stop 66 news: broker -0.09 Dukascopy +0.88 difference in total R -63.7
+Dukascopy at the mid price, no cost: +0.773
+
+broker results by the widest spread, mean R per news: up to half a stop, over half a stop
+EURUSD icmarkets +0.31 (106)  -0.05 (59)
+EURUSD pepperstone +0.04 (99)  -0.04 (67)
+GBPUSD icmarkets +0.13 (100)  -0.34 (65)
+GBPUSD pepperstone +0.02 (101)  -0.53 (65)
+USDJPY icmarkets +0.17 (80)  -0.29 (85)
+USDJPY pepperstone -0.03 (101)  -0.41 (65)

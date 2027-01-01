@@ -2,3 +2,6 @@ EURUSD 2024-02-01 2024-06-01 first 512 second 512 same 512 only first 0 only sec
 BTC 2024-01-01 2024-03-01 first 266 second 266 same 266 only first 0 only second 0 different 0
 NQ 2022-01-01 2022-05-01 first 484 second 484 same 484 only first 0 only second 0 different 0
 XAU 2022-03-01 2022-06-01 first 366 second 366 same 366 only first 0 only second 0 different 0
+EURUSD 2024-02-01 2024-06-01 first 472 second 472 same 472 only first 0 only second 0 different 0
+NQ 2022-01-01 2022-05-01 first 475 second 475 same 475 only first 0 only second 0 different 0
+ETH 2024-03-01 2024-04-15 first 122 second 122 same 122 only first 0 only second 0 different 0

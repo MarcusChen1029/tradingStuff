@@ -1,0 +1,69 @@
+# Forward log of the frozen BTC midday rule (plan: scalp/FORWARD.md). Records only, places no orders.
+# Every run adds the finished days still missing, so a late or skipped schedule loses nothing.
+# The log lives on the branch scalp-forward; its history shows when each signal was written.
+name: scalp-forward
+
+on:
+  schedule:
+    - cron: '52 3,10,17 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'yes = replay a few past days from both sources into a throw-away folder first'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scalp-forward
+  cancel-in-progress: false
+
+jobs:
+  log:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: scalp-forward
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: pip install -q -r scalp/requirements-forward.txt
+      - name: Test both sources
+        if: inputs.test == 'yes'
+        run: |
+          set -euo pipefail
+          python scalp/forward.py --out "$RUNNER_TEMP/test" --start "$(date -u -d '13 days ago' +%F)" --end "$(date -u -d '3 days ago' +%F)"
+          cat "$RUNNER_TEMP/test/days.csv" "$RUNNER_TEMP/test/trades.csv"
+      - name: Open the log branch
+        run: |
+          set -euo pipefail
+          code=0
+          git ls-remote --exit-code origin "refs/heads/$BRANCH" > /dev/null || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch --depth 1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            git worktree add -B "$BRANCH" log "origin/$BRANCH"
+          elif [ "$code" = 2 ]; then   # 2 = the branch does not exist; any other code is a network fault
+            git worktree add --orphan -b "$BRANCH" log
+          else
+            exit "$code"
+          fi
+      - name: Record
+        run: python scalp/forward.py --out log
+      - name: Save
+        run: |
+          set -euo pipefail
+          cat log/STATUS.md >> "$GITHUB_STEP_SUMMARY"
+          cd log
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "log: $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push origin "HEAD:refs/heads/$BRANCH"
+      - name: Fail when a source has fallen behind
+        run: python scalp/forward.py --out log --check

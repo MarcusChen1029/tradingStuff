@@ -88,7 +88,7 @@ if __name__ == "__main__":
             if not new:
                 break
             got.update({int(x[0]): [float(v) for v in x[1:5]] for x in new})
-            end = min(got) - 1
+            end = min(got) + 60000                                   # overlap: the API leaves out a candle not finished at endTime
             time.sleep(.25)
         pd.DataFrame([[k // 1000] + v for k, v in sorted(got.items())], columns="t o h l c".split()).to_csv(f, index=False)
     v = pd.read_csv(f).iloc[:-1]

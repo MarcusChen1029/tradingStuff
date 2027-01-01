@@ -1,0 +1,57 @@
+Binance candles, study rule, to 2026-12-27 17:58:00: n 1034 mean +0.077%
+
+== icmarkets: years [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+M mid, 0.002% through      2020-22 n  260 +0.064% t +1.1 win 68% worst -6.5 | 2023-24 n  223 +0.033% t +0.9 win 67% worst -2.4 | 2025-26 n  183 +0.066% t +2.0 win 72% worst -2.9 | all n  666 +0.054% t +1.9 win 69% worst -6.5
+M mid, 0.01% through       2020-22 n  250 +0.043% t +0.7 win 66% worst -6.5 | 2023-24 n  203 +0.006% t +0.2 win 64% worst -2.4 | 2025-26 n  170 +0.044% t +1.2 win 69% worst -2.9 | all n  623 +0.031% t +1.0 win 66% worst -6.5
+M mid, 0.03% through       2020-22 n  226 +0.006% t +0.1 win 62% worst -6.5 | 2023-24 n  187 -0.008% t -0.2 win 62% worst -2.4 | 2025-26 n  142 +0.012% t +0.3 win 61% worst -2.9 | all n  555 +0.003% t +0.1 win 62% worst -6.5
+M mid, 0.05% through       2020-22 n  215 -0.003% t -0.0 win 61% worst -6.5 | 2023-24 n  172 -0.026% t -0.6 win 59% worst -2.4 | 2025-26 n  122 -0.042% t -0.9 win 53% worst -2.9 | all n  509 -0.020% t -0.6 win 59% worst -6.5
+Q bid/ask, touch           2020-22 n  208 -0.078% t -1.3 win 60% worst -7.1 | 2023-24 n  188 -0.026% t -0.6 win 61% worst -2.3 | 2025-26 n  168 +0.040% t +1.1 win 69% worst -2.7 | all n  564 -0.025% t -0.9 win 63% worst -7.1
+Q bid/ask, 0.01% through   2020-22 n  193 -0.098% t -1.5 win 58% worst -7.1 | 2023-24 n  179 -0.032% t -0.7 win 60% worst -2.3 | 2025-26 n  155 +0.032% t +0.8 win 68% worst -2.7 | all n  527 -0.037% t -1.3 win 62% worst -7.1
+Q bid/ask, 0.03% through   2020-22 n  182 -0.103% t -1.5 win 58% worst -7.1 | 2023-24 n  166 -0.058% t -1.3 win 56% worst -2.3 | 2025-26 n  135 -0.017% t -0.4 win 60% worst -2.7 | all n  483 -0.063% t -2.0 win 58% worst -7.1
+Q bid/ask, 0.05% through   2020-22 n  173 -0.121% t -1.8 win 57% worst -7.1 | 2023-24 n  144 -0.089% t -1.8 win 51% worst -2.3 | 2025-26 n  112 -0.045% t -0.9 win 56% worst -2.7 | all n  429 -0.090% t -2.6 win 55% worst -7.1
+2020 days with quotes all midday 256 | missed order times 19 of 10896 | spread % median/90/99: sig 0.03727/0.10274/0.23792 fill 0.12361/0.46763/0.92398 exit 0.0329/0.12042/0.14645 | Q touch n   70 -0.010% t -0.1 win 63% worst -3.0
+2021 days with quotes all midday 259 | missed order times 3 of 10954 | spread % median/90/99: sig 0.04966/0.11766/0.31911 fill 0.10334/0.25575/0.59686 exit 0.05159/0.13404/0.35503 | Q touch n   48 -0.311% t -1.6 win 54% worst -7.1
+2022 days with quotes all midday 260 | missed order times 0 of 10920 | spread % median/90/99: sig 0.03376/0.0763/0.16243 fill 0.08928/0.1963/0.58684 exit 0.03464/0.08612/0.12599 | Q touch n   90 -0.006% t -0.1 win 60% worst -2.6
+2023 days with quotes all midday 259 | missed order times 8 of 10920 | spread % median/90/99: sig 0.03321/0.05897/0.11525 fill 0.07158/0.20926/0.37056 exit 0.03637/0.06513/0.14697 | Q touch n  115 -0.080% t -1.5 win 57% worst -2.3
+2024 days with quotes all midday 337 | missed order times 6 of 14154 | spread % median/90/99: sig 0.02425/0.03906/0.07645 fill 0.0381/0.1089/0.19809 exit 0.02514/0.03856/0.04563 | Q touch n   73 +0.061% t +0.9 win 66% worst -1.7
+2025 days with quotes all midday 364 | missed order times 3 of 15305 | spread % median/90/99: sig 0.01275/0.02366/0.03373 fill 0.01454/0.04688/0.11941 exit 0.01479/0.02429/0.03787 | Q touch n   66 +0.044% t +0.9 win 68% worst -1.5
+2026 days with quotes all midday 364 | missed order times 3 of 15305 | spread % median/90/99: sig 0.01537/0.0189/0.02028 fill 0.01757/0.03689/0.09061 exit 0.01603/0.01903/0.03431 | Q touch n  102 +0.037% t +0.8 win 70% worst -2.7
+Binance on the same days: n 780 +0.081% t +3.9
+platform engine 2020-22: n 208 -0.026% a trade, -0.031% after the 0.01% fee on market exits
+platform engine 2023-24: n 186 +0.022% a trade, +0.018% after the 0.01% fee on market exits
+platform engine 2025-26: n 163 +0.064% a trade, +0.060% after the 0.01% fee on market exits
+platform engine all: n 557 +0.016% a trade, +0.012% after the 0.01% fee on market exits
+  m002: same trade (side, within 2 minutes) 610 of 780; on those Binance +0.031%, broker +0.027%; Binance trades the broker never filled 170: +0.261%; broker only 56: +0.344%
+      2020-2022: Binance 325 trades +0.081% | filled at both 236 -0.002% | only Binance 89 +0.301%
+      2023-2024: Binance 259 trades +0.071% | filled at both 208 +0.035% | only Binance 51 +0.217%
+      2025-2026: Binance 196 trades +0.094% | filled at both 166 +0.071% | only Binance 30 +0.219%
+  q0: same trade (side, within 2 minutes) 535 of 780; on those Binance +0.004%, broker -0.020%; Binance trades the broker never filled 245: +0.248%; broker only 29: -0.129%
+      2020-2022: Binance 325 trades +0.081% | filled at both 199 -0.041% | only Binance 126 +0.273%
+      2023-2024: Binance 259 trades +0.071% | filled at both 178 +0.004% | only Binance 81 +0.218%
+      2025-2026: Binance 196 trades +0.094% | filled at both 158 +0.060% | only Binance 38 +0.232%
+
+== pepperstone: years [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+M mid, 0.002% through      2020-22 n  308 -0.021% t -0.5 win 63% worst -6.1 | 2023-24 n  284 +0.026% t +0.8 win 69% worst -2.4 | 2025-26 n  168 +0.038% t +1.1 win 72% worst -2.9 | all n  760 +0.009% t +0.4 win 67% worst -6.1
+M mid, 0.01% through       2020-22 n  303 -0.027% t -0.7 win 62% worst -6.1 | 2023-24 n  273 +0.017% t +0.5 win 67% worst -2.4 | 2025-26 n  159 +0.028% t +0.8 win 70% worst -2.9 | all n  735 +0.001% t +0.0 win 66% worst -6.1
+M mid, 0.03% through       2020-22 n  279 -0.056% t -1.2 win 59% worst -6.1 | 2023-24 n  247 -0.016% t -0.5 win 62% worst -2.4 | 2025-26 n  136 -0.002% t -0.0 win 62% worst -2.9 | all n  662 -0.030% t -1.2 win 61% worst -6.1
+M mid, 0.05% through       2020-22 n  264 -0.068% t -1.4 win 58% worst -6.1 | 2023-24 n  214 -0.028% t -0.7 win 58% worst -2.3 | 2025-26 n  118 -0.034% t -0.7 win 58% worst -2.9 | all n  596 -0.047% t -1.8 win 58% worst -6.1
+Q bid/ask, touch           2020-22 n  237 -0.133% t -2.4 win 54% worst -7.8 | 2023-24 n  228 -0.050% t -1.4 win 57% worst -2.4 | 2025-26 n  153 +0.003% t +0.1 win 67% worst -2.7 | all n  618 -0.069% t -2.5 win 58% worst -7.8
+Q bid/ask, 0.01% through   2020-22 n  231 -0.148% t -2.6 win 54% worst -7.8 | 2023-24 n  214 -0.063% t -1.7 win 54% worst -2.4 | 2025-26 n  142 -0.018% t -0.4 win 63% worst -2.7 | all n  587 -0.086% t -3.0 win 56% worst -7.8
+Q bid/ask, 0.03% through   2020-22 n  217 -0.165% t -2.7 win 54% worst -7.8 | 2023-24 n  192 -0.078% t -1.9 win 51% worst -2.4 | 2025-26 n  127 -0.045% t -1.0 win 57% worst -2.9 | all n  536 -0.105% t -3.5 win 54% worst -7.8
+Q bid/ask, 0.05% through   2020-22 n  200 -0.192% t -3.0 win 54% worst -7.8 | 2023-24 n  171 -0.101% t -2.3 win 48% worst -2.4 | 2025-26 n  103 -0.071% t -1.3 win 54% worst -2.9 | all n  474 -0.133% t -4.0 win 52% worst -7.8
+2020 days with quotes all midday 260 | missed order times 16 of 10920 | spread % median/90/99: sig 0.1077/0.16565/0.31537 fill 0.20734/0.48106/0.83705 exit 0.11066/0.18094/0.20707 | Q touch n   62 -0.055% t -0.6 win 55% worst -3.0
+2021 days with quotes all midday 307 | missed order times 2 of 12894 | spread % median/90/99: sig 0.08837/0.16472/0.31283 fill 0.08101/0.20606/0.3533 exit 0.08696/0.21169/0.25428 | Q touch n   56 -0.327% t -1.9 win 55% worst -7.8
+2022 days with quotes all midday 341 | missed order times 27 of 14638 | spread % median/90/99: sig 0.13112/0.17768/0.19462 fill 0.13261/0.17913/0.21773 exit 0.11902/0.1771/0.19126 | Q touch n  119 -0.082% t -1.5 win 54% worst -2.5
+2023 days with quotes all midday 326 | missed order times 314 of 15201 | spread % median/90/99: sig 0.09461/0.13367/0.17826 fill 0.10536/0.17763/0.33828 exit 0.10638/0.14273/0.17864 | Q touch n  152 -0.095% t -2.2 win 53% worst -2.4
+2024 days with quotes all midday 356 | missed order times 60 of 15212 | spread % median/90/99: sig 0.02951/0.05737/0.10876 fill 0.05253/0.18983/0.29717 exit 0.04288/0.07506/0.13639 | Q touch n   76 +0.039% t +0.6 win 63% worst -1.7
+2025 days with quotes all midday 362 | missed order times 4 of 15245 | spread % median/90/99: sig 0.02743/0.03535/0.07209 fill 0.02782/0.06524/0.1343 exit 0.02912/0.08226/0.15492 | Q touch n   59 -0.021% t -0.4 win 59% worst -1.5
+2026 days with quotes all midday 364 | missed order times 1 of 15308 | spread % median/90/99: sig 0.02134/0.02549/0.05421 fill 0.02638/0.06964/0.15103 exit 0.02265/0.0253/0.11473 | Q touch n   94 +0.018% t +0.4 win 71% worst -2.7
+Binance on the same days: n 909 +0.075% t +4.0
+  m002: same trade (side, within 2 minutes) 692 of 909; on those Binance +0.023%, broker +0.008%; Binance trades the broker never filled 217: +0.243%; broker only 51: +0.078%
+      2020-2022: Binance 393 trades +0.068% | filled at both 283 -0.008% | only Binance 110 +0.263%
+      2023-2024: Binance 321 trades +0.073% | filled at both 255 +0.035% | only Binance 66 +0.223%
+      2025-2026: Binance 195 trades +0.093% | filled at both 154 +0.060% | only Binance 41 +0.220%
+  q0: same trade (side, within 2 minutes) 561 of 909; on those Binance -0.007%, broker -0.066%; Binance trades the broker never filled 348: +0.208%; broker only 44: -0.056%
+      2020-2022: Binance 393 trades +0.068% | filled at both 214 -0.052% | only Binance 179 +0.211%
+      2023-2024: Binance 321 trades +0.073% | filled at both 207 +0.001% | only Binance 114 +0.206%
+      2025-2026: Binance 195 trades +0.093% | filled at both 140 +0.050% | only Binance 55 +0.205%

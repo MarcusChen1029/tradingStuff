@@ -103,11 +103,16 @@ def build():
     q = quotes()
     for (k, m), x in q.items():
         hours, hold = dict(A1=8.9, A2=19.5, A3=6.25, A4=5.9, A5=7, A6=6.5, A7=17.5, A8=1)[k], np.nan
-        if m == "XAU":
-            g = pd.read_parquet(DAILY / "GLD.parquet").close[x.index[0]:x.index[-1]]
+        if m in ("XAU", "NQ"):
+            g = pd.read_parquet(DAILY / ("GLD.parquet" if m == "XAU" else "QQQ.parquet")).close[x.index[0]:x.index[-1]]
             hold = np.log(g.iloc[-1] / g.iloc[0]) * 1e4 / ((g.index[-1] - g.index[0]).days / 7 * 115)
         rows.append(row(k, m, "quotes", x, hours, hold))
-        series[k, m] = x                                                                  # real quotes replace the candles in the combination
+        if m == "NQ":                                                                      # the futures end in July 2025: real quotes go on from there
+            old = series[k, m]
+            both = pd.concat([old, x], axis=1, join="inner")
+            print(f"{k} NQ, {len(both)} days in both sources: futures {both[0].mean() * 100:.2f} bp, quotes {both[1].mean() * 100:.2f} bp, correlation {both.corr().iloc[0, 1]:.3f}")
+            x = pd.concat([old, x[x.index > old.index[-1]]])
+        series[k, m] = x                                                                  # elsewhere real quotes replace the candles in the combination
     for m in ["SPY", "QQQ", "IWM", "DIA"] + ABROAD:
         if m in ABROAD:
             c = trend.daily(f"{trend.HERE}/data/fut2/{m}.csv", "price")                    # back-adjusted close and real contract price, as in trend.futures

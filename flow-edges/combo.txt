@@ -1,9 +1,23 @@
-all rules in the combination                     t  2.74 | after removing SPY, BTC, ETH exposure t  2.32, keeps   78% of the gain
-without BTC and ETH                              t  1.89 | after removing SPY, BTC, ETH exposure t  1.19, keeps   58% of the gain
+A7 NQ, 135 days in both sources: futures -1.09 bp, quotes -0.99 bp, correlation 0.990
+all rules in the combination                     t  2.94 | after removing SPY, BTC, ETH exposure t  2.52, keeps   80% of the gain
+without BTC and ETH                              t  2.19 | after removing SPY, BTC, ETH exposure t  1.52, keeps   64% of the gain
 only BTC and ETH                                 t  2.28 | after removing SPY, BTC, ETH exposure t  2.31, keeps  100% of the gain
-without the foreign indices                      t  2.84 | after removing SPY, BTC, ETH exposure t  2.45, keeps   80% of the gain
-only Nasdaq overnight                            t  1.32 | after removing SPY, BTC, ETH exposure t  0.46, keeps   31% of the gain
+without the foreign indices                      t  3.04 | after removing SPY, BTC, ETH exposure t  2.64, keeps   81% of the gain
+only Nasdaq overnight                            t  1.81 | after removing SPY, BTC, ETH exposure t  1.08, keeps   56% of the gain
 only QQQ turn of month and IWM before holidays   t  1.81 | after removing SPY, BTC, ETH exposure t  1.42, keeps   77% of the gain
+scaled to 10% swings a year: 17.0% a year, deepest fall -10.1%, by year {2024: 21.5, 2025: 19.3, 2026: 10.2}, weeks up 64%
+                        2024           2025           2026
+A7 NQ          11.2 bp x 249   6.1 bp x 244   1.1 bp x 247
+A9 BTC          7.6 bp x 365   5.2 bp x 365  -3.3 bp x 304
+A9 ETH         10.8 bp x 365  10.2 bp x 365  -1.0 bp x 304
+B1 FTSE100      -32.0 bp x 3            NaN            NaN
+B1 FTSECHINAA    16.5 bp x 3            NaN            NaN
+B1 FTSEINDO      14.8 bp x 3            NaN            NaN
+B1 MIB           80.1 bp x 3            NaN            NaN
+B1 OMX         -117.2 bp x 3            NaN            NaN
+B1 QQQ         -31.8 bp x 12   32.7 bp x 12  113.8 bp x 12
+B1 SPI200       -13.0 bp x 3            NaN            NaN
+B2 IWM          13.9 bp x 10   12.3 bp x 11    62.9 bp x 8
 
 Half BTC, half ETH, 2 hours from each full hour (UTC), after costs, t:
               0     1     2     3     4     5     6     7     8     9     10    11    12    13    14    15    16    17    18    19    20    21    22    23

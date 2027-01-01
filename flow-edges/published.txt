@@ -1,0 +1,16 @@
+BTC       before the first article  n   780 after costs   8.43 bp t  2.23 | before costs  11.47 bp t  3.03
+BTC       after the first article   n  1715 after costs   2.18 bp t  1.26 | before costs   5.22 bp t  3.01
+BTC       after the second article  n  1143 after costs   4.17 bp t  2.07 | before costs   7.21 bp t  3.58
+ETH       before the first article  n   780 after costs  10.26 bp t  2.05 | before costs  13.67 bp t  2.74
+ETH       after the first article   n  1715 after costs   3.32 bp t  1.38 | before costs   6.73 bp t  2.79
+ETH       after the second article  n  1143 after costs   7.53 bp t  2.63 | before costs  10.94 bp t  3.82
+half each before the first article  n   780 after costs   9.34 bp t  2.24
+half each after the first article   n  1715 after costs   2.75 bp t  1.39
+half each after the second article  n  1143 after costs   5.85 bp t  2.53
+round trip cost 0.00%:   29.3% a year (simple sum), t 4.26; after the first article   21.8%, t 3.01
+round trip cost 0.02%:   22.0% a year (simple sum), t 3.20; after the first article   14.5%, t 2.00
+round trip cost 0.03%:   18.4% a year (simple sum), t 2.67; after the first article   10.9%, t 1.50
+round trip cost 0.04%:   14.7% a year (simple sum), t 2.14; after the first article    7.2%, t 1.00
+round trip cost 0.06%:    7.4% a year (simple sum), t 1.08; after the first article   -0.1%, t -0.01
+round trip cost 0.08%:    0.1% a year (simple sum), t 0.02; after the first article   -7.4%, t -1.02
+round trip cost 0.10%:   -7.2% a year (simple sum), t -1.04; after the first article  -14.7%, t -2.03

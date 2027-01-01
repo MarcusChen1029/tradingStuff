@@ -1,0 +1,4 @@
+real rules: t 2.74, after removing market exposure 2.32, 11 rules in
+1000 random timings: t middle 0.87, best 5% from 2.15; share as good as the real one 1.2%
+after removing exposure: middle 0.12, best 5% from 1.75; share as good 1.2%
+random timings that reach t >= 1.65 (the pass mark): 15.8%

@@ -1,4 +1,5 @@
 clipped day restored: Gold A2 2026-01-29 -7.96 %
+A7 NQ, 135 days in both sources: futures -1.09 bp, quotes -0.99 bp, correlation 0.990
 rule     market source      start        end    n  avg_bp     t   win  half1  half2  t_to2023  t_2024on  per_hour  hold_per_hour  pass
   A1        XAU   bars 2021-09-05 2026-11-11 1323    2.44  1.47 51.47   0.55   4.29     -0.10      1.64      0.27           0.24 False
   A2        XAU   bars 2021-09-06 2026-11-11 1051    4.43  1.58 51.47   1.70   7.10     -0.00      1.80      0.23           0.24 False
@@ -14,6 +15,7 @@ rule     market source      start        end    n  avg_bp     t   win  half1  ha
   A4     GBPUSD quotes 2020-01-02 2026-12-31 1811    0.41  0.72 50.08   0.61   0.20      0.94     -0.13      0.07            NaN False
   A1        XAU quotes 2020-01-01 2026-12-30 1796    1.83  1.33 51.00  -0.60   4.26      0.01      1.54      0.21           0.20 False
   A2        XAU quotes 2020-01-02 2026-12-30 1435    4.26  1.82 51.64   1.42   7.11      0.92      1.59      0.22           0.20 False
+  A7         NQ quotes 2025-01-02 2026-12-30  493    3.65  0.86 55.38   6.21   1.10       NaN      0.86      0.21           0.25 False
   A5     USDJPY quotes 2020-01-01 2026-12-30 1782   -1.13 -2.72 46.30  -0.10  -2.14     -0.62     -3.26     -0.16            NaN False
   A6     USDJPY quotes 2020-01-01 2026-12-30 1813    0.54  0.93 49.59   0.75   0.33      0.99      0.29      0.08            NaN False
   B1        SPY  daily 2006-02-01 2026-12-01  251   18.34  1.44 54.98  10.32  26.43      1.22      0.88      4.59           4.82 False
@@ -39,5 +41,5 @@ rule     market source      start        end    n  avg_bp     t   win  half1  ha
   B1      TOPIX  daily 2010-04-01 2024-03-01  168  -16.56 -0.86 51.19 -32.84  -0.28     -0.99      8.05     -4.14           4.75 False
 
 Combination: rules with t >= 1 up to 2023, equal risk, from 2024 on
-in: A7 NQ (t 1.8, later 1.5), A9 BTC (t 1.8, later 1.7), A9 ETH (t 1.3, later 2.4), B1 FTSE100 (t 1.4, later -0.9), B1 FTSECHINAA (t 3.0, later 0.1), B1 FTSEINDO (t 1.2, later 0.3), B1 MIB (t 1.2, later 1.9), B1 OMX (t 1.4, later -1.4), B1 QQQ (t 1.4, later 1.0), B1 SPI200 (t 1.0, later -0.2), B2 IWM (t 1.4, later 2.1)
-2024-2026: weeks 157, t 2.74, Sharpe 1.57, per year {2024: 0.463, 2025: 0.302, 2026: 0.2} (1 = one year's risk of a single rule)
+in: A7 NQ (t 1.8, later 1.9), A9 BTC (t 1.8, later 1.7), A9 ETH (t 1.3, later 2.4), B1 FTSE100 (t 1.4, later -0.9), B1 FTSECHINAA (t 3.0, later 0.1), B1 FTSEINDO (t 1.2, later 0.3), B1 MIB (t 1.2, later 1.9), B1 OMX (t 1.4, later -1.4), B1 QQQ (t 1.4, later 1.0), B1 SPI200 (t 1.0, later -0.2), B2 IWM (t 1.4, later 2.1)
+2024-2026: weeks 157, t 2.94, Sharpe 1.69, per year {2024: 0.463, 2025: 0.416, 2026: 0.219} (1 = one year's risk of a single rule)

@@ -224,6 +224,30 @@
 }
 },
 {
+"ticker": "Nasdaq 100",
+"provider": "icmarkets",
+"start": 1735689600000,
+"run": "b9dd9259-7c85-4a47-95cc-fdc57d6141ce",
+"stats": {
+"A7": "246|6.2077|6.7286",
+"A7_0": ".jnl3..imhxhb.es..jpmgjandjp...kogoi184..ilicjkk2df..i9gji9i7kd..gkeziwi0in...hmhjiliy..hlj7jzhrjx..g9iddah9dc..hgmchhl2i0..g3jbfnezmb..ighbgugwe1..h0e469a28c..rlhnaxgtod..incejved...lqqljbhsic..gjd4mrl1fm..ecibl3izsv..ioimgrime4..glfuiadklw...ijlzhl",
+"A7_1": "h2..i6ibiokoi7..iaioh8erjy..gniifx.id..kpj6j5ihji..h2hjj6....imj2iaguhx..k2iaibilih..i0iiimhwin..jaifl6evkn..inihk4ihhz..j5jbh2hyhl..hmhih7ikh7..hqhhi9gsi3...jsidkij4..iejkj8ifit..iehzkciuhg..i2ing7icjg..hugjjrickh..inigi0ibmz..evktjdh0ji..i1hqhrkhle",
+"A7_2": "..j0j5gcllkl..e4hmhbggm5..gvjggfdugu..g4ibnfiwkg..h5jmi3....j1gvilimiq..hghfgbgdk6..gzilmdjdk7..hjhw..gc..hhi1"
+}
+},
+{
+"ticker": "Nasdaq 100",
+"provider": "icmarkets",
+"start": 1767225600000,
+"run": "9d8b0831-bc11-4440-9cbb-a0473b6ccc94",
+"stats": {
+"A7": "247|1.0865|1.4425",
+"A7_0": ".kv..ikhrhiidg1..i0g8l5jqdq...inkvhhi7..jijxhvgbgn..iuhdfgjeh2..ifk8ishshk...ifglgegz..igjhhkf1e3..clj3gie0fe..i0ikfqj3l0..jbh4fih2me..gdkhfjgjkg..kzk3czij...gnrii0ith8..jbi9iukahp..iokjhcl0hu..f5ifjnimi8..k3kjiejwhq..fzj4i0e8j2..fmjhgajdlo...j1i4irh",
+"A7_1": "j..hxihendxn1..kpfik8idof..hhk0nthj...9gino3eflf..i3fji1lr...eog7ksh0ez..lcjlfsc7kt..mafxdthbl1..fni0njlji7..l9j1fgk2hr..ixldikihip..ebj2gejngi..jxh3k5hfhh..ebhrijijig...h7eikodj..hqjdmhirkv..huhtfqinge..jcisj0lfhz..jlftgljrhf..fjfvdyh0lu..gtjrdjgzj4",
+"A7_2": "..j6j4eiarjy..jcjdeimiku..fen7dxi2ed..iijpmuf7...d58rji....jeg2gwd8ep..ivgpf0ifik..kem2n8gvj8..ethiir....h3iqhg"
+}
+},
+{
 "ticker": "USDJPY",
 "provider": "icmarkets",
 "start": 1577836800000,

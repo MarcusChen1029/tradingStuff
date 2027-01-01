@@ -1,0 +1,11 @@
+video | market | published | days that fit | lag in days | share of made-up levels that also fit some day
+U7yRfS4lWX8 | GBPJPY | 2026-09-16 | Thu 2026-08-27 | 20 | 9%  (32 days, prices 207.39-217.47)
+iRsLlSHwkdE | GBPJPY | 2026-09-23 | Mon 2026-08-31 | 23 | 2%  (32 days, prices 207.39-217.47)
+krYCf4FSsDk | gold | 2026-09-30 | none |  | 31%  (32 days, prices 4135.8-4659.7)
+Pa2GOkhq060 | gold | 2026-10-23 | Mon 2026-10-12 | 11 | 4%  (33 days, prices 4084-4435.1)
+D-71GbA4tGI | gold | 2026-10-27 | none |  | 1%  (31 days, prices 4003.2-4399.4)
+FZhO5wLN1BI | GBPUSD | 2026-11-04 | Wed 2026-09-23, Tue 2026-10-27 | 42, 8 | 41%  (32 days, prices 1.3189-1.3424)
+jfrv8JTlXzo + 35wr17mF6QU | GBPJPY | 2026-11-20 | none |  | 0%  (11 days, prices 209.5-213.23)
+the same, corrected | GBPJPY | 2026-11-20 | Tue 2026-11-10 | 10 | 0%  (11 days, prices 209.5-213.23)
+Qt-T7_sA1eM | gold | 2026-12-16 | Mon 2026-11-23, Tue 2026-11-24 | 23, 22 | 71%  (27 days, prices 3511.3-4140.6)
+mFyE9aQmQWU + KeXsNF-H-ug | GBPJPY | 2026-12-23 | Tue 2026-12-01 | 22 | 3%  (32 days, prices 205.89-212.59)

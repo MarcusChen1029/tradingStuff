@@ -1,0 +1,28 @@
+2024-2026, all at the size that gave 10% swings a year in this period (size known only afterwards)
+as tested                                  t  2.94   17.0% a year  deepest fall  -10.1%
+with funding                               t  2.71   15.8% a year  deepest fall  -10.4%
+costs x 1.5 and funding                    t  2.18   12.7% a year  deepest fall  -11.1%
+costs x 2 and funding                      t  1.66    9.6% a year  deepest fall  -11.8%
+costs x 3 and funding                      t  0.61    3.5% a year  deepest fall  -13.2%
+without A7 NQ                              t  2.79   12.2% a year  deepest fall   -5.1%
+without A9 BTC                             t  2.86   14.2% a year  deepest fall   -8.4%
+without A9 ETH                             t  2.55   12.6% a year  deepest fall   -8.8%
+without B1 QQQ                             t  3.08   14.8% a year  deepest fall   -8.7%
+without B2 IWM                             t  2.50   14.2% a year  deepest fall  -10.3%
+
+The five rules with data to the end (no foreign indices), with funding:
+2016-2019: t  1.45,   4.7% a year, deepest fall   -8.2%   (used for choosing the rules)
+2020-2023: t  2.25,  12.6% a year, deepest fall  -24.8%   (used for choosing the rules)
+2024-2026: t  2.83,  16.3% a year, deepest fall  -10.6%
+by year: {2016: -0.1, 2017: 6.0, 2018: 0.8, 2019: 12.2, 2020: 39.6, 2021: 19.6, 2022: -21.4, 2023: 12.8, 2024: 21.4, 2025: 18.6, 2026: 9.3}
+position per trade at that size, % of the account: {'A7 NQ': 33, 'A9 BTC': 24, 'A9 ETH': 18, 'B1 QQQ': 50, 'B2 IWM': 112}
+correlation by week:
+         A7 NQ  A9 BTC  A9 ETH  B1 QQQ  B2 IWM
+A7 NQ    1.00    0.20    0.18    0.05    0.07
+A9 BTC   0.20    1.00    0.76    0.01   -0.02
+A9 ETH   0.18    0.76    1.00   -0.02   -0.01
+B1 QQQ   0.05    0.01   -0.02    1.00    0.08
+B2 IWM   0.07   -0.02   -0.01    0.08    1.00
+
+by hand, turn of the month into September 2026: buy 2026-08-28 714.44, sell 2026-09-03 715.67 = 0.133%, code 0.133%
+2026 days before a holiday in the code: ['2026-01-16', '2026-02-13', '2026-04-02', '2026-05-22', '2026-06-18', '2026-07-02', '2026-09-04', '2026-11-25']

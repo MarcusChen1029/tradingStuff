@@ -1,0 +1,1 @@
+{ "name": "Clock Quotes", "shortName": "CLOCKQ", "historyBars": 1, "inputs": { "legs": { "type": "int", "default": 3 } }, "strategy": {} }

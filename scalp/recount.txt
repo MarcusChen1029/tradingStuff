@@ -1,18 +1,18 @@
 recount 2024-06 to 2026-10: n 235 mean +0.0486% t (each trade alone) +1.67 win 71% sum +11.42%
 main program               232 0.0517 | same fill minutes 232 | largest difference % 4.4266068588427743e-07
 Binance 2026-11 and 12: n 19 mean +0.2795% t (each trade alone) +3.12 win 84% sum +5.31%
-Vest candles 43499 2026-11-30 23:50:00+00:00 to 2026-12-31 06:14:00+00:00 missing 86
-Vest candles, midday: n 11 mean +0.1123% t (each trade alone) +0.59 win 82% sum +1.24%
-Vest, fill only 0.01% through: n 10 mean +0.0831% t (each trade alone) +0.40 win 80% sum +0.83%
+Vest candles 43413 2026-12-01 03:52:00+00:00 to 2026-12-31 07:24:00+00:00 missing 0
+Vest candles, midday: n 11 mean +0.1115% t (each trade alone) +0.59 win 82% sum +1.23%
+Vest, fill only 0.01% through: n 10 mean +0.0822% t (each trade alone) +0.40 win 80% sum +0.82%
 Binance, same days: n 11 mean +0.3490% t (each trade alone) +2.44 win 82% sum +3.84%
    12-04 13:02 buy  +0.718% target
-   12-05 12:23 sell -0.059% time
-   12-08 13:08 sell +0.540% target
-   12-09 14:03 buy  -1.669% time
+   12-05 12:23 sell -0.061% time
+   12-08 13:08 sell +0.539% target
+   12-09 14:03 buy  -1.672% time
    12-13 11:39 buy  +0.287% target
    12-19 12:06 buy  +0.229% target
    12-19 12:26 buy  +0.312% target
    12-21 11:54 buy  +0.404% target
-   12-26 13:05 sell +0.194% target
-   12-26 14:04 buy  +0.053% time
+   12-26 13:05 sell +0.193% target
+   12-26 14:04 buy  +0.052% time
    12-27 12:58 sell +0.225% target

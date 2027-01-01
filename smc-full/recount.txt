@@ -1,0 +1,4 @@
+XAU orders 485, recount 485, same order 485, same result 485; no differences
+NQ orders 524, recount 524, same order 524, same result 524; no differences
+EURUSD orders 486, recount 486, same order 486, same result 486; no differences
+BTC orders 252, recount 252, same order 252, same result 252; no differences

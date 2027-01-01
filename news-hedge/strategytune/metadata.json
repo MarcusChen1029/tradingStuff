@@ -1,0 +1,9 @@
+{
+  "name": "CPI and Jobs Report Breakout Check",
+  "shortName": "NEWSBRK",
+  "historyBars": 40,
+  "inputs": {
+    "trade": { "type": "bool", "default": true, "name": "Place real orders (off = measure only)" }
+  },
+  "strategy": {}
+}

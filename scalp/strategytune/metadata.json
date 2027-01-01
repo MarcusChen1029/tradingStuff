@@ -1,0 +1,9 @@
+{
+  "name": "BTC Midday Fade Check",
+  "shortName": "BTCMID",
+  "historyBars": 1500,
+  "inputs": {
+    "trade": { "type": "bool", "default": true, "name": "Place real orders (off = measure only)" }
+  },
+  "strategy": {}
+}

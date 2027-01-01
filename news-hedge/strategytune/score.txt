@@ -1,0 +1,94 @@
+skipped: EURUSD icmarkets 2024-01-05|quotes
+skipped: GBPUSD icmarkets 2024-01-05|quotes
+skipped: USDJPY icmarkets 2024-01-05|quotes
+
+== main: 250 ms and fee, R per news
+EURUSD icmarkets n 165 mean +0.183 error 0.097 t +1.9 halves +0.360 +0.008 fail | trades 126, won 55%, per trade +0.24, worst -4.3, exits {'c': 79, 's': 40, 't': 7}
+EURUSD pepperstone n 166 mean +0.007 error 0.091 t +0.1 halves +0.108 -0.095 fail | trades 128, won 47%, per trade +0.01, worst -4.5, exits {'c': 71, 's': 51, 't': 6}
+GBPUSD icmarkets n 165 mean -0.054 error 0.078 t -0.7 halves +0.093 -0.199 fail | trades 123, won 47%, per trade -0.07, worst -2.4, exits {'c': 76, 's': 44, 't': 3}
+GBPUSD pepperstone n 166 mean -0.194 error 0.080 t -2.4 halves -0.038 -0.350 fail | trades 124, won 40%, per trade -0.26, worst -3.7, exits {'c': 74, 's': 49, 't': 1}
+USDJPY icmarkets n 165 mean -0.066 error 0.112 t -0.6 halves +0.231 -0.359 fail | trades 139, won 45%, per trade -0.08, worst -4.5, exits {'c': 69, 's': 58, 't': 12}
+USDJPY pepperstone n 166 mean -0.177 error 0.126 t -1.4 halves -0.019 -0.334 fail | trades 140, won 43%, per trade -0.21, worst -6.9, exits {'c': 73, 's': 56, 't': 11}
+
+== other delays (0 = no fee) and the platform's own engine
+EURUSD icmarkets 0ms +0.225(0.10) 250ms +0.183(0.10) 500ms +0.119(0.09) 1000ms +0.218(0.09) 2000ms +0.166(0.09) engine +0.285
+     engine has no trade where the quotes give one: 7 mean -1.32 | same within 0.15 R on 117 of 119
+EURUSD pepperstone 0ms +0.077(0.09) 250ms +0.007(0.09) 500ms +0.010(0.09) 1000ms +0.057(0.09) 2000ms +0.058(0.08) engine +0.180
+     engine has no trade where the quotes give one: 8 mean -1.40 | same within 0.15 R on 113 of 120
+GBPUSD icmarkets 0ms -0.039(0.08) 250ms -0.054(0.08) 500ms -0.087(0.08) 1000ms -0.103(0.08) 2000ms -0.029(0.07) engine +0.137
+     engine has no trade where the quotes give one: 20 mean -1.25 | same within 0.15 R on 101 of 103
+GBPUSD pepperstone 0ms -0.166(0.08) 250ms -0.194(0.08) 500ms -0.171(0.08) 1000ms -0.196(0.07) 2000ms -0.137(0.07) engine -0.020
+     engine has no trade where the quotes give one: 15 mean -1.54 | same within 0.15 R on 104 of 109
+USDJPY icmarkets 0ms +0.063(0.11) 250ms -0.066(0.11) 500ms -0.071(0.11) 1000ms -0.112(0.11) 2000ms -0.131(0.11) engine +0.264
+     engine has no trade where the quotes give one: 17 mean -1.48 | same within 0.15 R on 118 of 122
+USDJPY pepperstone 0ms -0.018(0.12) 250ms -0.177(0.13) 500ms -0.188(0.13) 1000ms -0.204(0.12) 2000ms -0.205(0.11) engine +0.049
+     engine has no trade where the quotes give one: 7 mean -1.34 | same within 0.15 R on 129 of 132
+
+== by year, 250 ms
+ y                   2020  2021  2022  2023  2024  2025  2026
+pair   broker                                               
+EURUSD icmarkets   -0.01  0.30  0.76  0.48 -0.08 -0.19 -0.00
+       pepperstone -0.00  0.15  0.30 -0.28 -0.32 -0.01  0.21
+GBPUSD icmarkets    0.00 -0.12  0.39 -0.14  0.07 -0.38 -0.22
+       pepperstone  0.00  0.00 -0.06 -0.39 -0.77 -0.22  0.08
+USDJPY icmarkets    0.03  0.14  0.34 -0.03 -0.33 -0.55 -0.10
+       pepperstone  0.14  0.11 -0.19 -0.41 -0.44 -0.59  0.11
+
+== by year, trades
+ y                   2020  2021  2022  2023  2024  2025  2026
+pair   broker                                               
+EURUSD icmarkets     3.0  19.0  18.0  24.0  23.0  20.0  19.0
+       pepperstone   3.0  19.0  19.0  24.0  24.0  20.0  19.0
+GBPUSD icmarkets     NaN  16.0  20.0  24.0  22.0  20.0  21.0
+       pepperstone   NaN  16.0  20.0  24.0  24.0  20.0  20.0
+USDJPY icmarkets     8.0  21.0  20.0  24.0  23.0  21.0  22.0
+       pepperstone   8.0  21.0  20.0  24.0  24.0  21.0  22.0
+
+== spread, share of the stop: median 20 s before, at the news, widest of the minute; share of news where the widest is over 1 stop
+                    before     at  widest   over   slip   stop
+pair   broker                                                 
+EURUSD icmarkets     0.023  0.070   0.330  0.133  0.324  0.001
+       pepperstone   0.032  0.115   0.337  0.133  0.372  0.001
+GBPUSD icmarkets     0.034  0.169   0.390  0.164  0.302  0.002
+       pepperstone   0.048  0.137   0.374  0.175  0.200  0.002
+USDJPY icmarkets     0.043  0.233   0.514  0.164  0.251  0.133
+       pepperstone   0.049  0.158   0.427  0.090  0.299  0.134
+
+== correlation of the results
+ pair                  EURUSD                GBPUSD                USDJPY            
+broker             icmarkets pepperstone icmarkets pepperstone icmarkets pepperstone
+pair   broker                                                                       
+EURUSD icmarkets        1.00        0.67      0.48        0.50      0.54        0.45
+       pepperstone      0.67        1.00      0.49        0.50      0.55        0.46
+GBPUSD icmarkets        0.48        0.49      1.00        0.59      0.45        0.35
+       pepperstone      0.50        0.50      0.59        1.00      0.42        0.44
+USDJPY icmarkets        0.54        0.55      0.45        0.42      1.00        0.64
+       pepperstone      0.45        0.46      0.35        0.44      0.64        1.00
+
+== EURUSD on the same news: Dukascopy against the brokers; then the news that Dukascopy did not have
+Dukascopy n 158 mean +0.388 error 0.095 t +4.1 halves +0.274 +0.502 PASS
+icmarkets n 157 mean +0.173 error 0.099 t +1.8 halves +0.335 +0.013 fail | Dukascopy there +0.377 correlation 0.72
+   new: EURUSD icmarkets 8 news, mean +0.38 {'2026-05-12': 0.0, '2026-06-10': 0.0, '2026-07-02': 2.35, '2026-08-07': 2.92, '2026-08-12': -1.24, '2026-10-02': -1.14, '2026-11-06': -0.33, '2026-12-04': 0.5}
+pepperstone n 158 mean -0.015 error 0.092 t -0.2 halves +0.106 -0.137 fail | Dukascopy there +0.388 correlation 0.58
+   new: EURUSD pepperstone 8 news, mean +0.44 {'2026-05-12': 0.0, '2026-06-10': 0.0, '2026-07-02': 2.32, '2026-08-07': 2.92, '2026-08-12': -1.26, '2026-10-02': -1.12, '2026-11-06': -0.07, '2026-12-04': 0.74}
+   new: GBPUSD icmarkets 8 news, mean -0.18 {'2026-05-12': 0.0, '2026-06-10': 0.0, '2026-07-02': 1.34, '2026-08-07': 0.97, '2026-08-12': -1.38, '2026-10-02': -1.15, '2026-11-06': -1.12, '2026-12-04': -0.1}
+   new: GBPUSD pepperstone 8 news, mean +0.00 {'2026-05-12': 0.0, '2026-06-10': 0.0, '2026-07-02': 1.04, '2026-08-07': 1.13, '2026-08-12': -1.37, '2026-10-02': -1.16, '2026-11-06': -0.07, '2026-12-04': 0.44}
+   new: USDJPY icmarkets 8 news, mean +0.28 {'2026-05-12': 0.0, '2026-06-10': -1.23, '2026-07-02': 0.24, '2026-08-07': 2.93, '2026-08-12': -0.92, '2026-10-02': 0.17, '2026-11-06': 0.26, '2026-12-04': 0.77}
+   new: USDJPY pepperstone 8 news, mean +0.22 {'2026-05-12': 0.0, '2026-06-10': -1.31, '2026-07-02': 0.27, '2026-08-07': 2.93, '2026-08-12': -1.15, '2026-10-02': 0.25, '2026-11-06': 0.06, '2026-12-04': 0.72}
+
+== IC Markets news where the spread never moved         count         min         max
+pair                                 
+EURUSD      4  2021-08-06  2022-10-07
+GBPUSD     11  2022-06-10  2025-08-01
+USDJPY      7  2022-05-11  2026-10-02
+without 2022-07 to 2022-12: EURUSD n 153 mean +0.098 error 0.098 t +1.0 halves +0.206 -0.008 fail
+without 2022-07 to 2022-12: GBPUSD n 153 mean -0.113 error 0.079 t -1.4 halves -0.060 -0.165 fail
+without 2022-07 to 2022-12: USDJPY n 153 mean -0.116 error 0.110 t -1.1 halves +0.134 -0.363 fail
+
+== by kind, 250 ms
+EURUSD icmarkets | jobs n  82 mean +0.228 error 0.133 t +1.7 halves +0.311 +0.145 fail | CPI n  83 mean +0.139 error 0.142 t +1.0 halves +0.410 -0.126 fail
+EURUSD pepperstone | jobs n  83 mean +0.241 error 0.133 t +1.8 halves +0.255 +0.227 fail | CPI n  83 mean -0.227 error 0.120 t -1.9 halves -0.008 -0.441 fail
+GBPUSD icmarkets | jobs n  82 mean -0.030 error 0.107 t -0.3 halves +0.042 -0.102 fail | CPI n  83 mean -0.077 error 0.114 t -0.7 halves +0.145 -0.294 fail
+GBPUSD pepperstone | jobs n  83 mean -0.199 error 0.100 t -2.0 halves -0.067 -0.328 fail | CPI n  83 mean -0.189 error 0.124 t -1.5 halves +0.015 -0.389 fail
+USDJPY icmarkets | jobs n  82 mean +0.104 error 0.155 t +0.7 halves +0.251 -0.042 fail | CPI n  83 mean -0.234 error 0.161 t -1.5 halves +0.212 -0.668 fail
+USDJPY pepperstone | jobs n  83 mean +0.124 error 0.173 t +0.7 halves +0.076 +0.172 fail | CPI n  83 mean -0.478 error 0.178 t -2.7 halves -0.088 -0.858 fail

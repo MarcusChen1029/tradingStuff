@@ -4,11 +4,12 @@ with a trade: 706 | widest spread over 1 stop in 69
 EURUSD, share of the stop, median: 20 s before, at the news, widest in the minute; share of news with the widest over half a stop and over 1 stop; quotes in the window
 Dukascopy   0.054 0.112 0.314 | 30% 7% | 726
 icmarkets   0.024 0.071 0.330 | 36% 14% | 275
-    broker's widest spread up to half a stop 100 news: broker +0.30 Dukascopy +0.30 difference in total R +0.5
-    over half a stop 57 news: broker -0.06 Dukascopy +0.61 difference in total R -38.3
+    broker's widest spread up to half a stop 100 news: broker +0.30 Dukascopy +0.27 difference in total R +3.5
+    over half a stop 57 news: broker -0.06 Dukascopy +0.57 difference in total R -35.5
 pepperstone 0.033 0.120 0.399 | 42% 14% | 303
-    broker's widest spread up to half a stop 92 news: broker +0.04 Dukascopy +0.10 difference in total R -5.7
-    over half a stop 66 news: broker -0.09 Dukascopy +0.88 difference in total R -63.7
+    broker's widest spread up to half a stop 92 news: broker +0.04 Dukascopy +0.07 difference in total R -3.1
+    over half a stop 66 news: broker -0.09 Dukascopy +0.83 difference in total R -60.6
+check: Dukascopy here +0.3881 round 3 +0.3881 largest difference 0.000005
 Dukascopy at the mid price, no cost: +0.773
 
 broker results by the widest spread, mean R per news: up to half a stop, over half a stop

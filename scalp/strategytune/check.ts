@@ -29,7 +29,7 @@ export default class implements Script {
   private start = 0; private alpha = 1 - Math.pow(0.5, 1 / 60);
   private slots = 0; private stale = 0; private daySlots: number[] = []; private sSig: number[] = []; private sFill: number[] = []; private sExit: number[] = [];
   private busy = false; private offDay = -1; private off = 0;
-  private ids: string[] = []; private placedUp = false; private placedDn = false; private entry = 0;
+  private ids: number[] = []; private placedUp = false; private placedDn = false; private entry = 0;
 
   onInit(ctx: InitContext) {}
 

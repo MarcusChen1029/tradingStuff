@@ -75,5 +75,6 @@
 - 模型那部分我多看了「全天」和「預測超過成本兩倍」兩種，原本規則沒寫，考試前已補記在 SPEC。
 - 2025-01 到 2026-10 對這些規則已經用掉了。
 - 線索從 2027-01-01 起由 GitHub 自動記錄，規則凍結，不下單。做法和判定標準：[FORWARD.md](FORWARD.md)；成績在分支 `scalp-forward` 的 `STATUS.md`。
+- 用兩家券商的真實買賣價再測七年，兩家都不支持這條線索：[CROSSCHECK.md](CROSSCHECK.md)。
 
 重跑：`scalp.py search`、`models.py <市場>`、`makers.py`、`exam.py`、`lead.py`、`lead.py luck`、`recount.py`。成績存在 `exam.txt`、`lead.txt`、`luck.txt`、`recount.txt`、`sessions.txt`。
